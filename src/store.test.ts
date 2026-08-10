@@ -4,6 +4,7 @@ import {
   defaultCanvas,
   defaultDocumentState,
   defaultExport,
+  defaultMembership,
   defaultSignature,
   useAppStore,
 } from './store'
@@ -53,6 +54,7 @@ describe('app store product state', () => {
       ...defaultDocumentState,
       drafts: { ...defaultDocumentState.drafts },
       localePreference: null,
+      membership: { ...defaultMembership },
       routeDefaultsSnapshot: null,
       pendingSettingsUndo: null,
       markdown: '# Current title',
@@ -112,6 +114,38 @@ describe('app store product state', () => {
     useAppStore.getState().setLocale('ja')
     expect(useAppStore.getState().locale).toBe('ja')
     expect(useAppStore.getState().localePreference).toBe('ja')
+  })
+
+  it('claims complimentary PRO access locally and enables clean export', () => {
+    expect(useAppStore.getState().membership).toEqual(defaultMembership)
+
+    useAppStore.getState().claimLimitedMembership()
+
+    expect(useAppStore.getState().membership).toMatchObject({
+      plan: 'pro',
+      access: 'limited-free',
+      activatedAt: expect.any(Number),
+    })
+    expect(useAppStore.getState().export.removeWatermark).toBe(true)
+    expect(persistedState()).toMatchObject({
+      membership: {
+        plan: 'pro',
+        access: 'limited-free',
+        activatedAt: expect.any(Number),
+      },
+      export: { removeWatermark: true },
+    })
+  })
+
+  it('does not enable clean export before member access is claimed', () => {
+    useAppStore.getState().setRemoveWatermark(true)
+    expect(useAppStore.getState().export.removeWatermark).toBe(false)
+
+    useAppStore.getState().claimLimitedMembership()
+    useAppStore.getState().setRemoveWatermark(false)
+    expect(useAppStore.getState().export.removeWatermark).toBe(false)
+    useAppStore.getState().setRemoveWatermark(true)
+    expect(useAppStore.getState().export.removeWatermark).toBe(true)
   })
 
   it('restores only active tool recommendations without polluting workspace settings', () => {

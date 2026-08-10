@@ -387,6 +387,32 @@ test('opens export and exposes every free output format', async ({ page }) => {
   ).toBeVisible()
 })
 
+test('claims complimentary member access and keeps clean export after reload', async ({
+  page,
+}) => {
+  const signature = page
+    .getByTestId('export-surface')
+    .locator('[data-export-signature]')
+
+  await expect(signature).toBeVisible()
+  await page.getByRole('button', { name: '导出' }).first().click()
+  const cleanExport = page.getByRole('region', { name: '无水印导出' })
+  await expect(cleanExport.getByText('PRO')).toBeVisible()
+  await expect(cleanExport.getByText('限时免费', { exact: true })).toBeVisible()
+
+  await cleanExport.getByRole('button', { name: '限时免费领取' }).click()
+  await expect(cleanExport.getByRole('status')).toContainText('会员权益已到账')
+  await expect(signature).toHaveCount(0)
+
+  await page.reload()
+  await expect(signature).toHaveCount(0)
+  await page.getByRole('button', { name: '导出' }).first().click()
+  await expect(page.getByLabel('导出时去除品牌署名')).toBeChecked()
+  await expect(
+    page.getByText(/最终文件不会包含 MarkGleam 品牌署名/),
+  ).toBeVisible()
+})
+
 test('lets free users style the required brand signature without hiding it', async ({
   page,
 }) => {
@@ -395,7 +421,7 @@ test('lets free users style the required brand signature without hiding it', asy
     .locator('[data-export-signature]')
 
   await page.getByRole('tab', { name: '画布' }).click()
-  await expect(page.getByText(/免费导出会保留这条 MarkGleam 署名/)).toBeVisible()
+  await expect(page.getByText(/保留署名时可自定义样式/)).toBeVisible()
   await expect(page.getByRole('button', { name: '简洁' })).toHaveAttribute(
     'aria-pressed',
     'true',

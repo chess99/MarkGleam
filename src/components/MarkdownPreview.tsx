@@ -92,6 +92,7 @@ export function MarkdownPreview({
   const canvas = useAppStore((state) => state.canvas)
   const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
+  const membershipPlan = useAppStore((state) => state.membership.plan)
   const locale = useAppStore((state) => state.locale)
   const customCss = useAppStore((state) => state.customCss)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -107,6 +108,8 @@ export function MarkdownPreview({
   const [katexPlugin, setKatexPlugin] = useState<RehypePlugin>()
   const [highlightPlugin, setHighlightPlugin] = useState<RehypePlugin>()
   const theme = useMemo(() => getTheme(themeId), [themeId])
+  const cleanExportEnabled =
+    membershipPlan === 'pro' && exportConfig.removeWatermark
   const needsKatex = useMemo(
     () => inputKind === 'markdown' && containsMath(markdown),
     [inputKind, markdown],
@@ -300,10 +303,9 @@ export function MarkdownPreview({
       : theme.bodyFont,
     '--content-font-size': `${canvas.fontSize}px`,
     '--content-line-height': canvas.lineHeight,
-    '--signature-safe-gap': `${Math.min(
-      52,
-      Math.max(24, canvas.width * 0.036),
-    )}px`,
+    '--signature-safe-gap': cleanExportEnabled
+      ? '0px'
+      : `${Math.min(52, Math.max(24, canvas.width * 0.036))}px`,
     '--canvas-radius': `${canvas.cornerRadius}px`,
     width: `${canvas.width}px`,
     minHeight: `${canvas.minHeight}px`,
@@ -372,16 +374,18 @@ export function MarkdownPreview({
                 <CodePreview code={markdown} language={codeLanguage} />
               )}
             </article>
-            <ExportSignature
-              config={signature}
-              inputKind={inputKind}
-              locale={locale}
-              themeId={themeId}
-              canvasWidth={canvas.width}
-              contentWidth={Math.max(0, canvas.width - canvas.paddingX * 2)}
-              backgroundColor={canvas.backgroundColor}
-              transparent={canvas.transparent}
-            />
+            {!cleanExportEnabled && (
+              <ExportSignature
+                config={signature}
+                inputKind={inputKind}
+                locale={locale}
+                themeId={themeId}
+                canvasWidth={canvas.width}
+                contentWidth={Math.max(0, canvas.width - canvas.paddingX * 2)}
+                backgroundColor={canvas.backgroundColor}
+                transparent={canvas.transparent}
+              />
+            )}
           </div>
           {splitPreviewEnabled && splitPlan && (
             <div

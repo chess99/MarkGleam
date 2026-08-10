@@ -101,6 +101,7 @@ export interface CanvasConfig {
 
 export interface ExportConfig {
   format: ExportFormat
+  removeWatermark: boolean
   scale: 1 | 2 | 3
   quality: number
   filename: string
@@ -112,6 +113,15 @@ export interface ExportConfig {
   pdfPageNumbers: boolean
   splitHeight: number
   splitMode: SplitMode
+}
+
+export type MembershipPlan = 'free' | 'pro'
+export type MembershipAccess = 'limited-free' | 'paid' | null
+
+export interface MembershipState {
+  plan: MembershipPlan
+  access: MembershipAccess
+  activatedAt: number | null
 }
 
 export interface RouteDefaults {

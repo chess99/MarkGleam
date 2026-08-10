@@ -332,7 +332,8 @@ export const decoratePdfSegment = (
       position === 'header' ? config.pdfHeader.trim() : config.pdfFooter.trim()
     const showPageNumber = position === 'footer' && config.pdfPageNumbers
     const showBrandSignature =
-      position === 'footer' && requiresExportSignature()
+      position === 'footer' &&
+      requiresExportSignature(config.removeWatermark)
     if (!customText && !showPageNumber && !showBrandSignature) return
 
     const decoration = document.createElement('div')
@@ -474,7 +475,7 @@ const exportPdf = async (
     (config.pdfHeader.trim() ? 44 : 0) +
     (config.pdfFooter.trim() ||
     config.pdfPageNumbers ||
-    requiresExportSignature()
+    requiresExportSignature(config.removeWatermark)
       ? 44
       : 0)
   const maxContentHeight = Math.max(

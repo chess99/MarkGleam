@@ -1,6 +1,6 @@
 # MarkGleam
 
-一个在浏览器中运行的结构化内容视觉工作台。支持 Markdown、代码、Mermaid、LaTeX 和 README；免费导出不限次数，并保留画布中显示的 MarkGleam 品牌署名。
+一个在浏览器中运行的结构化内容视觉工作台。支持 Markdown、代码、Mermaid、LaTeX 和 README；导出不限次数，PRO 无水印导出会员权益目前可限时免费领取。
 
 ## 功能
 
@@ -14,6 +14,7 @@
 - 简体中文、English、日本語界面；首次访问跟随浏览器语言，主动选择后记住偏好
 - 所有内容和导出均在浏览器本地处理
 - 极简、摄影参数和印章三种品牌署名样式
+- PRO 无水印导出限时免费领取；会员状态与偏好仅保存在当前浏览器
 
 ## 本地开发
 
@@ -91,7 +92,7 @@ GA4 沿用迁移前的数据流以保留历史连续性；百度统计使用 `ma
 
 ## 隐私
 
-MarkGleam 没有内容服务器。Markdown、本地图片、字体、文件名和导出文件不会上传。生产站点会向 Google Analytics 与百度统计发送页面访问和不含内容的导出事件；使用远程图片链接时，浏览器会直接向图片原地址发起请求。
+MarkGleam 没有内容服务器。Markdown、本地图片、字体、文件名、会员领取状态和导出文件不会上传；会员状态仅写入当前浏览器的本地存储。生产站点会向 Google Analytics 与百度统计发送页面访问和不含内容的功能/导出事件；使用远程图片链接时，浏览器会直接向图片原地址发起请求。
 
 ## PDF 与打印
 
@@ -115,7 +116,7 @@ MarkGleam 名称、Logo、产品标识及其他品牌资产不随源代码授权
 
 ## English
 
-MarkGleam is a local-first workspace for turning Markdown, code, diagrams and formulas into share-ready visuals. Free exports include the brand signature shown on the canvas. Run `npm install && npm run dev` to start.
+MarkGleam is a local-first workspace for turning Markdown, code, diagrams and formulas into share-ready visuals. Complimentary PRO clean-export access is currently available to claim and is stored only in the current browser. Run `npm install && npm run dev` to start.
 
 ## License
 

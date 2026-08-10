@@ -9,6 +9,35 @@ interface ChangelogEntry {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-08-10',
+    version: '2026.08.10',
+    title: {
+      'zh-CN': '限时免费会员与无水印导出',
+      en: 'Complimentary membership and clean exports',
+      ja: '期間限定無料メンバーと透かしなし書き出し',
+    },
+    items: {
+      'zh-CN': [
+        '新增 PRO 无水印导出会员权益，当前可限时免费领取，无需登录。',
+        '导出弹窗首屏会展示会员功能与领取入口，领取后用撒花和成功反馈确认权益到账。',
+        '会员状态和去水印偏好仅保存在当前浏览器；领取后预览和所有导出格式会立即同步去除品牌署名。',
+        '画布与导出设置中新增 PRO 标识和去水印开关，为后续会员体系保留一致的功能心智。',
+      ],
+      en: [
+        'Added PRO clean exports as a member benefit, available to claim free for a limited time with no sign-in.',
+        'The export dialog now surfaces the benefit and claim action up front, followed by a celebratory confirmation when access is unlocked.',
+        'Membership state and clean-export preference stay in the current browser; previews and every export format update immediately after claiming.',
+        'Canvas and export settings now share the same PRO label and clean-export control for a consistent future membership model.',
+      ],
+      ja: [
+        'PRO の透かしなし書き出しをメンバー特典として追加し、ログイン不要で期間限定無料提供を開始しました。',
+        '書き出しダイアログの最初に特典と受け取り操作を表示し、受け取り後は紙吹雪と完了表示でお知らせします。',
+        'メンバー状態と設定は現在のブラウザだけに保存され、受け取り後はプレビューとすべての書き出し形式から署名がすぐに削除されます。',
+        'キャンバスと書き出し設定に共通の PRO 表示と切り替えを追加し、今後のメンバー体系でも一貫した操作にしました。',
+      ],
+    },
+  },
+  {
     date: '2026-07-31',
     version: '2026.07.31',
     title: {

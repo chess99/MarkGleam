@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FixedPageOverflowError } from '../lib/export'
-import { defaultExport, useAppStore } from '../store'
+import { defaultExport, defaultMembership, useAppStore } from '../store'
 import { ExportDialog } from './ExportDialog'
 
 const exportMock = vi.hoisted(() => vi.fn())
@@ -30,6 +30,7 @@ describe('ExportDialog', () => {
     useAppStore.setState({
       markdown: '# Retry export',
       locale: 'en',
+      membership: { ...defaultMembership },
       export: { ...defaultExport, filename: 'retry-export' },
     })
   })
@@ -62,6 +63,44 @@ describe('ExportDialog', () => {
       expect(screen.getByRole('button', { name: 'Export complete' })).toBeEnabled(),
     )
     expect(exportMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('claims complimentary member access and exports without the signature', async () => {
+    exportMock.mockResolvedValueOnce({
+      filename: 'retry-export.png',
+      format: 'png',
+    })
+    const onToast = vi.fn()
+
+    render(
+      <ExportDialog
+        surface={document.createElement('div')}
+        onClose={vi.fn()}
+        onToast={onToast}
+      />,
+    )
+
+    expect(screen.getByText('Free for a limited time')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Claim free access' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Member access unlockedClean export is now on',
+    )
+    expect(useAppStore.getState().membership).toMatchObject({
+      plan: 'pro',
+      access: 'limited-free',
+      activatedAt: expect.any(Number),
+    })
+    expect(onToast).toHaveBeenCalledWith(
+      'Complimentary PRO access claimed. Clean export is on.',
+      'success',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+    await waitFor(() => expect(exportMock).toHaveBeenCalledOnce())
+    expect(exportMock.mock.calls[0]?.[1]).toMatchObject({
+      removeWatermark: true,
+    })
   })
 
   it('shows page progress and cancels an in-progress export', async () => {

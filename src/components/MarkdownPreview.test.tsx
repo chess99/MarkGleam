@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   defaultCanvas,
   defaultExport,
+  defaultMembership,
   defaultSignature,
   useAppStore,
 } from '../store'
@@ -36,6 +37,7 @@ describe('MarkdownPreview', () => {
       themeId: 'paper',
       canvas: { ...defaultCanvas },
       signature: { ...defaultSignature },
+      membership: { ...defaultMembership },
       export: { ...defaultExport },
       customCss: '',
     })
@@ -65,6 +67,20 @@ describe('MarkdownPreview', () => {
     const signature = surfaceRef.current?.querySelector('[data-export-signature]')
     expect(signature).toHaveClass('signature-stamp', 'signature-solid')
     expect(signature).toHaveTextContent('markgleam.com')
+  })
+
+  it('removes the signature and reserved gap after clean export is claimed', () => {
+    useAppStore.getState().claimLimitedMembership()
+    const surfaceRef = createRef<HTMLDivElement>()
+
+    render(<MarkdownPreview surfaceRef={surfaceRef} />)
+
+    expect(
+      surfaceRef.current?.querySelector('[data-export-signature]'),
+    ).not.toBeInTheDocument()
+    expect(surfaceRef.current?.style.getPropertyValue('--signature-safe-gap')).toBe(
+      '0px',
+    )
   })
 
   it('uses the veiled canvas color without adding a panel and stacks on narrow canvases', () => {

@@ -8,6 +8,7 @@ import type { ExportConfig } from '../types'
 
 const pdfConfig: ExportConfig = {
   format: 'pdf',
+  removeWatermark: false,
   scale: 2,
   quality: 0.92,
   filename: 'document',
@@ -132,5 +133,24 @@ describe('decoratePdfSegment', () => {
     expect(segment.firstElementChild).toHaveTextContent(
       'Made with MarkGleam · markgleam.com',
     )
+  })
+
+  it('omits the brand footer from clean member exports', () => {
+    const segment = document.createElement('section')
+
+    decoratePdfSegment(
+      segment,
+      {
+        ...pdfConfig,
+        removeWatermark: true,
+        pdfHeader: '',
+        pdfFooter: '',
+        pdfPageNumbers: false,
+      },
+      1,
+      1,
+    )
+
+    expect(segment).toBeEmptyDOMElement()
   })
 })

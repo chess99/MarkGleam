@@ -15,15 +15,16 @@ export const PRODUCT = {
 } as const
 
 /**
- * The public build has one explicit edition boundary. Future paid builds can
- * replace this capability object without putting unavailable controls in the
- * free interface.
+ * The public build keeps edition boundaries explicit. Future account-backed
+ * plans can replace this capability object without scattering pricing checks
+ * through export code.
  */
 export const PUBLIC_CAPABILITIES = {
-  exportSignature: 'required',
+  exportSignature: 'required-by-default',
   customExportBrand: false,
-  cleanExport: false,
+  cleanExport: 'limited-time-free',
 } as const
 
-export const requiresExportSignature = () =>
-  PUBLIC_CAPABILITIES.exportSignature === 'required'
+export const requiresExportSignature = (removeWatermark = false) =>
+  PUBLIC_CAPABILITIES.exportSignature === 'required-by-default' &&
+  !removeWatermark

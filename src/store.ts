@@ -17,6 +17,7 @@ import type {
   InputKind,
   InspectorTab,
   Locale,
+  MembershipState,
   MobilePane,
   RouteDefaults,
   SignatureConfig,
@@ -42,6 +43,7 @@ type PersistedDocumentState = Pick<
 
 type PersistedAppState = PersistedDocumentState & {
   localePreference: Locale | null
+  membership: MembershipState
 }
 
 interface RouteDefaultsSnapshot {
@@ -173,6 +175,7 @@ export const defaultCanvas: CanvasConfig = {
 
 export const defaultExport: ExportConfig = {
   format: 'png',
+  removeWatermark: false,
   scale: 2,
   quality: 0.92,
   filename: 'markgleam',
@@ -184,6 +187,12 @@ export const defaultExport: ExportConfig = {
   pdfPageNumbers: true,
   splitMode: 'compact',
   splitHeight: 4096,
+}
+
+export const defaultMembership: MembershipState = {
+  plan: 'free',
+  access: null,
+  activatedAt: null,
 }
 
 export const defaultSignature: SignatureConfig = {
@@ -212,6 +221,7 @@ export const defaultDocumentState: DocumentState = {
 
 interface AppStore extends DocumentState {
   localePreference: Locale | null
+  membership: MembershipState
   routeDefaultsSnapshot: RouteDefaultsSnapshot | null
   pendingSettingsUndo: PendingSettingsUndo | null
   setToolId: (toolId: ToolId) => void
@@ -230,6 +240,8 @@ interface AppStore extends DocumentState {
   updateCanvas: (patch: Partial<CanvasConfig>) => void
   updateSignature: (patch: Partial<SignatureConfig>) => void
   updateExport: (patch: Partial<ExportConfig>) => void
+  claimLimitedMembership: () => void
+  setRemoveWatermark: (enabled: boolean) => void
   setCustomCss: (customCss: string) => void
   toggleEditor: () => void
   toggleInspector: () => void
@@ -242,6 +254,7 @@ export const useAppStore = create<AppStore>()(
     (set) => ({
       ...defaultDocumentState,
       localePreference: null,
+      membership: defaultMembership,
       routeDefaultsSnapshot: null,
       pendingSettingsUndo: null,
       setToolId: (toolId) =>
@@ -487,6 +500,28 @@ export const useAppStore = create<AppStore>()(
           export: { ...state.export, ...patch },
           pendingSettingsUndo: null,
         })),
+      claimLimitedMembership: () =>
+        set((state) => ({
+          membership:
+            state.membership.plan === 'pro'
+              ? state.membership
+              : {
+                  plan: 'pro',
+                  access: 'limited-free',
+                  activatedAt: Date.now(),
+                },
+          export: { ...state.export, removeWatermark: true },
+          pendingSettingsUndo: null,
+        })),
+      setRemoveWatermark: (enabled) =>
+        set((state) => ({
+          export: {
+            ...state.export,
+            removeWatermark:
+              enabled && state.membership.plan !== 'pro' ? false : enabled,
+          },
+          pendingSettingsUndo: null,
+        })),
       setCustomCss: (customCss) =>
         set({ customCss, pendingSettingsUndo: null }),
       toggleEditor: () =>
@@ -498,7 +533,7 @@ export const useAppStore = create<AppStore>()(
     }),
     {
       name: 'md2img-state-v1',
-      version: 6,
+      version: 7,
       migrate: (persisted, version) => {
         const saved = persisted as PersistedAppState & { locale?: Locale }
         let migrated: PersistedAppState = {
@@ -557,6 +592,17 @@ export const useAppStore = create<AppStore>()(
             },
           }
         }
+        if (version < 7) {
+          migrated = {
+            ...migrated,
+            membership: defaultMembership,
+            export: {
+              ...defaultExport,
+              ...migrated.export,
+              removeWatermark: false,
+            },
+          }
+        }
         return migrated
       },
       partialize: (state) => {
@@ -569,6 +615,7 @@ export const useAppStore = create<AppStore>()(
             ? snapshot.codeLanguage
             : state.codeLanguage,
           localePreference: state.localePreference,
+          membership: state.membership,
           appearance: state.appearance,
           themeId: state.themeId,
           canvas: snapshot
@@ -597,6 +644,7 @@ export const useAppStore = create<AppStore>()(
           ...current,
           ...saved,
           locale: saved.localePreference ?? current.locale,
+          membership: { ...current.membership, ...saved.membership },
           drafts: { ...current.drafts, ...saved.drafts },
           canvas: { ...current.canvas, ...saved.canvas },
           signature: { ...current.signature, ...saved.signature },

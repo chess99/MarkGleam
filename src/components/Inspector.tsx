@@ -22,6 +22,7 @@ import type {
   ThemeId,
   ToastAction,
 } from '../types'
+import { CleanExportControl } from './CleanExportControl'
 import { Field } from './Field'
 
 const canvasPresets: {
@@ -137,6 +138,7 @@ export function Inspector({
   const canvas = useAppStore((state) => state.canvas)
   const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
+  const membershipPlan = useAppStore((state) => state.membership.plan)
   const customCss = useAppStore((state) => state.customCss)
   const activeTab = useAppStore((state) => state.inspectorTab)
   const toolRecommendation = useAppStore((state) =>
@@ -163,6 +165,8 @@ export function Inspector({
       (patchDiffers(canvas, toolRecommendation.canvas) ||
         patchDiffers(exportConfig, toolRecommendation.export)),
   )
+  const cleanExportEnabled =
+    membershipPlan === 'pro' && exportConfig.removeWatermark
 
   const undoAction = (token: number): ToastAction => ({
     label: t(locale, 'undo'),
@@ -488,50 +492,58 @@ export function Inspector({
 
             <section className="control-section signature-controls">
               <div className="section-heading">{t(locale, 'signature')}</div>
-              <p className="signature-hint">{t(locale, 'signatureHint')}</p>
-              <div className="signature-style-grid">
-                {(
-                  [
-                    ['minimal', 'signatureMinimal'],
-                    ['camera', 'signatureCamera'],
-                    ['stamp', 'signatureStamp'],
-                  ] as const
-                ).map(([style, label]) => (
-                  <button
-                    key={style}
-                    type="button"
-                    className={signature.style === style ? 'active' : ''}
-                    aria-pressed={signature.style === style}
-                    onClick={() =>
-                      updateSignature({ style: style as SignatureStyle })
-                    }
-                  >
-                    {t(locale, label)}
-                  </button>
-                ))}
-              </div>
-              <Field label={t(locale, 'signatureTone')}>
-                <div className="segmented">
-                  {(
-                    [
-                      ['subtle', 'signatureSubtle'],
-                      ['solid', 'signatureSolid'],
-                    ] as const
-                  ).map(([tone, label]) => (
-                    <button
-                      key={tone}
-                      type="button"
-                      className={signature.tone === tone ? 'active' : ''}
-                      aria-pressed={signature.tone === tone}
-                      onClick={() =>
-                        updateSignature({ tone: tone as SignatureTone })
-                      }
-                    >
-                      {t(locale, label)}
-                    </button>
-                  ))}
-                </div>
-              </Field>
+              <CleanExportControl
+                compact
+                onClaim={(message) => onToast(message, 'success')}
+              />
+              {!cleanExportEnabled && (
+                <>
+                  <p className="signature-hint">{t(locale, 'signatureHint')}</p>
+                  <div className="signature-style-grid">
+                    {(
+                      [
+                        ['minimal', 'signatureMinimal'],
+                        ['camera', 'signatureCamera'],
+                        ['stamp', 'signatureStamp'],
+                      ] as const
+                    ).map(([style, label]) => (
+                      <button
+                        key={style}
+                        type="button"
+                        className={signature.style === style ? 'active' : ''}
+                        aria-pressed={signature.style === style}
+                        onClick={() =>
+                          updateSignature({ style: style as SignatureStyle })
+                        }
+                      >
+                        {t(locale, label)}
+                      </button>
+                    ))}
+                  </div>
+                  <Field label={t(locale, 'signatureTone')}>
+                    <div className="segmented">
+                      {(
+                        [
+                          ['subtle', 'signatureSubtle'],
+                          ['solid', 'signatureSolid'],
+                        ] as const
+                      ).map(([tone, label]) => (
+                        <button
+                          key={tone}
+                          type="button"
+                          className={signature.tone === tone ? 'active' : ''}
+                          aria-pressed={signature.tone === tone}
+                          onClick={() =>
+                            updateSignature({ tone: tone as SignatureTone })
+                          }
+                        >
+                          {t(locale, label)}
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                </>
+              )}
             </section>
 
             <section className="control-section">
@@ -561,6 +573,10 @@ export function Inspector({
 
         {activeTab === 'export' && (
           <>
+            <CleanExportControl
+              compact
+              onClaim={(message) => onToast(message, 'success')}
+            />
             <section className="control-section">
               <div className="section-heading">{t(locale, 'exportFormat')}</div>
               <div className="format-grid">

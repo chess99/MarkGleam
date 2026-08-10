@@ -21,6 +21,7 @@ import { suggestFilename } from '../lib/filename'
 import { runPrint } from '../lib/print'
 import { useAppStore } from '../store'
 import type { ExportFormat } from '../types'
+import { CleanExportControl } from './CleanExportControl'
 import { Field } from './Field'
 import { Modal } from './Modal'
 
@@ -49,6 +50,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
   const locale = useAppStore((state) => state.locale)
   const markdown = useAppStore((state) => state.markdown)
   const config = useAppStore((state) => state.export)
+  const membershipPlan = useAppStore((state) => state.membership.plan)
   const updateExport = useAppStore((state) => state.updateExport)
   const filenameInitialized = useRef(false)
   const abortControllerRef = useRef<AbortController | null>(null)
@@ -57,7 +59,13 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
   const [optimizeLongPdf, setOptimizeLongPdf] = useState(true)
   const [preservePrintBackground, setPreservePrintBackground] = useState(false)
   const [completedFingerprint, setCompletedFingerprint] = useState<string>()
-  const exportFingerprint = JSON.stringify([config, markdown])
+  const cleanExportEnabled =
+    membershipPlan === 'pro' && config.removeWatermark
+  const effectiveConfig = {
+    ...config,
+    removeWatermark: cleanExportEnabled,
+  }
+  const exportFingerprint = JSON.stringify([effectiveConfig, markdown])
   const done = completedFingerprint === exportFingerprint
 
   useEffect(() => {
@@ -91,7 +99,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
     setCompletedFingerprint(undefined)
     try {
       if (config.format === 'print') {
-        await runPrint(surface, config, {
+        await runPrint(surface, effectiveConfig, {
           preserveBackground: preservePrintBackground,
         })
         trackEvent('export_completed', {
@@ -99,12 +107,13 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
           delivered_format: 'print',
           scale: 1,
           parts: 1,
+          clean_export: cleanExportEnabled,
         })
         onToast(t(locale, 'printDialogOpened'))
         return
       }
 
-      const result = await runExport(surface, config, {
+      const result = await runExport(surface, effectiveConfig, {
         signal: controller.signal,
         onProgress: setProgress,
         optimizeLongPdf,
@@ -114,6 +123,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
         delivered_format: result.format,
         scale: config.scale,
         parts: result.parts ?? 1,
+        clean_export: cleanExportEnabled,
       })
       setCompletedFingerprint(exportFingerprint)
       if (config.format === 'clipboard' && result.format === 'png') {
@@ -210,6 +220,9 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
         </section>
 
         <section className="export-options">
+          <CleanExportControl
+            onClaim={(message) => onToast(message, 'success')}
+          />
           <Field label={t(locale, 'filename')}>
             <input
               type="text"
@@ -424,7 +437,12 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
           )}
 
           <div className="export-summary">
-            <span>{t(locale, 'exportHint')}</span>
+            <span>
+              {t(
+                locale,
+                cleanExportEnabled ? 'exportHintClean' : 'exportHint',
+              )}
+            </span>
             <b>{t(locale, 'localOnly')}</b>
             {progress && (
               <div
@@ -449,8 +467,17 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
               </div>
             )}
           </div>
-          <p className="export-signature-notice">
-            {t(locale, 'exportSignatureNotice')}
+          <p
+            className={`export-signature-notice ${
+              cleanExportEnabled ? 'is-clean' : ''
+            }`}
+          >
+            {t(
+              locale,
+              cleanExportEnabled
+                ? 'exportNoSignatureNotice'
+                : 'exportSignatureNotice',
+            )}
           </p>
           <button
             className={`primary-button export-now ${exporting ? 'is-cancel' : ''}`}
