@@ -233,9 +233,9 @@ function App() {
       document.querySelector('meta[name="description"]')?.setAttribute(
         'content',
         locale === 'zh-CN'
-          ? '免费领取 1 年 MarkGleam PRO，了解年付与买断方案及无水印导出权益。'
+          ? '免费领取 1 年 MarkGleam PRO，了解年付与永久版方案及无水印导出权益。'
           : locale === 'ja'
-            ? 'MarkGleam PRO を 1 年間無料で受け取り、年間プラン、買い切り、透かしなし書き出し特典を比較できます。'
+            ? 'MarkGleam PRO を 1 年間無料で受け取り、年間プラン、永久版、透かしなし書き出し特典を比較できます。'
             : 'Claim one year of MarkGleam PRO free and compare annual and lifetime plans.',
       )
       document.querySelector('meta[name="robots"]')?.setAttribute(

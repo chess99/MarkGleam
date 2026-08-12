@@ -38,9 +38,9 @@ const pricingPage = {
     ja: '料金と会員：PRO を 1 年間無料で受け取る · MarkGleam',
   },
   description: {
-    'zh-CN': '登录免费领取 1 年 MarkGleam PRO，无需付款、不绑卡、不自动续费。标准年付 ¥59，买断 ¥129，解锁无水印导出。',
+    'zh-CN': '登录免费领取 1 年 MarkGleam PRO，无需付款、不绑卡、不自动续费。标准年付 ¥59，永久版 ¥129，解锁无水印导出。',
     en: 'Sign in to claim one year of MarkGleam PRO free, with no card or auto-renewal. Standard annual price ¥59; lifetime ¥129.',
-    ja: 'ログインして MarkGleam PRO を 1 年間無料で受け取れます。カード・自動更新なし。通常年額 ¥59、買い切り ¥129。',
+    ja: 'ログインして MarkGleam PRO を 1 年間無料で受け取れます。カード・自動更新なし。通常年額 ¥59、永久版 ¥129。',
   },
   h1: {
     'zh-CN': '免费领取 1 年 PRO',
@@ -58,14 +58,14 @@ const pricingPage = {
     ja: ['Google または GitHub でログイン', 'PRO を 1 年間無料で受け取る', '透かしなし書き出しを有効にし期限を確認'],
   },
   limitations: {
-    'zh-CN': '免费权益从领取成功时起计算一年，领取无需银行卡且不会自动续费。买断方案将在正式收费时开放；文档与导出仍只在浏览器本地处理。',
-    en: 'The free year starts when the claim succeeds, requires no card, and never auto-renews. Lifetime purchase opens with paid plans; documents and exports remain local.',
-    ja: '無料期間は受け取り成功時から 1 年で、カード不要・自動更新なしです。買い切りは有料プラン開始時に提供し、文書と書き出しは端末内で処理します。',
+    'zh-CN': '免费权益从领取成功时起计算一年，领取无需银行卡且不会自动续费。永久版即将开放，覆盖本地核心 PRO 功能；文档与导出仍只在浏览器本地处理。',
+    en: 'The free year starts when the claim succeeds, requires no card, and never auto-renews. The Lifetime plan is coming soon and covers core local PRO features; documents and exports remain local.',
+    ja: '無料期間は受け取り成功時から 1 年で、カード不要・自動更新なしです。ローカルの基本 PRO 機能を対象とする永久版は近日公開予定で、文書と書き出しは端末内で処理します。',
   },
   sample: {
-    'zh-CN': 'PRO 年付：标准价 ¥59/年，当前免费领取 1 年\nPRO 买断：¥129，一次付费长期使用（正式收费时开放）',
-    en: 'PRO Annual: standard ¥59/year, currently claim 1 year free\nPRO Lifetime: ¥129 once (available when paid plans launch)',
-    ja: 'PRO 年間：通常 ¥59/年、現在 1 年間無料\nPRO 買い切り：¥129（有料プラン開始時に提供）',
+    'zh-CN': 'PRO 年付：标准价 ¥59/年，当前免费领取 1 年\nPRO 永久版：¥129，一次购买，永久使用本地核心功能（即将开放）',
+    en: 'PRO Annual: standard ¥59/year, currently claim 1 year free\nPRO Lifetime: ¥129 once for permanent access to core local features (coming soon)',
+    ja: 'PRO 年間：通常 ¥59/年、現在 1 年間無料\nPRO 永久版：¥129、ローカルの基本機能を永続利用（近日公開）',
   },
   schemaFeatures: {
     'zh-CN': ['无水印导出', '账号权益跨设备使用', '无需付款且不会自动续费'],

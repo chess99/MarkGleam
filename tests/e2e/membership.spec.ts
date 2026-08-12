@@ -36,8 +36,11 @@ test('pricing explains annual, lifetime, and sign-in claim without implying rene
   await page.goto('/pricing/')
 
   await expect(page.getByRole('heading', { name: '免费领取 1 年 PRO' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'PRO 永久版' })).toBeVisible()
   await expect(page.getByText('¥59/ 年')).toBeVisible()
   await expect(page.getByText('¥129')).toBeVisible()
+  await expect(page.getByRole('button', { name: '即将开放' })).toBeDisabled()
+  await expect(page.getByText('一次购买，永久使用本地核心功能')).toBeVisible()
   await expect(page.getByText(/不会自动续费/).first()).toBeVisible()
 
   await page.getByRole('button', { name: '登录并免费领取 1 年' }).click()

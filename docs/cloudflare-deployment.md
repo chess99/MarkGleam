@@ -2,6 +2,19 @@
 
 MarkGleam 的静态界面部署到 Cloudflare Pages，`functions/` 提供 Better Auth、会员领取和漏斗事件接口，D1 保存账号、会话、会员、订单占位与事件数据。Markdown、图片、字体和导出文件不会上传。
 
+## 部署分工
+
+完成 Wrangler 授权后，可以通过命令行创建 Pages 项目和 D1、写入数据库 ID、执行迁移、生成 Better Auth 密钥、部署并检查线上接口。
+
+以下步骤涉及第三方账号、生产权限或域名切换，建议由站点所有者在网页中完成或当场确认：
+
+- 在 Google Cloud Console 和 GitHub Developer Settings 创建 OAuth 应用，并妥善保存 Client ID 与 Client Secret。
+- 在 Cloudflare 创建供 GitHub Actions 使用的 API Token，并在 GitHub 仓库中设置 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`。
+- 首次授权 Wrangler 所需的 Pages、D1 与 Workers 权限。
+- 确认自定义域名从原托管服务切换到 Cloudflare Pages。应先验证 `pages.dev` 地址和登录领取流程，再切换生产域名。
+
+OAuth Secret 和 Cloudflare Token 不要粘贴到聊天、Issue 或提交记录中；可以直接在对应平台的 Secret 设置页填写。
+
 ## 1. 创建资源
 
 需要 Node.js 22、Cloudflare 账号和 Wrangler 登录状态。
@@ -84,4 +97,4 @@ Better Auth 与 OAuth 密钥保存在 Cloudflare，不放在 GitHub Actions 中�
 - 关闭 `PROMO_ENABLED` 后，新用户看到活动结束状态，已有 PRO 仍可无水印导出。
 - 账号删除后 Better Auth 数据与会员、订单记录级联删除，匿名化漏斗事件保留且不再关联用户。
 
-当前未接真实支付。`purchase_order` 只用于未来年付和买断，不应在接入支付前创建成功订单或展示可购买按钮。
+当前未接真实支付。`purchase_order` 只用于未来年付和永久版，不应在接入支付前创建成功订单或展示可购买按钮。
