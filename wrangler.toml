@@ -1,0 +1,16 @@
+name = "markgleam"
+compatibility_date = "2026-08-11"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "markgleam"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+BETTER_AUTH_URL = "https://markgleam.com"
+PROMO_ENABLED = "true"
+PROMO_DURATION_DAYS = "365"
+PROMO_CAMPAIGN_ID = "early_access_v1"

@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   defaultCanvas,
   defaultExport,
-  defaultMembership,
   defaultSignature,
   useAppStore,
 } from '../store'
@@ -13,6 +12,9 @@ import { MarkdownPreview } from './MarkdownPreview'
 const mermaidLifecycle = vi.hoisted(() => ({
   mounts: 0,
   unmounts: 0,
+}))
+const accountMock = vi.hoisted(() => ({
+  membership: null as null | { plan: 'pro' },
 }))
 
 vi.mock('./MermaidBlock', () => ({
@@ -26,18 +28,19 @@ vi.mock('./MermaidBlock', () => ({
     return <div data-testid="mermaid-mock">{chart}</div>
   },
 }))
+vi.mock('./AccountProvider', () => ({ useAccount: () => accountMock }))
 
 describe('MarkdownPreview', () => {
   beforeEach(() => {
     mermaidLifecycle.mounts = 0
     mermaidLifecycle.unmounts = 0
+    accountMock.membership = null
     useAppStore.setState({
       markdown:
         '# Hello\n\n**strong** and $E = mc^2$\n\n| A | B |\n| - | - |\n| 1 | 2 |',
       themeId: 'paper',
       canvas: { ...defaultCanvas },
       signature: { ...defaultSignature },
-      membership: { ...defaultMembership },
       export: { ...defaultExport },
       customCss: '',
     })
@@ -70,7 +73,8 @@ describe('MarkdownPreview', () => {
   })
 
   it('removes the signature and reserved gap after clean export is claimed', () => {
-    useAppStore.getState().claimLimitedMembership()
+    accountMock.membership = { plan: 'pro' }
+    useAppStore.getState().setRemoveWatermark(true)
     const surfaceRef = createRef<HTMLDivElement>()
 
     render(<MarkdownPreview surfaceRef={surfaceRef} />)

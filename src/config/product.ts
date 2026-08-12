@@ -22,7 +22,7 @@ export const PRODUCT = {
 export const PUBLIC_CAPABILITIES = {
   exportSignature: 'required-by-default',
   customExportBrand: false,
-  cleanExport: 'limited-time-free',
+  cleanExport: 'account-membership',
 } as const
 
 export const requiresExportSignature = (removeWatermark = false) =>

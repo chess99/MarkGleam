@@ -1,7 +1,7 @@
 {
   "visual-workspace": {
     "title": "MarkGleam：Markdown・コード・図表を画像に変換",
-    "description": "Markdown、コード、Mermaid、LaTeX を共有しやすい PNG、WebP、SVG、PDF に変換。処理はブラウザ内で完結し、ログイン不要です。無料版の書き出しには小さなブランド署名が入ります。",
+    "description": "Markdown、コード、Mermaid、LaTeX を共有しやすい PNG、WebP、SVG、PDF に変換。処理はブラウザ内で完結し、ログインすると PRO を 1 年間無料で受け取れます。",
     "h1": "構造化コンテンツを共有しやすいビジュアルに",
     "intro": "Markdown、コード、Mermaid、LaTeX を一つのワークスペースで編集できます。テーマ、キャンバス、文字を調整し、文書やSNS向けの画像・PDFとして書き出せます。",
     "steps": ["コンテンツの種類を選び、元の内容を貼り付ける", "テーマ、キャンバス、ブランド署名を調整する", "画像または PDF を選んで書き出す"],

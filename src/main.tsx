@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'katex/dist/katex.min.css'
 import App from './App'
+import { AccountProvider } from './components/AccountProvider'
 import { scheduleAnalytics } from './lib/analytics'
 import './styles.css'
 
@@ -10,7 +11,9 @@ root.replaceChildren()
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <AccountProvider>
+      <App />
+    </AccountProvider>
   </StrictMode>,
 )
 

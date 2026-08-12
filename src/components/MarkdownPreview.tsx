@@ -22,6 +22,7 @@ import {
 import { useAppStore } from '../store'
 import type { InputKind } from '../types'
 import { AssetImage } from './AssetImage'
+import { useAccount } from './AccountProvider'
 import { CodePreview } from './CodePreview'
 import { ExportSignature } from './ExportSignature'
 import { FormulaPreview } from './FormulaPreview'
@@ -92,7 +93,7 @@ export function MarkdownPreview({
   const canvas = useAppStore((state) => state.canvas)
   const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
-  const membershipPlan = useAppStore((state) => state.membership.plan)
+  const { membership } = useAccount()
   const locale = useAppStore((state) => state.locale)
   const customCss = useAppStore((state) => state.customCss)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -109,7 +110,7 @@ export function MarkdownPreview({
   const [highlightPlugin, setHighlightPlugin] = useState<RehypePlugin>()
   const theme = useMemo(() => getTheme(themeId), [themeId])
   const cleanExportEnabled =
-    membershipPlan === 'pro' && exportConfig.removeWatermark
+    membership?.plan === 'pro' && exportConfig.removeWatermark
   const needsKatex = useMemo(
     () => inputKind === 'markdown' && containsMath(markdown),
     [inputKind, markdown],

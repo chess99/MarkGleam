@@ -9,6 +9,19 @@ const tinyPng = Buffer.from(
 )
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/config', (route) => route.fulfill({
+    json: {
+      promotion: { enabled: true, durationDays: 365 },
+      prices: {
+        annual: { amountCents: 5900, currency: 'CNY' },
+        lifetime: { amountCents: 12900, currency: 'CNY' },
+      },
+      authProviders: { google: true, github: true },
+    },
+  }))
+  await page.route('**/api/me', (route) => route.fulfill({
+    json: { user: null, membership: null },
+  }))
   await page.goto('/')
 })
 
@@ -387,7 +400,7 @@ test('opens export and exposes every free output format', async ({ page }) => {
   ).toBeVisible()
 })
 
-test('claims complimentary member access and keeps clean export after reload', async ({
+test('requires account membership and ignores legacy local membership state', async ({
   page,
 }) => {
   const signature = page
@@ -397,20 +410,24 @@ test('claims complimentary member access and keeps clean export after reload', a
   await expect(signature).toBeVisible()
   await page.getByRole('button', { name: '导出' }).first().click()
   const cleanExport = page.getByRole('region', { name: '无水印导出' })
-  await expect(cleanExport.getByText('PRO')).toBeVisible()
-  await expect(cleanExport.getByText('限时免费', { exact: true })).toBeVisible()
+  await expect(cleanExport.getByLabel('会员功能')).toBeVisible()
+  await expect(cleanExport.getByText('免费 1 年', { exact: true })).toBeVisible()
 
-  await cleanExport.getByRole('button', { name: '限时免费领取' }).click()
-  await expect(cleanExport.getByRole('status')).toContainText('会员权益已到账')
-  await expect(signature).toHaveCount(0)
+  await cleanExport.getByRole('button', { name: '登录免费领取 1 年' }).click()
+  await expect(page.getByRole('dialog', { name: /登录并领取/ })).toBeVisible()
+  await expect(signature).toBeVisible()
 
+  await page.evaluate(() => {
+    localStorage.setItem('md2img-state-v1', JSON.stringify({
+      version: 7,
+      state: {
+        membership: { status: 'active' },
+        export: { removeWatermark: true },
+      },
+    }))
+  })
   await page.reload()
-  await expect(signature).toHaveCount(0)
-  await page.getByRole('button', { name: '导出' }).first().click()
-  await expect(page.getByLabel('导出时去除品牌署名')).toBeChecked()
-  await expect(
-    page.getByText(/最终文件不会包含 MarkGleam 品牌署名/),
-  ).toBeVisible()
+  await expect(signature).toBeVisible()
 })
 
 test('lets free users style the required brand signature without hiding it', async ({

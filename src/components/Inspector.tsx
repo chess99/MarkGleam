@@ -23,6 +23,7 @@ import type {
   ToastAction,
 } from '../types'
 import { CleanExportControl } from './CleanExportControl'
+import { useAccount } from './AccountProvider'
 import { Field } from './Field'
 
 const canvasPresets: {
@@ -138,7 +139,7 @@ export function Inspector({
   const canvas = useAppStore((state) => state.canvas)
   const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
-  const membershipPlan = useAppStore((state) => state.membership.plan)
+  const { membership } = useAccount()
   const customCss = useAppStore((state) => state.customCss)
   const activeTab = useAppStore((state) => state.inspectorTab)
   const toolRecommendation = useAppStore((state) =>
@@ -166,7 +167,7 @@ export function Inspector({
         patchDiffers(exportConfig, toolRecommendation.export)),
   )
   const cleanExportEnabled =
-    membershipPlan === 'pro' && exportConfig.removeWatermark
+    membership?.plan === 'pro' && exportConfig.removeWatermark
 
   const undoAction = (token: number): ToastAction => ({
     label: t(locale, 'undo'),
@@ -494,7 +495,8 @@ export function Inspector({
               <div className="section-heading">{t(locale, 'signature')}</div>
               <CleanExportControl
                 compact
-                onClaim={(message) => onToast(message, 'success')}
+                source="settings"
+                onClaim={onToast}
               />
               {!cleanExportEnabled && (
                 <>
@@ -575,7 +577,8 @@ export function Inspector({
           <>
             <CleanExportControl
               compact
-              onClaim={(message) => onToast(message, 'success')}
+              source="settings"
+              onClaim={onToast}
             />
             <section className="control-section">
               <div className="section-heading">{t(locale, 'exportFormat')}</div>

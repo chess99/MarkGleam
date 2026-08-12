@@ -7,3 +7,5 @@ coverage
 .DS_Store
 *.local
 *.log
+.dev.vars
+.wrangler/

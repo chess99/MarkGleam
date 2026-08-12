@@ -4,7 +4,6 @@ import {
   defaultCanvas,
   defaultDocumentState,
   defaultExport,
-  defaultMembership,
   defaultSignature,
   useAppStore,
 } from './store'
@@ -54,7 +53,6 @@ describe('app store product state', () => {
       ...defaultDocumentState,
       drafts: { ...defaultDocumentState.drafts },
       localePreference: null,
-      membership: { ...defaultMembership },
       routeDefaultsSnapshot: null,
       pendingSettingsUndo: null,
       markdown: '# Current title',
@@ -116,36 +114,11 @@ describe('app store product state', () => {
     expect(useAppStore.getState().localePreference).toBe('ja')
   })
 
-  it('claims complimentary PRO access locally and enables clean export', () => {
-    expect(useAppStore.getState().membership).toEqual(defaultMembership)
-
-    useAppStore.getState().claimLimitedMembership()
-
-    expect(useAppStore.getState().membership).toMatchObject({
-      plan: 'pro',
-      access: 'limited-free',
-      activatedAt: expect.any(Number),
-    })
-    expect(useAppStore.getState().export.removeWatermark).toBe(true)
-    expect(persistedState()).toMatchObject({
-      membership: {
-        plan: 'pro',
-        access: 'limited-free',
-        activatedAt: expect.any(Number),
-      },
-      export: { removeWatermark: true },
-    })
-  })
-
-  it('does not enable clean export before member access is claimed', () => {
-    useAppStore.getState().setRemoveWatermark(true)
-    expect(useAppStore.getState().export.removeWatermark).toBe(false)
-
-    useAppStore.getState().claimLimitedMembership()
-    useAppStore.getState().setRemoveWatermark(false)
-    expect(useAppStore.getState().export.removeWatermark).toBe(false)
+  it('stores only the clean-export preference and never a local membership', () => {
     useAppStore.getState().setRemoveWatermark(true)
     expect(useAppStore.getState().export.removeWatermark).toBe(true)
+    expect(persistedState()).toMatchObject({ export: { removeWatermark: true } })
+    expect(persistedState()).not.toHaveProperty('membership')
   })
 
   it('restores only active tool recommendations without polluting workspace settings', () => {

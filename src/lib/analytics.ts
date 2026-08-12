@@ -16,6 +16,28 @@ declare global {
 }
 
 let initialized = false
+const serverEvents = new Set([
+  'pricing_view',
+  'claim_click',
+  'auth_started',
+  'auth_completed',
+  'membership_claimed',
+  'clean_export_enabled',
+  'clean_export_completed',
+])
+
+const anonymousId = () => {
+  const key = 'markgleam-anonymous-id'
+  try {
+    const existing = window.localStorage.getItem(key)
+    if (existing) return existing
+    const created = crypto.randomUUID()
+    window.localStorage.setItem(key, created)
+    return created
+  } catch {
+    return undefined
+  }
+}
 
 const isLocalPreview = () =>
   ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
@@ -77,4 +99,19 @@ export const trackEvent = (
     name,
     JSON.stringify(properties),
   ])
+  if (serverEvents.has(name) && !isLocalPreview()) {
+    void fetch('/api/events', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        name,
+        anonymousId: anonymousId(),
+        source: properties.source,
+        provider: properties.provider,
+        metadata: properties,
+      }),
+    }).catch(() => undefined)
+  }
 }

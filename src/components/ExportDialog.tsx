@@ -22,6 +22,7 @@ import { runPrint } from '../lib/print'
 import { useAppStore } from '../store'
 import type { ExportFormat } from '../types'
 import { CleanExportControl } from './CleanExportControl'
+import { useAccount } from './AccountProvider'
 import { Field } from './Field'
 import { Modal } from './Modal'
 
@@ -50,7 +51,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
   const locale = useAppStore((state) => state.locale)
   const markdown = useAppStore((state) => state.markdown)
   const config = useAppStore((state) => state.export)
-  const membershipPlan = useAppStore((state) => state.membership.plan)
+  const { membership } = useAccount()
   const updateExport = useAppStore((state) => state.updateExport)
   const filenameInitialized = useRef(false)
   const abortControllerRef = useRef<AbortController | null>(null)
@@ -60,7 +61,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
   const [preservePrintBackground, setPreservePrintBackground] = useState(false)
   const [completedFingerprint, setCompletedFingerprint] = useState<string>()
   const cleanExportEnabled =
-    membershipPlan === 'pro' && config.removeWatermark
+    membership?.plan === 'pro' && config.removeWatermark
   const effectiveConfig = {
     ...config,
     removeWatermark: cleanExportEnabled,
@@ -109,6 +110,12 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
           parts: 1,
           clean_export: cleanExportEnabled,
         })
+        if (effectiveConfig.removeWatermark) {
+          trackEvent('clean_export_completed', {
+            source: 'export',
+            format: effectiveConfig.format,
+          })
+        }
         onToast(t(locale, 'printDialogOpened'))
         return
       }
@@ -125,6 +132,12 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
         parts: result.parts ?? 1,
         clean_export: cleanExportEnabled,
       })
+      if (effectiveConfig.removeWatermark) {
+        trackEvent('clean_export_completed', {
+          source: 'export',
+          format: effectiveConfig.format,
+        })
+      }
       setCompletedFingerprint(exportFingerprint)
       if (config.format === 'clipboard' && result.format === 'png') {
         onToast(t(locale, 'copyFallback'))
@@ -221,7 +234,8 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
 
         <section className="export-options">
           <CleanExportControl
-            onClaim={(message) => onToast(message, 'success')}
+            source="export"
+            onClaim={onToast}
           />
           <Field label={t(locale, 'filename')}>
             <input

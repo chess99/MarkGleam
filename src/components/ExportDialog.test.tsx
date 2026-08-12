@@ -1,11 +1,34 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FixedPageOverflowError } from '../lib/export'
-import { defaultExport, defaultMembership, useAppStore } from '../store'
+import { defaultExport, useAppStore } from '../store'
 import { ExportDialog } from './ExportDialog'
 
 const exportMock = vi.hoisted(() => vi.fn())
 const printMock = vi.hoisted(() => vi.fn())
+const accountMock = vi.hoisted(() => ({
+  user: { id: 'u1', name: 'Test', email: 'test@example.com' },
+  membership: null as null | {
+    plan: 'pro'
+    grantType: string
+    campaignId: string
+    source: string
+    startsAt: number
+    expiresAt: number
+  },
+  config: {
+    promotion: { enabled: true, durationDays: 365 },
+    prices: {
+      annual: { amountCents: 5900, currency: 'CNY' },
+      lifetime: { amountCents: 12900, currency: 'CNY' },
+    },
+    authProviders: { google: true, github: true },
+  },
+  loading: false,
+  lastClaimedAt: null as number | null,
+  claim: vi.fn(),
+  refresh: vi.fn(),
+}))
 const FixedPageOverflowErrorMock = vi.hoisted(
   () =>
     class FixedPageOverflowError extends Error {
@@ -22,15 +45,18 @@ vi.mock('../lib/export', () => ({
 }))
 vi.mock('../lib/print', () => ({ runPrint: printMock }))
 vi.mock('../lib/analytics', () => ({ trackEvent: vi.fn() }))
+vi.mock('./AccountProvider', () => ({ useAccount: () => accountMock }))
 
 describe('ExportDialog', () => {
   beforeEach(() => {
     exportMock.mockReset()
     printMock.mockReset()
+    accountMock.membership = null
+    accountMock.lastClaimedAt = null
+    accountMock.claim.mockReset()
     useAppStore.setState({
       markdown: '# Retry export',
       locale: 'en',
-      membership: { ...defaultMembership },
       export: { ...defaultExport, filename: 'retry-export' },
     })
   })
@@ -65,7 +91,7 @@ describe('ExportDialog', () => {
     expect(exportMock).toHaveBeenCalledTimes(2)
   })
 
-  it('claims complimentary member access and exports without the signature', async () => {
+  it('claims one year of member access and exports without the signature', async () => {
     exportMock.mockResolvedValueOnce({
       filename: 'retry-export.png',
       format: 'png',
@@ -80,21 +106,31 @@ describe('ExportDialog', () => {
       />,
     )
 
-    expect(screen.getByText('Free for a limited time')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Claim free access' }))
-
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Member access unlockedClean export is now on',
-    )
-    expect(useAppStore.getState().membership).toMatchObject({
-      plan: 'pro',
-      access: 'limited-free',
-      activatedAt: expect.any(Number),
+    accountMock.claim.mockImplementation(async () => {
+      accountMock.membership = {
+        plan: 'pro',
+        grantType: 'promotion',
+        campaignId: 'early_access_v1',
+        source: 'export',
+        startsAt: Date.now(),
+        expiresAt: Date.now() + 365 * 86400000,
+      }
+      useAppStore.getState().setRemoveWatermark(true)
     })
-    expect(onToast).toHaveBeenCalledWith(
-      'Complimentary PRO access claimed. Clean export is on.',
-      'success',
+
+    expect(screen.getByText('1 year free')).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Sign in to claim 1 year free' }),
     )
+    await waitFor(() => expect(accountMock.claim).toHaveBeenCalledWith('export'))
+    accountMock.membership = {
+      plan: 'pro',
+      grantType: 'promotion',
+      campaignId: 'early_access_v1',
+      source: 'export',
+      startsAt: Date.now(),
+      expiresAt: Date.now() + 365 * 86400000,
+    }
 
     fireEvent.click(screen.getByRole('button', { name: 'Download' }))
     await waitFor(() => expect(exportMock).toHaveBeenCalledOnce())

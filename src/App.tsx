@@ -25,6 +25,8 @@ import {
   Sun,
   X,
 } from 'lucide-react'
+import { AccountMenu } from './components/AccountMenu'
+import { useAccount } from './components/AccountProvider'
 import { EditorPane } from './components/EditorPane'
 import { BrandMark } from './components/BrandMark'
 import { ChangelogPage } from './components/ChangelogPage'
@@ -32,6 +34,7 @@ import { Inspector } from './components/Inspector'
 import { LanguageSelect } from './components/LanguageSelect'
 import { MarkdownPreview } from './components/MarkdownPreview'
 import { Modal } from './components/Modal'
+import { PricingPage } from './components/PricingPage'
 import { ToolContext } from './components/ToolContext'
 import {
   getLocalizedEditorSample,
@@ -80,15 +83,24 @@ const GitHubReadmeImporter = lazy(() =>
 )
 
 function App() {
+  const pricingLocale = useMemo(() => {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/'
+    if (path === '/pricing') return 'zh-CN' as const
+    if (path === '/en/pricing') return 'en' as const
+    if (path === '/ja/pricing') return 'ja' as const
+    return null
+  }, [])
   const resolvedPage = useMemo(
-    () => resolveToolPage(window.location.pathname),
-    [],
+    () => resolveToolPage(
+      pricingLocale === 'en' ? '/en/' : pricingLocale === 'ja' ? '/ja/' : pricingLocale ? '/' : window.location.pathname,
+    ),
+    [pricingLocale],
   )
   const storedLocale = useAppStore((state) => state.locale)
   const locale =
-    resolvedPage && window.location.pathname !== '/'
+    pricingLocale ?? (resolvedPage && window.location.pathname !== '/'
       ? resolvedPage.locale
-      : storedLocale
+      : storedLocale)
   const markdown = useAppStore((state) => state.markdown)
   const inputKind = useAppStore((state) => state.inputKind)
   const appearance = useAppStore((state) => state.appearance)
@@ -135,6 +147,7 @@ function App() {
   const queuedToastRef = useRef<ToastState | undefined>(undefined)
   const previousToastResetTokenRef = useRef<number | undefined>(undefined)
   const darkAppearance = appearance === 'dark'
+  const { config: productConfig, lastClaimedAt, lastClaimSource } = useAccount()
 
   const stats = useMemo(() => {
     const plain = markdown
@@ -189,6 +202,15 @@ function App() {
   )
 
   useEffect(() => {
+    if (!lastClaimedAt) return
+    const timeout = window.setTimeout(() => {
+      showToast(t(locale, 'membershipClaimToast'), 'success')
+      if (lastClaimSource === 'export') setExportOpen(true)
+    }, 0)
+    return () => window.clearTimeout(timeout)
+  }, [lastClaimedAt, lastClaimSource, locale, showToast])
+
+  useEffect(() => {
     document.documentElement.lang = locale
     if (storedLocale !== locale) syncLocale(locale)
   }, [locale, storedLocale, syncLocale])
@@ -202,6 +224,30 @@ function App() {
   }, [locale, resolvedPage])
 
   useEffect(() => {
+    if (pricingLocale) {
+      document.title = locale === 'zh-CN'
+        ? `价格与会员 · ${PRODUCT.name}`
+        : locale === 'ja'
+          ? `価格と会員 · ${PRODUCT.name}`
+          : `Pricing & membership · ${PRODUCT.name}`
+      document.querySelector('meta[name="description"]')?.setAttribute(
+        'content',
+        locale === 'zh-CN'
+          ? '免费领取 1 年 MarkGleam PRO，了解年付与买断方案及无水印导出权益。'
+          : locale === 'ja'
+            ? 'MarkGleam PRO を 1 年間無料で受け取り、年間プラン、買い切り、透かしなし書き出し特典を比較できます。'
+            : 'Claim one year of MarkGleam PRO free and compare annual and lifetime plans.',
+      )
+      document.querySelector('meta[name="robots"]')?.setAttribute(
+        'content',
+        'index,follow,max-image-preview:large',
+      )
+      document.querySelector('link[rel="canonical"]')?.setAttribute(
+        'href',
+        `${PRODUCT.origin}${pricingLocale === 'en' ? '/en/pricing/' : pricingLocale === 'ja' ? '/ja/pricing/' : '/pricing/'}`,
+      )
+      return
+    }
     if (!resolvedPage) {
       applyRouteDefaults()
       document.title =
@@ -250,6 +296,7 @@ function App() {
   }, [
     applyRouteDefaults,
     locale,
+    pricingLocale,
     resolvedPage,
     setMarkdown,
     setToolId,
@@ -406,6 +453,24 @@ function App() {
     )
   }
 
+  if (pricingLocale) {
+    return (
+      <PricingPage
+        locale={locale}
+        onLocaleChange={(nextLocale) => {
+          setLocale(nextLocale)
+          window.location.assign(
+            nextLocale === 'en'
+              ? '/en/pricing/'
+              : nextLocale === 'ja'
+                ? '/ja/pricing/'
+                : '/pricing/',
+          )
+        }}
+      />
+    )
+  }
+
   if (!resolvedPage) {
     return (
       <main className="not-found-page">
@@ -469,6 +534,12 @@ function App() {
         </a>
 
         <div className="topbar-actions">
+          <a className="pricing-link" href={locale === 'en' ? '/en/pricing/' : locale === 'ja' ? '/ja/pricing/' : '/pricing/'}>
+            {locale === 'zh-CN' ? '价格' : locale === 'ja' ? '価格' : 'Pricing'}
+            {productConfig.promotion.enabled ? (
+              <span>{locale === 'zh-CN' ? '免费 1 年' : locale === 'ja' ? '1 年無料' : '1 year free'}</span>
+            ) : null}
+          </a>
           <button
             className="icon-button desktop-panel-toggle"
             type="button"
@@ -488,6 +559,7 @@ function App() {
             <PanelRightClose size={18} />
           </button>
           <LanguageSelect locale={locale} onChange={changeLocale} />
+          <AccountMenu />
           <button
             className="icon-button"
             type="button"
