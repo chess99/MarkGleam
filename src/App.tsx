@@ -534,12 +534,6 @@ function App() {
         </a>
 
         <div className="topbar-actions">
-          <a className="pricing-link" href={locale === 'en' ? '/en/pricing/' : locale === 'ja' ? '/ja/pricing/' : '/pricing/'}>
-            {locale === 'zh-CN' ? '价格' : locale === 'ja' ? '価格' : 'Pricing'}
-            {productConfig.promotion.enabled ? (
-              <span>{locale === 'zh-CN' ? '免费 1 年' : locale === 'ja' ? '1 年無料' : '1 year free'}</span>
-            ) : null}
-          </a>
           <button
             className="icon-button desktop-panel-toggle"
             type="button"
@@ -559,7 +553,6 @@ function App() {
             <PanelRightClose size={18} />
           </button>
           <LanguageSelect locale={locale} onChange={changeLocale} />
-          <AccountMenu />
           <button
             className="icon-button"
             type="button"
@@ -624,6 +617,13 @@ function App() {
               </div>
             )}
           </div>
+          <a className="pricing-link" href={locale === 'en' ? '/en/pricing/' : locale === 'ja' ? '/ja/pricing/' : '/pricing/'}>
+            {locale === 'zh-CN' ? '价格' : locale === 'ja' ? '価格' : 'Pricing'}
+            {productConfig.promotion.enabled ? (
+              <span>{locale === 'zh-CN' ? '免费 1 年' : locale === 'ja' ? '1 年無料' : '1 year free'}</span>
+            ) : null}
+          </a>
+          <AccountMenu />
           <button className="primary-button top-export" type="button" onClick={openExport}>
             <ImageIcon size={17} />
             {t(locale, 'export')}

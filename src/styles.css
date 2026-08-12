@@ -2022,6 +2022,10 @@ input[type="range"] {
   font-weight: 800;
 }
 
+.pricing-link {
+  margin-left: 4px;
+}
+
 .account-trigger img {
   width: 22px;
   height: 22px;
