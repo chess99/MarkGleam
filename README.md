@@ -1,11 +1,11 @@
 # MarkGleam
 
-一个在浏览器中运行的结构化内容视觉工作台。支持 Markdown、代码、Mermaid、LaTeX 和 README；导出不限次数，登录可免费领取 1 年 PRO 无水印导出权益。
+一个在浏览器中运行的结构化内容视觉工作台。支持 Markdown、代码、Mermaid、LaTeX 和 README；免费版导出不限次数。PRO 永久版支持个人品牌署名和可复用的样式预设。
 
 ## 功能
 
 - GitHub Flavored Markdown、代码高亮、KaTeX 数学公式和 Mermaid 图表
-- 八套原创内容主题、独立界面明暗模式、自定义字体、背景、画布尺寸和作用域内自定义 CSS
+- 八套免费内容主题、独立界面明暗模式、自定义字体、背景、画布尺寸和作用域内自定义 CSS
 - PNG、JPEG、WebP、SVG、PDF、剪贴板和长图分片 ZIP
 - Markdown 长图、小红书长文图片、PDF、Mermaid、公式、代码、GitHub README 和批量转换专用页面
 - 专用页面提供当前工具推荐设置；全局样式与导出设置可一键重置并撤销
@@ -14,11 +14,13 @@
 - 简体中文、English、日本語界面；首次访问跟随浏览器语言，主动选择后记住偏好
 - 所有内容和导出均在浏览器本地处理
 - 极简、摄影参数和印章三种品牌署名样式
-- 登录可免费领取 1 年 PRO；会员权益绑定账号、明确显示到期日，领取无需付款且不会自动续费
+- PRO 永久版提供无水印导出、自定义头像与署名、8 套创作者主题、12 款可调渐变和保留样式 PDF 的封面与页眉设计
+- 在「主题 → 我的预设」保存排版，点击名称即可应用。重复保存同名预设时可确认覆盖。JSON 文件包含当前启用的个人署名及画布素材，大小上限 32 MB，分享前请检查个人信息和字体授权。正文、文件名、自定义 CSS、PDF 页眉页脚和封面文案不随预设转移
+- 支持 Google、GitHub 和邮箱验证码登录。绑定账号后可以跨设备使用 PRO，作品与预设保存在当前浏览器
 
 ## 本地开发
 
-需要 Node.js 22 或更新版本。
+建议使用 Node.js 22.22+ 或 24 LTS，服务端测试依赖 node:sqlite。
 
 ```bash
 npm install
@@ -59,11 +61,11 @@ npx playwright install chromium firefox webkit
 
 每个专用工具页都在右侧显示该工具的推荐画布与导出设置。例如，小红书长文图片会恢复为 `1080×1440`、`1×`、固定分页和 ZIP；Markdown 长图会恢复为自适应长图、`2×` 和 ZIP；Markdown PDF 会恢复为 A4 与 PDF。恢复工具推荐设置只修改该工具负责的画布与导出选项，会保留主题、排版、署名、自定义 CSS 和文件名。
 
-“重置全部样式与导出设置”会恢复全局主题、画布、署名、导出选项与高级样式；在专用工具页内仍会保留该工具的推荐输出契约。两种操作都不会修改正文、各类草稿、界面语言、明暗模式、代码语言或界面布局，并可在底部提示中撤销。
+“重置全部样式与导出设置”会恢复全局主题、画布、导出选项与高级样式，保留去水印偏好和个人品牌信息；在专用工具页内仍会保留该工具的推荐输出契约。两种操作都不会修改正文、各类草稿、界面语言、明暗模式、代码语言或界面布局，并可在底部提示中撤销。
 
 ## Cloudflare Pages 部署
 
-会员与登录接口使用 Cloudflare Pages Functions，数据存储于 D1；完整配置步骤见 [Cloudflare 部署说明](./docs/cloudflare-deployment.md)。仓库内置 GitHub Actions 工作流，在测试通过后通过 Wrangler 发布到 Cloudflare Pages。
+支付、会员与登录接口使用 Cloudflare Pages Functions，数据存储于 D1；完整配置步骤见 [Cloudflare 部署说明](./docs/cloudflare-deployment.md)。仓库内置 GitHub Actions 工作流，在测试通过后通过 Wrangler 发布到 Cloudflare Pages。
 
 Vite 使用根路径资源，生产站应部署在域名根目录。当前 canonical、静态工具页和 sitemap 都指向：
 
@@ -92,7 +94,7 @@ GA4 沿用迁移前的数据流以保留历史连续性；百度统计使用 `ma
 
 ## 隐私
 
-MarkGleam 不上传文档内容。Markdown、本地图片、字体、文件名和导出文件仍只在浏览器本地处理；服务器仅保存 OAuth 账号、登录会话、会员权益、未来订单占位数据及必要的注册/领取/无水印导出漏斗事件。用户可以在账号菜单退出登录或永久删除账号。生产站点还会向 Google Analytics 与百度统计发送页面访问和不含内容的功能/导出事件；使用远程图片链接时，浏览器会直接向图片原地址发起请求。
+MarkGleam 不上传文档内容。Markdown、本地图片、字体、文件名和导出文件仍只在浏览器本地处理；服务器保存账号、登录会话、会员权益、订单及注册事件。邮件服务商处理登录邮箱和验证码，支付服务商处理结账及回执。用户可以在账号菜单退出登录或永久删除账号。生产站点还会向 Google Analytics 与百度统计发送页面访问和不含内容的功能/导出事件；使用远程图片链接时，浏览器会直接向图片原地址发起请求。
 
 ## PDF 与打印
 
@@ -116,7 +118,7 @@ MarkGleam 名称、Logo、产品标识及其他品牌资产不随源代码授权
 
 ## English
 
-MarkGleam is a local-first workspace for turning Markdown, code, diagrams and formulas into share-ready visuals. Sign in to claim one year of complimentary PRO clean-export access; documents and exports still stay in your browser. Run `npm install && npm run dev` to start.
+MarkGleam is a local-first workspace for turning Markdown, code, diagrams and formulas into share-ready visuals. PRO Lifetime adds custom signatures, reusable presets, eight creator themes, gradients and branded PDF covers. Documents and exports stay in your browser. Run `npm install && npm run dev` to start.
 
 ## License
 

@@ -1,197 +1,208 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Check, Gift, Sparkles } from 'lucide-react'
+import { emptyPersonalSignature } from '../lib/signature'
+import { ExportSignature } from './ExportSignature'
+import { getTheme } from '../data/themes'
+import { useState } from 'react'
+import { ImagePlus } from 'lucide-react'
 import { t } from '../i18n'
-import {
-  formatMembershipDate,
-  formatPromotionDuration,
-  type ClaimSource,
-} from '../lib/account'
-import { trackEvent } from '../lib/analytics'
+import { localize } from '../lib/copy'
 import { useAppStore } from '../store'
 import { useAccount } from './AccountProvider'
-import { LoginModal } from './LoginModal'
 import { ProBadge } from './ProBadge'
+import { ProDialog } from './ProDialog'
 
-interface CleanExportControlProps {
-  compact?: boolean
-  source?: ClaimSource
-  onClaim?: (message: string, kind: 'success' | 'error') => void
+async function avatarData(file: File) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 10 * 1024 * 1024)
+    throw new Error('image')
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 192
+    const ratio = 192 / Math.max(image.naturalWidth, image.naturalHeight)
+    const w = image.naturalWidth * ratio,
+      h = image.naturalHeight * ratio
+    canvas.getContext('2d')!.drawImage(image, (192 - w) / 2, (192 - h) / 2, w, h)
+    return canvas.toDataURL('image/png')
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }
 
-const confettiPieces = Array.from({ length: 14 }, (_, index) => index)
-
-export function CleanExportControl({
-  compact = false,
-  source = 'settings',
-  onClaim,
-}: CleanExportControlProps) {
-  const locale = useAppStore((state) => state.locale)
-  const removeWatermark = useAppStore((state) => state.export.removeWatermark)
-  const setRemoveWatermark = useAppStore((state) => state.setRemoveWatermark)
-  const { user, membership, config, claim, lastClaimedAt } = useAccount()
-  const [loginOpen, setLoginOpen] = useState(false)
-  const [claiming, setClaiming] = useState(false)
-  const [celebrating, setCelebrating] = useState(false)
-  const celebrationTimer = useRef<number | undefined>(undefined)
-  const isMember = membership?.plan === 'pro'
-  const promotionOpen = config.promotion.enabled
-  const duration = formatPromotionDuration(config.promotion.durationDays, locale)
-  const durationLabel = locale === 'zh-CN'
-    ? `免费 ${duration}`
-    : locale === 'ja'
-      ? `${duration}無料`
-      : `${duration} free`
-  const claimLabel = locale === 'zh-CN'
-    ? `登录免费领取 ${duration}`
-    : locale === 'ja'
-      ? `ログインして ${duration}無料で受け取る`
-      : `Sign in to claim ${duration} free`
-  const offerDescription = locale === 'zh-CN'
-    ? `登录即可免费领取 ${duration} PRO，无需付款且不会自动续费；领取后立即移除预览与导出中的品牌署名。`
-    : locale === 'ja'
-      ? `ログインすると PRO を ${duration}無料で受け取れます。支払いや自動更新はなく、プレビューと書き出しから署名を削除できます。`
-      : `Sign in to claim ${duration} of PRO free with no payment or auto-renewal, then remove the MarkGleam signature from previews and exports.`
-
-  useEffect(() => {
-    if (!lastClaimedAt || Date.now() - lastClaimedAt > 3000) return
-    celebrationTimer.current = window.setTimeout(() => {
-      setCelebrating(true)
-      celebrationTimer.current = window.setTimeout(
-        () => setCelebrating(false),
-        2200,
-      )
-    }, 0)
-    return () => {
-      if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current)
-    }
-  }, [lastClaimedAt])
-
-  const handleClaim = async () => {
-    if (isMember || claiming) return
-    trackEvent('claim_click', { source })
-    if (!user) {
-      setLoginOpen(true)
-      return
-    }
-    setClaiming(true)
-    try {
-      await claim(source)
-    } catch {
-      onClaim?.(t(locale, 'membershipClaimFailed'), 'error')
-    } finally {
-      setClaiming(false)
-    }
-  }
-
+export function CleanExportControl({ readOnly = false }: { readOnly?: boolean }) {
+  const locale = useAppStore((s) => s.locale)
+  const l = localize(locale)
+  const { membership, user } = useAccount()
+  const signature = useAppStore((s) => s.signature)
+  const canvas = useAppStore((s) => s.canvas)
+  const theme = getTheme(useAppStore((s) => s.themeId))
+  const inputKind = useAppStore((s) => s.inputKind)
+  const update = useAppStore((s) => s.updateSignature)
+  const clean = useAppStore((s) => s.export.removeWatermark)
+  const pro = membership?.plan === 'pro'
+  const [locked, setLocked] = useState(false)
+  const [error, setError] = useState(false)
+  const modes = ['MarkGleam', l('无水印', 'No mark', 'なし'), l('自定义', 'Custom', 'カスタム')]
+  const mode = pro
+    ? clean || (readOnly && emptyPersonalSignature(signature))
+      ? 1
+      : signature.custom
+        ? 2
+        : 0
+    : 0
+  if (readOnly)
+    return (
+      <span className="batch-signature">
+        {t(locale, 'signature')} ·{' '}
+        {mode === 2 ? signature.name || signature.handle || modes[2] : modes[mode]}
+      </span>
+    )
   return (
-    <>
-      <section
-        className={`clean-export-card ${compact ? 'is-compact' : ''} ${
-          isMember ? 'is-member' : ''
-        } ${celebrating ? 'is-celebrating' : ''}`}
-        aria-label={t(locale, 'cleanExportTitle')}
-      >
-        {celebrating && (
-          <div className="claim-confetti" aria-hidden="true">
-            {confettiPieces.map((piece) => (
-              <i
-                key={piece}
-                style={{
-                  '--x': `${8 + ((piece * 37) % 84)}%`,
-                  '--delay': `${(piece % 5) * 45}ms`,
-                  '--drift': `${((piece % 7) - 3) * 9}px`,
-                } as CSSProperties}
+    <div className="signature-mode">
+      <div className="mode-title">
+        {t(locale, 'signature')}
+        {!pro && <ProBadge locale={locale} />}
+      </div>
+      <div className="segmented" role="group" aria-label={t(locale, 'signature')}>
+        {modes.map((label, index) => (
+          <button
+            type="button"
+            key={label}
+            aria-pressed={mode === index}
+            className={index === mode ? 'active' : ''}
+            onClick={() => {
+              if (!pro && index !== 0) {
+                setLocked(true)
+                return
+              }
+              useAppStore.setState((s) => ({
+                signature: {
+                  ...s.signature,
+                  custom: index === 2,
+                  name:
+                    index === 2
+                      ? (s.signature.name ?? user?.name?.slice(0, 48) ?? '')
+                      : s.signature.name,
+                },
+                export: { ...s.export, removeWatermark: index === 1 },
+                pendingSettingsUndo: null,
+              }))
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {locked && <ProDialog onClose={() => setLocked(false)} />}
+      {mode === 2 && (
+        <div className="brand-fields">
+          {emptyPersonalSignature(signature) && (
+            <small role="status">
+              {l(
+                '填写名称、账号或添加头像后显示署名。',
+                'Add a name, handle or logo to show a signature.',
+                '名前、アカウント、ロゴのいずれかを設定してください。',
+              )}
+            </small>
+          )}
+          <div
+            className="brand-sample"
+            aria-hidden="true"
+            style={
+              {
+                backgroundColor: canvas.transparent ? theme.surface : canvas.backgroundColor,
+                '--theme-body-font': theme.bodyFont,
+                '--theme-heading-font': theme.headingFont,
+              } as React.CSSProperties
+            }
+          >
+            <ExportSignature
+              sample
+              config={signature}
+              inputKind={inputKind}
+              locale={locale}
+              themeId={theme.id}
+              canvasWidth={canvas.width}
+              contentWidth={canvas.width - 2 * canvas.paddingX}
+              backgroundColor={canvas.backgroundColor}
+              transparent={canvas.transparent}
+            />
+          </div>
+          <label>
+            {l('署名', 'Display name', '表示名')}
+            <input
+              value={signature.name ?? ''}
+              maxLength={48}
+              onChange={(e) => update({ name: e.target.value })}
+            />
+          </label>
+          <label>
+            {l('账号或网址', 'Handle or website', 'アカウントまたは URL')}
+            <input
+              placeholder="@name"
+              maxLength={96}
+              value={signature.handle ?? ''}
+              onChange={(e) => update({ handle: e.target.value })}
+            />
+          </label>
+          {signature.style === 'camera' && (
+            <label>
+              {l('一句话介绍', 'Tagline', 'キャッチコピー')}
+              <input
+                maxLength={64}
+                value={signature.tagline ?? ''}
+                onChange={(e) => update({ tagline: e.target.value })}
               />
-            ))}
-          </div>
-        )}
-
-        {celebrating ? (
-          <div className="claim-success" role="status" aria-live="polite">
-            <span className="claim-success-icon" aria-hidden="true">
-              <Check size={20} />
-            </span>
-            <span>
-              <strong>{t(locale, 'membershipClaimedTitle')}</strong>
-              <small>
-                {membership?.expiresAt
-                  ? `${t(locale, 'membershipValidUntil')} ${formatMembershipDate(membership.expiresAt, locale)}`
-                  : t(locale, 'membershipClaimedBody')}
-              </small>
-            </span>
-          </div>
-        ) : (
-          <>
-            <div className="clean-export-copy">
-              <span className="clean-export-icon" aria-hidden="true">
-                {isMember ? <Sparkles size={18} /> : <Gift size={18} />}
-              </span>
-              <span className="clean-export-text">
-                <span className="clean-export-heading">
-                  <strong>{t(locale, 'cleanExportTitle')}</strong>
-                  <ProBadge locale={locale} />
-                  <em className={isMember ? 'claimed-badge' : 'limited-badge'}>
-                    {isMember
-                      ? t(locale, 'membershipActive')
-                      : promotionOpen
-                        ? durationLabel
-                        : t(locale, 'promotionClosed')}
-                  </em>
-                </span>
-                <small>
-                  {isMember
-                    ? membership?.expiresAt
-                      ? `${t(locale, 'membershipValidUntil')} ${formatMembershipDate(membership.expiresAt, locale)}`
-                      : t(locale, 'cleanExportActiveDescription')
-                    : promotionOpen
-                      ? offerDescription
-                      : t(locale, 'promotionClosedDescription')}
-                </small>
-              </span>
-            </div>
-
-            {isMember ? (
-              <label className="clean-export-toggle">
-                <span>{t(locale, 'removeWatermark')}</span>
-                <input
-                  type="checkbox"
-                  checked={removeWatermark}
-                  onChange={(event) => {
-                    setRemoveWatermark(event.currentTarget.checked)
-                    if (event.currentTarget.checked) {
-                      trackEvent('clean_export_enabled', { source })
-                    }
-                  }}
-                />
-              </label>
-            ) : (
-              <button
-                className="claim-membership"
-                type="button"
-                disabled={claiming || !promotionOpen}
-                onClick={handleClaim}
-              >
-                <Sparkles size={15} />
-                {claiming
-                  ? t(locale, 'claimingMembership')
-                  : promotionOpen
-                    ? claimLabel
-                    : t(locale, 'promotionClosed')}
-              </button>
+            </label>
+          )}
+          <div className="avatar-row">
+            <label className="asset-button">
+              {signature.avatar ? (
+                <img src={signature.avatar} width="26" height="26" alt="" />
+              ) : (
+                <ImagePlus size={16} />
+              )}
+              {l('头像或标志', 'Avatar or logo', 'アイコン・ロゴ')}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (file) {
+                    setError(false)
+                    void avatarData(file)
+                      .then((avatar) => update({ avatar }))
+                      .catch(() => setError(true))
+                  }
+                }}
+              />
+            </label>
+            {signature.avatar && (
+              <>
+                <button type="button" onClick={() => update({ squareLogo: !signature.squareLogo })}>
+                  {signature.squareLogo
+                    ? l('改为圆形', 'Circle', '丸形')
+                    : l('改为方形', 'Square', '四角形')}
+                </button>
+                <button type="button" onClick={() => update({ avatar: undefined })}>
+                  {t(locale, 'remove')}
+                </button>
+              </>
             )}
-
-            <p>{t(locale, isMember
-              ? 'membershipAccountNotice'
-              : promotionOpen
-                ? 'claimAccountNotice'
-                : 'promotionClosedNotice')}</p>
-          </>
-        )}
-      </section>
-
-      {loginOpen && (
-        <LoginModal source={source} onClose={() => setLoginOpen(false)} />
+          </div>
+          {error && (
+            <small role="alert">
+              {l(
+                '请选择 10 MB 以内的 PNG、JPEG 或 WebP 图片。',
+                'Use PNG, JPEG or WebP up to 10 MB.',
+                '10 MB 以下の PNG、JPEG、WebP を選んでください。',
+              )}
+            </small>
+          )}
+        </div>
       )}
-    </>
+    </div>
   )
 }

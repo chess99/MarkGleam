@@ -32,9 +32,10 @@ const getDb = () =>
 export const saveAsset = async (
   file: File,
   kind: AssetRecord['kind'],
+  id = createAssetId(),
 ): Promise<AssetRecord> => {
   const record: AssetRecord = {
-    id: createAssetId(),
+    id,
     name: file.name,
     mime: file.type || (kind === 'font' ? 'font/woff2' : 'application/octet-stream'),
     kind,

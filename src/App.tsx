@@ -26,7 +26,8 @@ import {
   X,
 } from 'lucide-react'
 import { AccountMenu } from './components/AccountMenu'
-import { useAccount } from './components/AccountProvider'
+import { pricingPath } from './config/pricing'
+import pricing from './data/pricing.json'
 import { EditorPane } from './components/EditorPane'
 import { BrandMark } from './components/BrandMark'
 import { ChangelogPage } from './components/ChangelogPage'
@@ -147,7 +148,6 @@ function App() {
   const queuedToastRef = useRef<ToastState | undefined>(undefined)
   const previousToastResetTokenRef = useRef<number | undefined>(undefined)
   const darkAppearance = appearance === 'dark'
-  const { config: productConfig, lastClaimedAt, lastClaimSource } = useAccount()
 
   const stats = useMemo(() => {
     const plain = markdown
@@ -202,15 +202,6 @@ function App() {
   )
 
   useEffect(() => {
-    if (!lastClaimedAt) return
-    const timeout = window.setTimeout(() => {
-      showToast(t(locale, 'membershipClaimToast'), 'success')
-      if (lastClaimSource === 'export') setExportOpen(true)
-    }, 0)
-    return () => window.clearTimeout(timeout)
-  }, [lastClaimedAt, lastClaimSource, locale, showToast])
-
-  useEffect(() => {
     document.documentElement.lang = locale
     if (storedLocale !== locale) syncLocale(locale)
   }, [locale, storedLocale, syncLocale])
@@ -225,19 +216,8 @@ function App() {
 
   useEffect(() => {
     if (pricingLocale) {
-      document.title = locale === 'zh-CN'
-        ? `价格与会员 · ${PRODUCT.name}`
-        : locale === 'ja'
-          ? `価格と会員 · ${PRODUCT.name}`
-          : `Pricing & membership · ${PRODUCT.name}`
-      document.querySelector('meta[name="description"]')?.setAttribute(
-        'content',
-        locale === 'zh-CN'
-          ? '免费领取 1 年 MarkGleam PRO，了解年付与永久版方案及无水印导出权益。'
-          : locale === 'ja'
-            ? 'MarkGleam PRO を 1 年間無料で受け取り、年間プラン、永久版、透かしなし書き出し特典を比較できます。'
-            : 'Claim one year of MarkGleam PRO free and compare annual and lifetime plans.',
-      )
+      document.title = pricing.title[locale]
+      document.querySelector('meta[name="description"]')?.setAttribute('content', pricing.description[locale])
       document.querySelector('meta[name="robots"]')?.setAttribute(
         'content',
         'index,follow,max-image-preview:large',
@@ -617,12 +597,7 @@ function App() {
               </div>
             )}
           </div>
-          <a className="pricing-link" href={locale === 'en' ? '/en/pricing/' : locale === 'ja' ? '/ja/pricing/' : '/pricing/'}>
-            {locale === 'zh-CN' ? '价格' : locale === 'ja' ? '価格' : 'Pricing'}
-            {productConfig.promotion.enabled ? (
-              <span>{locale === 'zh-CN' ? '免费 1 年' : locale === 'ja' ? '1 年無料' : '1 year free'}</span>
-            ) : null}
-          </a>
+          <a className="pricing-link" href={pricingPath(locale)}>PRO</a>
           <AccountMenu />
           <button className="primary-button top-export" type="button" onClick={openExport}>
             <ImageIcon size={17} />

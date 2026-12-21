@@ -1,3 +1,5 @@
+import { emptyPersonalSignature } from '../lib/signature'
+import { PdfBrand } from './PdfBrand'
 import { useEffect, useRef, useState } from 'react'
 import {
   CheckCircle2,
@@ -51,7 +53,8 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
   const locale = useAppStore((state) => state.locale)
   const markdown = useAppStore((state) => state.markdown)
   const config = useAppStore((state) => state.export)
-  const { membership } = useAccount()
+  const { membership, loading } = useAccount()
+  const signature = useAppStore((s) => s.signature)
   const updateExport = useAppStore((state) => state.updateExport)
   const filenameInitialized = useRef(false)
   const abortControllerRef = useRef<AbortController | null>(null)
@@ -61,12 +64,20 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
   const [preservePrintBackground, setPreservePrintBackground] = useState(false)
   const [completedFingerprint, setCompletedFingerprint] = useState<string>()
   const cleanExportEnabled =
-    membership?.plan === 'pro' && config.removeWatermark
+    membership?.plan === 'pro' &&
+    (config.removeWatermark || emptyPersonalSignature(signature))
   const effectiveConfig = {
     ...config,
     removeWatermark: cleanExportEnabled,
+    pdfCover: membership?.plan === 'pro' && config.pdfCover,
+    pdfHeaderStyle:
+      membership?.plan === 'pro' ? config.pdfHeaderStyle : undefined,
   }
-  const exportFingerprint = JSON.stringify([effectiveConfig, markdown])
+  const exportFingerprint = JSON.stringify([
+    effectiveConfig,
+    markdown,
+    signature,
+  ])
   const done = completedFingerprint === exportFingerprint
 
   useEffect(() => {
@@ -233,10 +244,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
         </section>
 
         <section className="export-options">
-          <CleanExportControl
-            source="export"
-            onClaim={onToast}
-          />
+          <CleanExportControl />
           <Field label={t(locale, 'filename')}>
             <input
               type="text"
@@ -282,13 +290,18 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
           {['pdf', 'print'].includes(config.format) && (
             <>
               <div className="section-heading">
-                {t(locale, config.format === 'print' ? 'printSettings' : 'pdfSettings')}
+                {t(
+                  locale,
+                  config.format === 'print' ? 'printSettings' : 'pdfSettings',
+                )}
               </div>
               <Field label={t(locale, 'paper')}>
                 <select
                   value={config.pdfSize}
                   onChange={(event) =>
-                    changeExport({ pdfSize: event.target.value as 'a4' | 'letter' })
+                    changeExport({
+                      pdfSize: event.target.value as 'a4' | 'letter',
+                    })
                   }
                 >
                   <option value="a4">A4</option>
@@ -301,15 +314,22 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
                     <button
                       key={orientation}
                       type="button"
-                      className={config.pdfOrientation === orientation ? 'active' : ''}
-                      onClick={() => changeExport({ pdfOrientation: orientation })}
+                      className={
+                        config.pdfOrientation === orientation ? 'active' : ''
+                      }
+                      onClick={() =>
+                        changeExport({ pdfOrientation: orientation })
+                      }
                     >
                       {t(locale, orientation)}
                     </button>
                   ))}
                 </div>
               </Field>
-              <Field label={t(locale, 'margin')} value={`${config.pdfMargin}mm`}>
+              <Field
+                label={t(locale, 'margin')}
+                value={`${config.pdfMargin}mm`}
+              >
                 <input
                   type="range"
                   min="0"
@@ -322,6 +342,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
               </Field>
               {config.format === 'pdf' ? (
                 <>
+                  <PdfBrand />
                   <Field label={t(locale, 'pdfHeader')}>
                     <input
                       type="text"
@@ -369,7 +390,9 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
                     <input
                       type="checkbox"
                       checked={optimizeLongPdf}
-                      onChange={(event) => setOptimizeLongPdf(event.target.checked)}
+                      onChange={(event) =>
+                        setOptimizeLongPdf(event.target.checked)
+                      }
                     />
                   </label>
                   <p className="export-optimization-hint">
@@ -452,10 +475,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
 
           <div className="export-summary">
             <span>
-              {t(
-                locale,
-                cleanExportEnabled ? 'exportHintClean' : 'exportHint',
-              )}
+              {t(locale, cleanExportEnabled ? 'exportHintClean' : 'exportHint')}
             </span>
             <b>{t(locale, 'localOnly')}</b>
             {progress && (
@@ -494,6 +514,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
             )}
           </p>
           <button
+            disabled={loading && !exporting}
             className={`primary-button export-now ${exporting ? 'is-cancel' : ''}`}
             type="button"
             onClick={() => {
@@ -503,7 +524,11 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
           >
             {exporting ? (
               <>
-                {progress ? <X size={18} /> : <LoaderCircle className="spin" size={18} />}
+                {progress ? (
+                  <X size={18} />
+                ) : (
+                  <LoaderCircle className="spin" size={18} />
+                )}
                 {t(locale, 'cancelExport')}
               </>
             ) : done ? (
@@ -522,7 +547,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
                   ? t(locale, 'copyImage')
                   : config.format === 'print'
                     ? t(locale, 'printPdf')
-                  : t(locale, 'download')}
+                    : t(locale, 'download')}
               </>
             )}
           </button>

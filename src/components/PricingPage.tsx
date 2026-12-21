@@ -1,89 +1,225 @@
-import { Check, Crown, Gift, ShieldCheck, Sparkles, X } from 'lucide-react'
-import { useEffect, useState, type CSSProperties } from 'react'
-import { PRODUCT } from '../config/product'
-import { formatMembershipDate, formatPromotionDuration } from '../lib/account'
+import { ArrowLeft, Check, Sun, Moon, RefreshCw } from 'lucide-react'
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
+import { offer, pricingPath, type Provider } from '../config/pricing'
+import pricing from '../data/pricing.json'
+import { formatMembershipDate, startCheckout, verifyCheckout } from '../lib/account'
 import { trackEvent } from '../lib/analytics'
+import { localize } from '../lib/copy'
+import { useAppStore } from '../store'
 import type { Locale } from '../types'
 import { useAccount } from './AccountProvider'
+import { AccountMenu } from './AccountMenu'
 import { BrandMark } from './BrandMark'
 import { LanguageSelect } from './LanguageSelect'
 import { LoginModal } from './LoginModal'
+import { Modal } from './Modal'
 
-const copy = {
-  'zh-CN': {
-    eyebrow: '早期用户专享',
-    title: '免费领取 1 年 PRO',
-    intro: '解锁无水印导出及当前 PRO 基础权益。无需付款、不绑卡、不会自动续费。',
-    annual: 'PRO 年付',
-    lifetime: 'PRO 永久版',
-    standard: '标准价',
-    current: '当前免费领取',
-    year: '/ 年',
-    once: '一次购买，永久使用本地核心功能',
-    claim: '登录并免费领取',
-    claimed: '已领取 1 年 PRO',
-    closed: '本期免费领取已结束',
-    closedBody: '已领取的会员权益不受影响；后续开放计划将在这里更新。',
-    claimFailed: '领取失败，请稍后重试。',
-    future: '即将开放',
-    recommended: '长期使用更划算',
-    compare: '权益对比',
-    free: '免费版',
-    pro: 'PRO',
-    faq: '常见问题',
-    back: '返回编辑器',
-    features: [
-      ['Markdown、代码、图表与公式编辑', true, true],
-      ['PNG、WebP、SVG 与 PDF 导出', true, true],
-      ['本地处理，不上传文档内容', true, true],
-      ['无水印导出', false, true],
-      ['后续基础 PRO 功能', false, true],
-    ] as const,
-    faqs: [
-      ['领取后多久到期？', '从领取成功时开始计算一年，具体到期日会显示在账号与导出界面。'],
-      ['一年后会自动扣费吗？', '不会。这是一次免费会员赠送，不需要银行卡，也不会自动续费。'],
-      ['永久版包含哪些权益？', '永久版覆盖本地核心 PRO 功能。未来有持续成本的 AI、云存储或团队服务可能单独计费。'],
-      ['文档会上传吗？', '不会。Markdown、图片、字体和导出仍在浏览器本地处理；服务器只保存账号、会员与必要的领取统计。'],
-    ],
-  },
-  en: {
-    eyebrow: 'Early-user offer',
-    title: 'Claim 1 year of PRO free',
-    intro: 'Unlock clean exports and current core PRO benefits. No payment, no card, and no auto-renewal.',
-    annual: 'PRO Annual', lifetime: 'PRO Lifetime', standard: 'Standard price', current: 'Free to claim now', year: '/ year', once: 'One payment for permanent access to core local features', claim: 'Sign in and claim free', claimed: 'PRO claimed', closed: 'This complimentary offer has ended', closedBody: 'Existing grants are unaffected. Future availability will be announced here.', claimFailed: 'Claim failed. Please try again.', future: 'Coming soon', recommended: 'Best for long-term use', compare: 'Compare benefits', free: 'Free', pro: 'PRO', faq: 'FAQ', back: 'Back to editor',
-    features: [
-      ['Markdown, code, diagrams, and formulas', true, true],
-      ['PNG, WebP, SVG, and PDF exports', true, true],
-      ['Local processing; documents are not uploaded', true, true],
-      ['Clean exports', false, true],
-      ['Future core PRO features', false, true],
-    ] as const,
-    faqs: [
-      ['When does it expire?', 'Your year starts when the claim succeeds. The exact date is shown in your account and export screens.'],
-      ['Will I be charged after one year?', 'No. This is a free membership grant with no card and no automatic renewal.'],
-      ['What does lifetime include?', 'Lifetime covers local core PRO features. Future AI, cloud storage, or team services with ongoing costs may be sold separately.'],
-      ['Are my documents uploaded?', 'No. Documents, images, fonts, and exports stay in your browser. The server stores only account, membership, and essential claim analytics.'],
-    ],
-  },
-  ja: {
-    eyebrow: '早期ユーザー特典', title: 'PRO を無料で受け取る', intro: '透かしなしの書き出しと現在の基本 PRO 特典を利用できます。支払い・カード・自動更新はありません。', annual: 'PRO 年間', lifetime: 'PRO 永久版', standard: '通常価格', current: '現在無料', year: '/ 年', once: '一度の購入でローカルの基本機能を永続利用', claim: 'ログインして無料で受け取る', claimed: 'PRO を受取済み', closed: '今回の無料特典は終了しました', closedBody: '受け取り済みの特典には影響しません。今後の提供予定はこのページでお知らせします。', claimFailed: '受け取りに失敗しました。もう一度お試しください。', future: '近日公開', recommended: '長期利用におすすめ', compare: '特典比較', free: '無料', pro: 'PRO', faq: 'よくある質問', back: 'エディターに戻る',
-    features: [
-      ['Markdown・コード・図・数式', true, true],
-      ['PNG・WebP・SVG・PDF 書き出し', true, true],
-      ['文書をアップロードしないローカル処理', true, true],
-      ['透かしなしの書き出し', false, true],
-      ['今後の基本 PRO 機能', false, true],
-    ] as const,
-    faqs: [
-      ['有効期限はいつですか？', '受け取り成功時から 1 年間です。正確な日付はアカウントと書き出し画面に表示されます。'],
-      ['1 年後に自動課金されますか？', 'いいえ。カード不要の無料特典で、自動更新もありません。'],
-      ['永久版には何が含まれますか？', 'ローカルの基本 PRO 機能が対象です。AI・クラウド保存・チーム機能は将来別料金になる場合があります。'],
-      ['文書はアップロードされますか？', 'いいえ。文書・画像・フォント・書き出しはブラウザ内に留まり、サーバーにはアカウント・会員情報・必要な計測だけを保存します。'],
-    ],
-  },
-} satisfies Record<Locale, Record<string, unknown>>
-
-const pricingConfetti = Array.from({ length: 18 }, (_, index) => index)
+function Payment({ locale, home }: { locale: Locale; home: string }) {
+  const l = useMemo(() => localize(locale), [locale])
+  const { config, user, membership, loading, failed, order, refresh } = useAccount()
+  const [login, setLogin] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [qr, setQr] = useState('')
+  const [error, setError] = useState('')
+  const [now, setNow] = useState(() => Date.now())
+  const [query] = useState(() => new URLSearchParams(location.search))
+  const checked = useRef('')
+  const check = useCallback(async () => {
+    setError('')
+    try {
+      if (order?.status === 'pending' && order.provider === 'stripe') await verifyCheckout()
+      await refresh()
+    } catch {
+      setError(
+        l(
+          '暂时无法确认付款，请稍后刷新。',
+          'Could not confirm payment. Refresh again shortly.',
+          '支払いを確認できません。しばらくしてから更新してください。',
+        ),
+      )
+    }
+  }, [order, refresh, l])
+  const lifetime = membership?.plan === 'pro' && !membership.expiresAt
+  const pending = order?.status === 'pending' && order.expiresAt > now && !lifetime
+  const { currency, price } = offer(locale)
+  const channels: Provider[] = currency === 'USD' ? ['stripe'] : ['alipay', 'wechat']
+  const available = channels.filter(
+    (channel) => config.payments[channel] && (!pending || channel === order.provider),
+  )
+  const returning = query.has('checkout') && !query.has('cancel')
+  const watching = !!user && !lifetime && pending
+  useEffect(() => {
+    if (
+      returning &&
+      pending &&
+      order.provider === 'stripe' &&
+      query.get('checkout') === order.id &&
+      checked.current !== order.id
+    ) {
+      checked.current = order.id
+      void Promise.resolve().then(check)
+    }
+  }, [check, order, pending, query, returning])
+  useEffect(() => {
+    if (!watching) return
+    let attempts = 0
+    const timer = window.setInterval(() => {
+      setNow(Date.now())
+      if (++attempts <= 20)
+        void refresh().catch(() =>
+          setError(
+            l(
+              '无法确认付款，请刷新状态。',
+              'Could not confirm payment. Refresh the status.',
+              '支払い状況を更新してください。',
+            ),
+          ),
+        )
+    }, 4000)
+    return () => window.clearInterval(timer)
+  }, [watching, refresh, l])
+  const pay = async (provider: Provider) => {
+    setBusy(true)
+    setError('')
+    try {
+      trackEvent('begin_checkout', { provider, currency })
+      const session = await startCheckout(provider, locale)
+      if (session.url) {
+        window.location.assign(session.url)
+        return
+      }
+      if (session.qr) {
+        setQr(session.qr)
+        await refresh()
+      }
+    } catch {
+      setError(
+        l(
+          '暂时无法打开收银台，请刷新状态后重试。',
+          'Could not open checkout. Refresh the status and try again.',
+          '決済画面を開けません。状態を更新して再度お試しください。',
+        ),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (loading) return <p role="status">…</p>
+  if (lifetime)
+    return (
+      <>
+        <strong className="active-plan" role="status">
+          <Check size={16} />
+          {l('已开通 PRO 永久版', 'PRO Lifetime is active', 'PRO 買い切り版を利用中')}
+        </strong>
+        <a className="primary-button" href={home}>
+          {l('开始创作', 'Open editor', 'エディターへ')}
+        </a>
+      </>
+    )
+  return (
+    <div className="payment-actions">
+      {membership?.expiresAt && (
+        <small>
+          {l('现有 PRO 有效期至', 'Current PRO expires', '現在の PRO 有効期限')}{' '}
+          {formatMembershipDate(membership.expiresAt, locale)}
+        </small>
+      )}
+      {pending && (
+        <p role="status">
+          {query.has('cancel')
+            ? l(
+                '结账已取消，可继续付款。',
+                'Checkout canceled. You can resume below.',
+                '決済をキャンセルしました。再開できます。',
+              )
+            : l(
+                '等待付款确认。已付款请勿重复支付。',
+                'Waiting for confirmation. If you paid, do not pay again.',
+                '入金確認中です。支払い済みの場合は再度支払わないでください。',
+              )}{' '}
+          {order.currency} {order.amount / 100} ·{' '}
+          {new Date(order.expiresAt).toLocaleTimeString(locale, {
+            hour: '2-digit',
+            minute: '2-digit',
+          })}{' '}
+          {l('到期', 'expiry', 'まで')}
+        </p>
+      )}
+      {pending && (
+        <small>
+          {l('订单号', 'Order ID', '注文番号')} · <code>{order.id}</code>
+        </small>
+      )}
+      {order?.status === 'refunded' && (
+        <small>
+          {l('上笔订单已全额退款', 'Last order refunded', '前回の注文は返金されました')}
+        </small>
+      )}
+      {failed ? (
+        <p role="alert">
+          {l('无法读取账号状态', 'Unable to load your account', 'アカウントを取得できません')}
+        </p>
+      ) : pending && order.currency !== currency ? (
+        <a href={pricingPath(order.currency === 'USD' ? 'en' : 'zh-CN')}>
+          {l('查看待支付订单', 'Resume pending order', '未払いの注文へ')}
+        </a>
+      ) : !available.length ? (
+        <p>
+          {l(
+            '人民币支付暂不可用。',
+            'USD checkout is currently unavailable.',
+            '現在、米ドル決済は利用できません。',
+          )}{' '}
+          {currency === 'CNY' && config.payments.stripe && (
+            <a href="/en/pricing/">使用美元支付 · USD {offer('en').price}</a>
+          )}
+        </p>
+      ) : !user ? (
+        <button className="primary-button" onClick={() => setLogin(true)}>
+          {l('登录后购买', 'Sign in to purchase', 'ログインして購入')}
+        </button>
+      ) : (
+        available.map((channel) => (
+          <button
+            key={channel}
+            disabled={busy}
+            className="primary-button"
+            onClick={() => pay(channel)}
+          >
+            {busy
+              ? '…'
+              : pending
+                ? l('继续付款', 'Resume checkout', '支払いを再開')
+                : channel === 'alipay'
+                  ? '支付宝'
+                  : channel === 'wechat'
+                    ? '微信支付'
+                    : l('购买', 'Pay', '購入')}{' '}
+            {!busy && price}
+          </button>
+        ))
+      )}
+      {(pending || failed || error || returning) && (
+        <button className="asset-button" onClick={() => void check()}>
+          <RefreshCw size={14} />
+          {l('刷新状态', 'Refresh status', '状態を更新')}
+        </button>
+      )}
+      {error && <small role="alert">{error}</small>}
+      {login && <LoginModal onClose={() => setLogin(false)} />}
+      {qr && pending && (
+        <Modal title="微信扫码支付" closeLabel="关闭" compact onClose={() => setQr('')}>
+          <div className="wechat-code">
+            <img width="245" height="245" src={qr} alt="微信支付二维码" />
+            <strong>MarkGleam PRO · CNY {price}</strong>
+            <p>付款后会自动确认，若二维码过期请重新打开订单。</p>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
 
 export function PricingPage({
   locale,
@@ -92,110 +228,95 @@ export function PricingPage({
   locale: Locale
   onLocaleChange: (locale: Locale) => void
 }) {
-  const c = copy[locale] as typeof copy['zh-CN']
-  const { user, membership, config, claim, lastClaimedAt, lastClaimSource } = useAccount()
-  const [loginOpen, setLoginOpen] = useState(false)
-  const [claiming, setClaiming] = useState(false)
-  const [claimFailed, setClaimFailed] = useState(false)
-  const promotionOpen = config.promotion.enabled
-  const duration = formatPromotionDuration(config.promotion.durationDays, locale)
-  const offerTitle = locale === 'zh-CN'
-    ? `免费领取 ${duration} PRO`
-    : locale === 'ja'
-      ? `PRO を ${duration}無料で受け取る`
-      : `Claim ${duration} of PRO free`
-  const claimLabel = locale === 'zh-CN'
-    ? `登录并免费领取 ${duration}`
-    : locale === 'ja'
-      ? `ログインして ${duration}無料で受け取る`
-      : `Sign in and claim ${duration} free`
-  const claimedLabel = `${c.claimed} · ${duration}`
-  const justClaimed = Boolean(lastClaimedAt && lastClaimSource === 'pricing')
-
+  const l = useMemo(() => localize(locale), [locale])
+  const persistLocale = useAppStore((s) => s.setLocale)
   useEffect(() => {
-    trackEvent('pricing_view')
-  }, [])
-
-  const handleClaim = async () => {
-    trackEvent('claim_click', { source: 'pricing' })
-    if (!user) return setLoginOpen(true)
-    if (!promotionOpen) return
-    setClaimFailed(false)
-    setClaiming(true)
-    try {
-      await claim('pricing')
-    } catch {
-      setClaimFailed(true)
-    } finally {
-      setClaiming(false)
-    }
-  }
-
+    persistLocale(locale)
+  }, [persistLocale, locale])
+  const home = locale === 'zh-CN' ? '/' : `/${locale}/`
+  const { currency, price, regular } = offer(locale)
+  const appearance = useAppStore((s) => s.appearance)
+  const setAppearance = useAppStore((s) => s.setAppearance)
+  const dark = appearance === 'dark'
+  useEffect(() => {
+    trackEvent('pricing_view', { locale })
+  }, [locale])
+  const free = [
+    l(
+      '不限次数，最高 3× 高清导出',
+      'Unlimited exports up to 3×',
+      '回数無制限、最大 3 倍の高解像度',
+    ),
+    l(
+      '全部格式、固定分页和批量导出',
+      'Every format, fixed pages and batch exports',
+      '全形式、固定ページ分割、一括書き出し',
+    ),
+    l(
+      '自定义字体、背景图片和 CSS',
+      'Custom fonts, background images and CSS',
+      'フォント、背景画像、CSS のカスタマイズ',
+    ),
+    l('保留 MarkGleam 署名', 'Includes a MarkGleam signature', 'MarkGleam の署名付き'),
+  ]
   return (
     <main className="pricing-page">
       <header className="pricing-nav">
-        <a className="brand" href="/"><BrandMark /><strong>{PRODUCT.name}</strong></a>
-        <div><LanguageSelect locale={locale} onChange={onLocaleChange} /><a href="/">{c.back}</a></div>
+        <a href={home} className="brand">
+          <BrandMark />
+          <strong>MarkGleam</strong>
+        </a>
+        <div>
+          <LanguageSelect locale={locale} onChange={onLocaleChange} />
+          <button
+            className="icon-button"
+            aria-label={l('切换外观', 'Toggle appearance', '外観を切り替え')}
+            onClick={() => setAppearance(dark ? 'light' : 'dark')}
+          >
+            {dark ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+          <AccountMenu />
+        </div>
       </header>
       <section className="pricing-hero">
-        {justClaimed ? (
-          <div className="pricing-confetti" aria-hidden="true">
-            {pricingConfetti.map((piece) => (
-              <i
-                key={piece}
-                style={{
-                  '--x': `${5 + ((piece * 29) % 90)}%`,
-                  '--delay': `${(piece % 6) * 55}ms`,
-                  '--rotate': `${piece * 41}deg`,
-                } as CSSProperties}
-              />
-            ))}
-          </div>
-        ) : null}
-        <span><Gift size={16} /> {c.eyebrow}</span>
-        <h1>{promotionOpen ? offerTitle : c.closed}</h1>
-        <p>{promotionOpen ? c.intro : c.closedBody}</p>
-        {membership?.plan === 'pro' && membership.expiresAt ? (
-          <strong className={`pricing-claimed ${justClaimed ? 'is-celebrating' : ''}`} role="status"><Check size={18} /> {claimedLabel} · {formatMembershipDate(membership.expiresAt, locale)}</strong>
-        ) : null}
-        {claimFailed ? <p className="pricing-error" role="alert">{c.claimFailed}</p> : null}
+        <h1>{pricing.h1[locale]}</h1>
+        <p>{pricing.intro[locale]}</p>
       </section>
-
-      <section className="pricing-cards" aria-label={c.compare}>
-        <article className="pricing-card is-current">
-          <span className="pricing-card-icon"><Sparkles size={20} /></span>
-          <h2>{c.annual}</h2>
-          <p className="pricing-standard">{c.standard} {promotionOpen
-            ? <del>¥{config.prices.annual.amountCents / 100}{c.year}</del>
-            : `¥${config.prices.annual.amountCents / 100}${c.year}`}</p>
-          <p className="pricing-price"><strong>{promotionOpen ? '¥0' : `¥${config.prices.annual.amountCents / 100}`}</strong> <span>{promotionOpen ? c.current : c.standard}</span></p>
-          <button type="button" disabled={claiming || membership?.plan === 'pro' || !promotionOpen} onClick={handleClaim}>
-            {membership?.plan === 'pro' ? c.claimed : promotionOpen ? claimLabel : c.closed}
-          </button>
-          <small><ShieldCheck size={14} /> {c.intro}</small>
-        </article>
-        <article className="pricing-card is-lifetime">
-          <span className="pricing-recommended">{c.recommended}</span>
-          <span className="pricing-card-icon"><Crown size={20} /></span>
-          <h2>{c.lifetime}</h2>
-          <p className="pricing-price"><strong>¥{config.prices.lifetime.amountCents / 100}</strong></p>
-          <p>{c.once}</p>
-          <button type="button" className="secondary" disabled>{c.future}</button>
-        </article>
+      <section className="pricing-cards">
+        {[false, true].map((pro) => (
+          <article key={String(pro)} className={'pricing-card' + (pro ? ' is-pro' : '')}>
+            <h2>
+              {pro
+                ? l('PRO 永久版', 'PRO Lifetime', 'PRO 買い切り版')
+                : l('免费版', 'Free', '無料版')}
+              {pro && <small>{l('早鸟价', 'Early bird', '早期価格')}</small>}
+            </h2>
+            <div className="pricing-price">
+              <strong>{pro ? price : '0'}</strong> {currency} {pro && <del>{regular}</del>}
+            </div>
+            <ul>
+              {(pro ? pricing.schemaFeatures[locale] : free).map((item) => (
+                <li key={item}>
+                  <Check size={16} />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            {pro ? (
+              <Payment locale={locale} home={home} />
+            ) : (
+              <a className="asset-button" href={home}>
+                <ArrowLeft size={16} />
+                {l('返回编辑器', 'Back to editor', 'エディターに戻る')}
+              </a>
+            )}
+          </article>
+        ))}
       </section>
-
-      <section className="pricing-comparison">
-        <h2>{c.compare}</h2>
-        <div className="comparison-table" role="table">
-          <div role="row"><strong role="columnheader" /><strong role="columnheader">{c.free}</strong><strong role="columnheader">{c.pro}</strong></div>
-          {c.features.map(([name, free, pro]) => (
-            <div role="row" key={name}><span role="cell">{name}</span><span role="cell">{free ? <Check /> : <X />}</span><span role="cell">{pro ? <Check /> : <X />}</span></div>
-          ))}
-        </div>
+      <section className="pricing-faq">
+        <h2>{l('换设备后如何使用？', 'Switching devices?', '別の端末で使うには？')}</h2>
+        <p>{pricing.limitations[locale]}</p>
       </section>
-
-      <section className="pricing-faq"><h2>{c.faq}</h2>{c.faqs.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</section>
-      {loginOpen && <LoginModal source="pricing" onClose={() => setLoginOpen(false)} />}
     </main>
   )
 }

@@ -1,3 +1,5 @@
+import { useAccount } from './AccountProvider'
+import { CleanExportControl } from './CleanExportControl'
 import JSZip from 'jszip'
 import { FileArchive, FilePlus2, LoaderCircle, Play, X } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -109,6 +111,7 @@ export function BatchPane({
   onToast: (message: string, kind?: 'success' | 'error') => void
 }) {
   const labels = batchCopy[locale]
+  const { loading } = useAccount()
   const exportConfig = useAppStore((state) => state.export)
   const [items, setItems] = useState<BatchItem[]>([])
   const [renderSource, setRenderSource] = useState('')
@@ -143,17 +146,14 @@ export function BatchPane({
       markdownFiles.length !== files.length ||
       accepted.length !== candidates.length
     ) {
-      onToast(
-        labels.limits,
-        'error',
-      )
+      onToast(labels.limits, 'error')
     }
     setItems(
       accepted.map((file, index) => ({
-          id: `${file.name}-${file.lastModified}-${index}`,
-          file,
-          status: 'ready' as const,
-        })),
+        id: `${file.name}-${file.lastModified}-${index}`,
+        file,
+        status: 'ready' as const,
+      })),
     )
   }
 
@@ -275,19 +275,24 @@ export function BatchPane({
       </div>
 
       <div className="batch-actions">
+        <CleanExportControl readOnly />
         <button
           className={`primary-button ${running ? 'is-cancel' : ''}`}
           type="button"
-          disabled={!items.length}
+          disabled={!items.length || (loading && !running)}
           onClick={() => {
             if (running) canceledRef.current = true
             else void runBatch()
           }}
         >
-          {running ? <X size={17} /> : items.length ? <Play size={17} /> : <LoaderCircle size={17} />}
-          {running
-            ? labels.stop(completed, items.length)
-            : labels.exportZip}
+          {running ? (
+            <X size={17} />
+          ) : items.length ? (
+            <Play size={17} />
+          ) : (
+            <LoaderCircle size={17} />
+          )}
+          {running ? labels.stop(completed, items.length) : labels.exportZip}
         </button>
       </div>
 

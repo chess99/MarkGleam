@@ -1,17 +1,15 @@
 import type { PagesContext } from '../../worker/env'
-import { getPromotion, prices } from '../../worker/membership'
+import { channels } from '../../worker/payments'
 
-export const onRequestGet = ({ env }: PagesContext) => {
-  const promotion = getPromotion(env)
-  return Response.json({
-    promotion: {
-      enabled: promotion.enabled,
-      durationDays: promotion.durationDays,
+export const onRequestGet = ({ env }: PagesContext) =>
+  Response.json(
+    {
+      payments: channels(env),
+      authProviders: {
+        google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+        github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+        email: Boolean(env.RESEND_API_KEY && env.MAIL_FROM),
+      },
     },
-    prices,
-    authProviders: {
-      google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
-      github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
-    },
-  })
-}
+    { headers: { 'Cache-Control': 'no-store' } },
+  )

@@ -9,8 +9,8 @@
       "en": "MarkGleam: Markdown, Code and Diagrams to Images"
     },
     "description": {
-      "zh-CN": "把 Markdown、代码、Mermaid 和 LaTeX 做成可分享的 PNG、WebP、SVG 或 PDF。浏览器本地处理；登录可免费领取 1 年 PRO 无水印导出。",
-      "en": "Turn Markdown, code, Mermaid and LaTeX into share-ready PNG, WebP, SVG or PDF files. Processing stays in your browser; sign in to claim one year of PRO clean exports free."
+      "zh-CN": "把 Markdown、代码、Mermaid 和 LaTeX 做成可分享的 PNG、WebP、SVG 或 PDF。浏览器本地处理；PRO 支持无水印导出与自定义署名。",
+      "en": "Turn Markdown, code, Mermaid and LaTeX into share-ready PNG, WebP, SVG or PDF files. Processing stays in your browser; PRO adds clean exports and custom signatures."
     },
     "h1": {
       "zh-CN": "把结构化内容做成可分享的视觉作品",
@@ -25,8 +25,8 @@
       "en": ["Choose a content type and paste the source", "Adjust the theme, canvas and brand signature", "Export an image or PDF"]
     },
     "limitations": {
-      "zh-CN": "远程图片能否导出取决于原站的 CORS 设置。登录可免费领取 1 年 PRO 无水印导出，会员权益绑定账号。",
-      "en": "Remote image export depends on the source site's CORS policy. Sign in to claim one year of PRO clean exports free; membership is linked to your account."
+      "zh-CN": "远程图片能否导出取决于原站的 CORS 设置。PRO 支持无水印导出与自定义署名，会员权益绑定账号。",
+      "en": "Remote image export depends on the source site's CORS policy. PRO adds clean exports and custom signatures; membership is linked to your account."
     },
     "sample": {
       "zh-CN": "# 把 Markdown 排成一张图\n\n在左侧修改内容，中间预览会立即更新。导出前可以调整主题、画布和留白。\n\n## 内容重点\n\n- **结构清楚**：用标题、列表和表格组织信息\n- **技术友好**：支持代码高亮与 KaTeX 公式\n- **本地处理**：正文和本地素材保留在当前浏览器\n\n> 好的排版让读者先看到重点，再理解细节。\n\n```ts\nconst document = { title: '季度复盘', status: 'ready' }\nconsole.log(`${document.title}: ${document.status}`)\n```\n\n行内公式 $E = mc^2$ 也可以自然地放进正文。\n\n$$\n\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\n| 格式 | 适合场景 |\n| --- | --- |\n| PNG / WebP | 网页与社交平台 |\n| SVG | 需要继续缩放的内容 |\n| PDF | 分享或打印 |",
@@ -34,8 +34,8 @@
     },
     "defaults": { "exportFormat": "png", "canvasPreset": "auto", "inspectorTab": "canvas" },
     "schemaFeatures": {
-      "zh-CN": ["Markdown、代码、Mermaid 与 LaTeX 输入", "PNG、JPEG、WebP、SVG 和 PDF 导出", "浏览器本地处理，登录免费领取 1 年 PRO 无水印导出"],
-      "en": ["Markdown, code, Mermaid and LaTeX input", "PNG, JPEG, WebP, SVG and PDF export", "Local browser processing with complimentary PRO clean exports"]
+      "zh-CN": ["Markdown、代码、Mermaid 与 LaTeX 输入", "PNG、JPEG、WebP、SVG 和 PDF 导出", "浏览器本地处理，PRO 支持无水印导出与自定义署名"],
+      "en": ["Markdown, code, Mermaid and LaTeX input", "PNG, JPEG, WebP, SVG and PDF export", "Local browser processing with optional PRO clean exports"]
     }
   },
   {
@@ -48,8 +48,8 @@
       "en": "Free Markdown to Image Converter: PNG, WebP, SVG · MarkGleam"
     },
     "description": {
-      "zh-CN": "免费把 Markdown 转为 PNG、JPEG、WebP、SVG 或 PDF。支持代码高亮、KaTeX 和 Mermaid，浏览器本地处理；登录可免费领取 1 年 PRO 无水印导出。",
-      "en": "Convert Markdown to PNG, JPEG, WebP, SVG or PDF locally in your browser, with syntax highlighting, KaTeX and Mermaid. Sign in to claim one year of PRO clean exports free."
+      "zh-CN": "免费把 Markdown 转为 PNG、JPEG、WebP、SVG 或 PDF。支持代码高亮、KaTeX 和 Mermaid，浏览器本地处理；PRO 支持无水印导出与自定义署名。",
+      "en": "Convert Markdown to PNG, JPEG, WebP, SVG or PDF locally in your browser, with syntax highlighting, KaTeX and Mermaid. PRO adds clean exports and custom signatures."
     },
     "h1": {
       "zh-CN": "Markdown 转图片",
@@ -73,8 +73,8 @@
     },
     "defaults": { "exportFormat": "png", "canvasPreset": "auto", "inspectorTab": "theme" },
     "schemaFeatures": {
-      "zh-CN": ["Markdown 转 PNG、JPEG、WebP、SVG 和 PDF", "代码高亮、KaTeX 公式与 Mermaid 图表", "浏览器本地处理，登录免费领取 1 年 PRO 无水印导出"],
-      "en": ["Markdown to PNG, JPEG, WebP, SVG and PDF", "Syntax highlighting, KaTeX formulas and Mermaid diagrams", "Local browser processing with complimentary PRO clean exports"]
+      "zh-CN": ["Markdown 转 PNG、JPEG、WebP、SVG 和 PDF", "代码高亮、KaTeX 公式与 Mermaid 图表", "浏览器本地处理，PRO 支持无水印导出与自定义署名"],
+      "en": ["Markdown to PNG, JPEG, WebP, SVG and PDF", "Syntax highlighting, KaTeX formulas and Mermaid diagrams", "Local browser processing with optional PRO clean exports"]
     }
   },
   {

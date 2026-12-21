@@ -1,60 +1,163 @@
 import { Github, LogIn } from 'lucide-react'
+import { useState, useEffect } from 'react'
 import { t } from '../i18n'
-import {
-  startSocialSignIn,
-  type AuthProvider,
-  type ClaimSource,
-} from '../lib/account'
+import { authClient, startSocialSignIn } from '../lib/account'
+import { localize } from '../lib/copy'
 import { useAppStore } from '../store'
 import { useAccount } from './AccountProvider'
 import { Modal } from './Modal'
 
-export function LoginModal({
-  source,
-  onClose,
-}: {
-  source: ClaimSource
-  onClose: () => void
-}) {
-  const locale = useAppStore((state) => state.locale)
-  const { config } = useAccount()
-  const claimAvailable = config.promotion.enabled
-
-  const signIn = (provider: AuthProvider) => {
-    startSocialSignIn(provider, claimAvailable ? source : null).catch(console.error)
+export function LoginModal({ onClose }: { onClose: () => void }) {
+  const locale = useAppStore((s) => s.locale)
+  const l = localize(locale)
+  const {
+    config: { authProviders: providers },
+    refresh,
+    loading,
+  } = useAccount()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(() => new URLSearchParams(location.search).has('authError'))
+  useEffect(() => {
+    const url = new URL(location.href)
+    if (url.searchParams.has('authError')) {
+      url.searchParams.delete('authError')
+      url.searchParams.delete('error')
+      url.searchParams.delete('error_description')
+      history.replaceState(history.state, '', url)
+    }
+  }, [])
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    if (seconds === 0) return
+    const timer = window.setTimeout(() => setSeconds(seconds - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [seconds])
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true)
+    setError(false)
+    try {
+      await action()
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
   }
-
+  const send = async () => {
+    const { error } = await authClient.emailOtp.sendVerificationOtp({
+      email: email.trim(),
+      type: 'sign-in',
+    })
+    if (error) throw error
+    setSent(true)
+    setSeconds(60)
+    setCode('')
+  }
+  const verify = async () => {
+    const { error } = await authClient.signIn.emailOtp({ email: email.trim(), otp: code })
+    if (error) throw error
+    await refresh()
+    onClose()
+  }
   return (
     <Modal
-      title={t(locale, claimAvailable ? 'loginToClaimTitle' : 'signInTitle')}
+      title={t(locale, 'signInTitle')}
       onClose={onClose}
       closeLabel={t(locale, 'close')}
       compact
     >
       <div className="login-modal-copy">
-        <p>{t(locale, claimAvailable ? 'loginToClaimBody' : 'signInBody')}</p>
+        <p>{t(locale, 'signInBody')}</p>
         <div className="login-provider-list">
-          <button
-            type="button"
-            disabled={!config.authProviders.google}
-            onClick={() => signIn('google')}
-          >
-            <LogIn size={18} />
-            {t(locale, 'continueWithGoogle')}
-          </button>
-          <button
-            type="button"
-            disabled={!config.authProviders.github}
-            onClick={() => signIn('github')}
-          >
-            <Github size={18} />
-            {t(locale, 'continueWithGitHub')}
-          </button>
+          {providers.google && (
+            <button disabled={busy} onClick={() => run(() => startSocialSignIn('google'))}>
+              <LogIn size={18} />
+              {t(locale, 'continueWithGoogle')}
+            </button>
+          )}
+          {providers.github && (
+            <button disabled={busy} onClick={() => run(() => startSocialSignIn('github'))}>
+              <Github size={18} />
+              {t(locale, 'continueWithGitHub')}
+            </button>
+          )}
         </div>
-        {!config.authProviders.google && !config.authProviders.github && (
-          <p className="login-unavailable">{t(locale, 'loginUnavailable')}</p>
+        {providers.email && (
+          <form
+            className="otp-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void run(sent ? verify : send)
+            }}
+          >
+            <label>
+              {l('邮箱地址', 'Email address', 'メールアドレス')}
+              <input
+                required
+                autoComplete="email"
+                type="email"
+                value={email}
+                disabled={busy}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  setSent(false)
+                  setError(false)
+                }}
+              />
+            </label>
+            {sent && (
+              <>
+                <label>
+                  {l(
+                    '6 位验证码 · 5 分钟有效',
+                    '6-digit code · valid for 5 minutes',
+                    '6桁のコード · 5分間有効',
+                  )}
+                  <input
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    required
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.trim())}
+                  />
+                </label>
+                <button type="button" disabled={busy || seconds > 0} onClick={() => run(send)}>
+                  {l('重新发送', 'Resend code', '再送信')} {seconds > 0 && seconds + 's'}
+                </button>
+              </>
+            )}
+            <button className="primary-button" disabled={busy}>
+              {busy
+                ? '…'
+                : sent
+                  ? l('验证并登录', 'Verify & sign in', '確認してログイン')
+                  : l('发送登录验证码', 'Email me a code', 'コードを送信')}
+            </button>
+          </form>
         )}
-        <small>{t(locale, 'loginPrivacyNotice')}</small>
+        {!loading && !Object.values(providers).some(Boolean) && (
+          <p>{t(locale, 'loginUnavailable')}</p>
+        )}
+        {error && (
+          <p role="alert">
+            {sent
+              ? l(
+                  '验证码错误或已过期，请重试。',
+                  'Invalid or expired code. Try again.',
+                  'コードが無効か期限切れです。',
+                )
+              : l(
+                  '登录请求失败，请稍后重试。',
+                  'Sign-in failed. Please try again.',
+                  'ログインに失敗しました。再度お試しください。',
+                )}
+          </p>
+        )}
       </div>
     </Modal>
   )

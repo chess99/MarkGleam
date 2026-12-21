@@ -27,17 +27,7 @@ const toolManifest = baseManifest.map((page) => {
     schemaFeatures: { ...page.schemaFeatures, ja: japanese.schemaFeatures },
   }
 })
-const pricingPage = {
-  id: 'pricing', path: '/pricing/', enPath: '/en/pricing/', jaPath: '/ja/pricing/',
-  title: { 'zh-CN': '价格与会员：免费领取 1 年 PRO · MarkGleam', en: 'Pricing & Membership: Claim 1 Year of PRO Free · MarkGleam', ja: '料金と会員：PRO を 1 年間無料で受け取る · MarkGleam' },
-  description: { 'zh-CN': '登录免费领取 1 年 MarkGleam PRO，无需付款、不绑卡、不自动续费。标准年付 ¥59，永久版 ¥129，解锁无水印导出。', en: 'Sign in to claim one year of MarkGleam PRO free, with no card or auto-renewal. Standard annual price ¥59; lifetime ¥129.', ja: 'ログインして MarkGleam PRO を 1 年間無料で受け取れます。カード・自動更新なし。通常年額 ¥59、永久版 ¥129。' },
-  h1: { 'zh-CN': '免费领取 1 年 PRO', en: 'Claim 1 year of PRO free', ja: 'PRO を 1 年間無料で受け取る' },
-  intro: { 'zh-CN': '早期用户登录即可领取一整年 PRO，解锁无水印导出及当前基础权益；无需付款、不绑卡，一年后不会自动续费。', en: 'Early users can sign in and claim a full year of PRO, including clean exports and current core benefits, with no payment, card, or automatic renewal.', ja: '早期ユーザーはログインするだけで PRO を 1 年間利用でき、透かしなしの書き出しと現在の基本特典が含まれます。支払い、カード、自動更新はありません。' },
-  steps: { 'zh-CN': ['使用 Google 或 GitHub 登录', '免费领取 1 年 PRO', '开启无水印导出并查看明确到期日'], en: ['Sign in with Google or GitHub', 'Claim one year of PRO free', 'Enable clean exports and see the exact expiry date'], ja: ['Google または GitHub でログイン', 'PRO を 1 年間無料で受け取る', '透かしなし書き出しを有効にし期限を確認'] },
-  limitations: { 'zh-CN': '免费权益从领取成功时起计算一年，领取无需银行卡且不会自动续费。永久版即将开放，覆盖本地核心 PRO 功能；文档与导出仍只在浏览器本地处理。', en: 'The free year starts when the claim succeeds, requires no card, and never auto-renews. The Lifetime plan is coming soon and covers core local PRO features; documents and exports remain local.', ja: '無料期間は受け取り成功時から 1 年で、カード不要・自動更新なしです。ローカルの基本 PRO 機能を対象とする永久版は近日公開予定で、文書と書き出しは端末内で処理します。' },
-  sample: { 'zh-CN': 'PRO 年付：标准价 ¥59/年，当前免费领取 1 年\nPRO 永久版：¥129，一次购买，永久使用本地核心功能（即将开放）', en: 'PRO Annual: standard ¥59/year, currently claim 1 year free\nPRO Lifetime: ¥129 once for permanent access to core local features (coming soon)', ja: 'PRO 年間：通常 ¥59/年、現在 1 年間無料\nPRO 永久版：¥129、ローカルの基本機能を永続利用（近日公開）' },
-  schemaFeatures: { 'zh-CN': ['无水印导出', '账号权益跨设备使用', '无需付款且不会自动续费'], en: ['Clean exports', 'Account benefits across devices', 'No payment or auto-renewal'], ja: ['透かしなし書き出し', '端末をまたぐ会員特典', '支払い・自動更新なし'] },
-}
+import { pricingPage } from './pricing.mjs'
 const manifest = [...toolManifest, pricingPage]
 const locales = ['zh-CN', 'en', 'ja']
 const localeConfig = {
@@ -176,7 +166,8 @@ for (const page of manifest) {
     assert.equal(app.inLanguage, language, `${path}: schema language mismatch`)
     assert.deepEqual(app.featureList, page.schemaFeatures[locale], `${path}: schema features mismatch`)
     if (page.id === 'pricing') {
-      assert.deepEqual(app.offers.map((offer) => offer.price), ['59', '129'], `${path}: pricing offers mismatch`)
+      assert.deepEqual(app.offers.map((offer) => offer.price), locale === 'zh-CN' ? ['69'] : ['15'], `${path}: pricing offers mismatch`)
+      assert.equal(app.offers[0].priceCurrency, locale === 'zh-CN' ? 'CNY' : 'USD')
     }
 
     const localReferences = [

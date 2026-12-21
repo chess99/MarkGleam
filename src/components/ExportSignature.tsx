@@ -2,12 +2,7 @@ import { Sparkles } from 'lucide-react'
 import { PRODUCT } from '../config/product'
 import { getTheme } from '../data/themes'
 import { getSignaturePalette } from '../lib/signature'
-import type {
-  InputKind,
-  Locale,
-  SignatureConfig,
-  ThemeId,
-} from '../types'
+import type { InputKind, Locale, SignatureConfig, ThemeId } from '../types'
 
 const inputLabels: Record<InputKind, Record<Locale, string>> = {
   markdown: { 'zh-CN': 'MARKDOWN', en: 'MARKDOWN', ja: 'MARKDOWN' },
@@ -25,6 +20,7 @@ interface ExportSignatureProps {
   contentWidth: number
   backgroundColor: string
   transparent: boolean
+  sample?: boolean
 }
 
 export function ExportSignature({
@@ -36,15 +32,26 @@ export function ExportSignature({
   contentWidth,
   backgroundColor,
   transparent,
+  sample,
 }: ExportSignatureProps) {
   const theme = getTheme(themeId)
   const inputLabel = inputLabels[inputKind][locale]
   const fontSize = Math.max(11, Math.min(18, canvasWidth * 0.014))
-  const palette = getSignaturePalette(
-    transparent ? theme.surface : backgroundColor,
-    transparent,
-  )
+  const palette = getSignaturePalette(transparent ? theme.surface : backgroundColor, transparent)
 
+  const custom = config.custom
+  const name = custom ? config.name?.trim() || config.handle?.trim() || '' : PRODUCT.name
+  const detail = custom ? config.name?.trim() && config.handle?.trim() : PRODUCT.domain
+  if (custom && !name && !config.avatar) return null
+  const mark =
+    custom && config.avatar ? (
+      <img
+        className="signature-logo"
+        style={{ borderRadius: config.squareLogo ? '18%' : '50%' }}
+        alt=""
+        src={config.avatar}
+      />
+    ) : null
   return (
     <footer
       className={[
@@ -56,13 +63,14 @@ export function ExportSignature({
       ]
         .filter(Boolean)
         .join(' ')}
-      data-export-signature
+      data-personal={custom || undefined}
+      data-export-signature={sample ? undefined : true}
       aria-label={
         locale === 'zh-CN'
-          ? `${PRODUCT.name} 导出署名`
+          ? `${name} 导出署名`
           : locale === 'ja'
-            ? `${PRODUCT.name} 書き出し署名`
-            : `${PRODUCT.name} export signature`
+            ? `${name} 書き出し署名`
+            : `${name} export signature`
       }
       style={
         {
@@ -78,26 +86,36 @@ export function ExportSignature({
       {config.style === 'minimal' && (
         <>
           <span className="signature-minimal-copy">
-            <Sparkles size={fontSize * 1.15} strokeWidth={1.7} />
-            <span>
-              {locale === 'zh-CN' ? '使用' : locale === 'ja' ? '' : 'Made with'}{' '}
-              <strong>{PRODUCT.name}</strong>
-              {locale === 'zh-CN' ? ' 制作' : locale === 'ja' ? ' で作成' : ''}
-            </span>
+            {custom ? mark : <Sparkles size={fontSize * 1.15} strokeWidth={1.7} />}
+            {custom ? (
+              <strong>{name}</strong>
+            ) : (
+              <span>
+                {locale === 'zh-CN' ? '使用' : locale === 'ja' ? '' : 'Made with'}{' '}
+                <strong>{name}</strong>
+                {locale === 'zh-CN' ? ' 制作' : locale === 'ja' ? ' で作成' : ''}
+              </span>
+            )}
           </span>
-          <span className="signature-domain">{PRODUCT.domain}</span>
+          {detail && <span className="signature-domain">{detail}</span>}
         </>
       )}
 
       {config.style === 'camera' && (
         <>
           <span className="signature-brand-lockup">
-            <span className="signature-mark" aria-hidden="true">
-              <Sparkles size={fontSize * 1.45} strokeWidth={1.7} />
-            </span>
+            {mark ?? (
+              <span className="signature-mark" aria-hidden="true">
+                <Sparkles size={fontSize * 1.45} strokeWidth={1.7} />
+              </span>
+            )}
             <span>
-              <strong>{PRODUCT.name}</strong>
-              <small>{PRODUCT.signatureTagline[locale]}</small>
+              <strong>{name}</strong>
+              {custom ? (
+                config.tagline && <small>{config.tagline}</small>
+              ) : (
+                <small>{PRODUCT.signatureTagline[locale]}</small>
+              )}
             </span>
           </span>
           <span className="signature-camera-meta">
@@ -105,7 +123,7 @@ export function ExportSignature({
               {inputLabel} · {theme.name[locale].toUpperCase()}
             </strong>
             <small>
-              {canvasWidth} PX · {PRODUCT.domain}
+              {canvasWidth} PX{detail && ' · ' + detail}
             </small>
           </span>
         </>
@@ -113,12 +131,14 @@ export function ExportSignature({
 
       {config.style === 'stamp' && (
         <span className="signature-stamp-lockup">
-          <span className="signature-stamp-mark" aria-hidden="true">
-            MG
-          </span>
+          {mark ?? (
+            <span className="signature-stamp-mark" aria-hidden="true">
+              {custom ? Array.from(name).slice(0, 2).join('').toUpperCase() : 'MG'}
+            </span>
+          )}
           <span>
-            <strong>{PRODUCT.name}</strong>
-            <small>{PRODUCT.domain}</small>
+            <strong>{name}</strong>
+            {detail && <small>{detail}</small>}
           </span>
         </span>
       )}

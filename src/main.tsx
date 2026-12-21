@@ -5,6 +5,7 @@ import App from './App'
 import { AccountProvider } from './components/AccountProvider'
 import { scheduleAnalytics } from './lib/analytics'
 import './styles.css'
+import './creator.css'
 
 const root = document.getElementById('root')!
 root.replaceChildren()

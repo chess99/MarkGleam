@@ -1,3 +1,4 @@
+import { emailOTP } from 'better-auth/plugins/email-otp'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { drizzle } from 'drizzle-orm/d1'
@@ -32,7 +33,38 @@ export const getAuth = (env: Env, request: Request) => {
     baseURL: env.BETTER_AUTH_URL || origin,
     basePath: '/api/auth',
     secret: requiredSecret(env),
-    trustedOrigins: [origin, 'https://markgleam.com', 'http://localhost:5173'],
+    trustedOrigins: [env.BETTER_AUTH_URL || origin],
+    plugins:
+      env.RESEND_API_KEY && env.MAIL_FROM
+        ? [
+            emailOTP({
+              storeOTP: 'hashed',
+              expiresIn: 300,
+              allowedAttempts: 3,
+              async sendVerificationOTP({ email, otp, type }) {
+                if (type !== 'sign-in') throw new Error('Unsupported OTP purpose')
+                const response = await fetch('https://api.resend.com/emails', {
+                  method: 'POST',
+                  headers: {
+                    Authorization: 'Bearer ' + env.RESEND_API_KEY,
+                    'Content-Type': 'application/json',
+                  },
+                  body: JSON.stringify({
+                    from: env.MAIL_FROM,
+                    to: [email],
+                    subject: 'MarkGleam · Sign-in code / 登录验证码 / ログインコード',
+                    text:
+                      'MarkGleam · ' +
+                      otp +
+                      '\n\nValid for 5 minutes. Do not share this code.\n验证码 5 分钟内有效，请勿转发。\n有効期限は5分です。コードを他人に教えないでください。',
+                  }),
+                  signal: AbortSignal.timeout(10000),
+                })
+                if (!response.ok) throw new Error('Email delivery failed')
+              },
+            }),
+          ]
+        : [],
     database: drizzleAdapter(drizzle(env.DB), {
       provider: 'sqlite',
       schema,
@@ -50,8 +82,10 @@ export const getAuth = (env: Env, request: Request) => {
               await env.DB.prepare(
                 `INSERT INTO product_event
                   (id, user_id, event_name, source, created_at)
-                 VALUES (?1, ?2, 'account_created', 'oauth', ?3)`,
-              ).bind(crypto.randomUUID(), user.id, Date.now()).run()
+                 VALUES (?1, ?2, 'account_created', 'auth', ?3)`,
+              )
+                .bind(crypto.randomUUID(), user.id, Date.now())
+                .run()
             } catch {
               // Account creation must not fail if optional product analytics fails.
             }

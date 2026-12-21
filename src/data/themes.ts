@@ -1,3 +1,4 @@
+import { creatorThemes } from './creator'
 import type { ThemeConfig, ThemeId } from '../types'
 
 export const themes: ThemeConfig[] = [
@@ -113,7 +114,10 @@ export const themes: ThemeConfig[] = [
     bodyFont: '"JetBrains Mono", "Cascadia Code", monospace',
     preview: ['#101713', '#6ee7a3', '#b5d66d'],
   },
+  ...creatorThemes,
 ]
 
 export const getTheme = (id: ThemeId) =>
   themes.find((theme) => theme.id === id) ?? themes[0]
+
+export const isCreatorTheme = (id: ThemeId) => creatorThemes.some(theme => theme.id === id)

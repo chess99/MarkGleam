@@ -1,13 +1,10 @@
+import { ProDialog } from './ProDialog'
+import { ProBadge } from './ProBadge'
+import { GradientPicker } from './GradientPicker'
+import { PresetLibrary } from './PresetLibrary'
 import { useRef, useState } from 'react'
-import {
-  Check,
-  ImagePlus,
-  RotateCcw,
-  Sparkles,
-  Type,
-  X,
-} from 'lucide-react'
-import { themes } from '../data/themes'
+import { Check, ImagePlus, RotateCcw, Sparkles, Type, X } from 'lucide-react'
+import { themes, isCreatorTheme } from '../data/themes'
 import { t } from '../i18n'
 import { deleteAsset, saveAsset } from '../lib/assets'
 import { useAppStore } from '../store'
@@ -69,8 +66,7 @@ const patchDiffers = <Value extends object>(
 ) =>
   patch
     ? Object.entries(patch).some(
-        ([key, value]) =>
-          (current as Record<string, unknown>)[key] !== value,
+        ([key, value]) => (current as Record<string, unknown>)[key] !== value,
       )
     : false
 
@@ -108,9 +104,7 @@ const getRecommendationSummary = (
     parts.push(
       t(
         locale,
-        exportDefaults.splitMode === 'fixed'
-          ? 'splitFixed'
-          : 'splitCompact',
+        exportDefaults.splitMode === 'fixed' ? 'splitFixed' : 'splitCompact',
       ),
     )
   }
@@ -135,11 +129,15 @@ export function Inspector({
   toolName?: string
 }) {
   const locale = useAppStore((state) => state.locale)
-  const themeId = useAppStore((state) => state.themeId)
+  const selectedTheme = useAppStore((state) => state.themeId)
   const canvas = useAppStore((state) => state.canvas)
   const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
   const { membership } = useAccount()
+  const pro = membership?.plan === 'pro'
+  const themeId =
+    !pro && isCreatorTheme(selectedTheme) ? 'paper' : selectedTheme
+  const [locked, setLocked] = useState<ThemeId>()
   const customCss = useAppStore((state) => state.customCss)
   const activeTab = useAppStore((state) => state.inspectorTab)
   const toolRecommendation = useAppStore((state) =>
@@ -163,8 +161,8 @@ export function Inspector({
   const [advancedOpen, setAdvancedOpen] = useState(Boolean(customCss))
   const recommendationDirty = Boolean(
     toolRecommendation &&
-      (patchDiffers(canvas, toolRecommendation.canvas) ||
-        patchDiffers(exportConfig, toolRecommendation.export)),
+    (patchDiffers(canvas, toolRecommendation.canvas) ||
+      patchDiffers(exportConfig, toolRecommendation.export)),
   )
   const cleanExportEnabled =
     membership?.plan === 'pro' && exportConfig.removeWatermark
@@ -184,11 +182,7 @@ export function Inspector({
     const token = restoreToolRecommendations()
     if (token === undefined) return
     onToast(
-      formatToolMessage(
-        locale,
-        'recommendedSettingsRestored',
-        toolName,
-      ),
+      formatToolMessage(locale, 'recommendedSettingsRestored', toolName),
       'success',
       undoAction(token),
     )
@@ -196,11 +190,7 @@ export function Inspector({
 
   const handleResetAll = () => {
     const token = resetAllSettings()
-    onToast(
-      t(locale, 'allSettingsReset'),
-      'success',
-      undoAction(token),
-    )
+    onToast(t(locale, 'allSettingsReset'), 'success', undoAction(token))
   }
 
   const tabs: { id: InspectorTab; label: string }[] = [
@@ -270,16 +260,28 @@ export function Inspector({
         )}
         {activeTab === 'theme' && (
           <>
+            <PresetLibrary onToast={onToast} />
+            {locked && (
+              <ProDialog
+                themeId={locked}
+                onClose={() => setLocked(undefined)}
+              />
+            )}
             <section className="control-section">
               <div className="section-heading">{t(locale, 'themePreset')}</div>
               <div className="theme-grid">
                 {themes.map((theme) => (
                   <button
                     key={theme.id}
+                    aria-label={theme.name[locale]}
                     type="button"
                     className={`theme-card ${themeId === theme.id ? 'active' : ''}`}
                     aria-pressed={themeId === theme.id}
-                    onClick={() => setThemeId(theme.id as ThemeId)}
+                    onClick={() =>
+                      isCreatorTheme(theme.id) && !pro
+                        ? setLocked(theme.id)
+                        : setThemeId(theme.id)
+                    }
                   >
                     <span
                       className="theme-swatch"
@@ -289,11 +291,14 @@ export function Inspector({
                         borderColor: theme.border,
                       }}
                     >
-                      <b>Aa</b>
+                      <b style={{ fontFamily: theme.headingFont }}>Aa</b>
                       <i style={{ background: theme.preview[1] }} />
                       <i style={{ background: theme.preview[2] }} />
                     </span>
                     <span>{theme.name[locale]}</span>
+                    {isCreatorTheme(theme.id) && !pro && (
+                      <ProBadge locale={locale} />
+                    )}
                     {themeId === theme.id && (
                       <span className="theme-check">
                         <Check size={12} />
@@ -306,7 +311,10 @@ export function Inspector({
 
             <section className="control-section">
               <div className="section-heading">{t(locale, 'fontSize')}</div>
-              <Field label={t(locale, 'fontSize')} value={`${canvas.fontSize}px`}>
+              <Field
+                label={t(locale, 'fontSize')}
+                value={`${canvas.fontSize}px`}
+              >
                 <input
                   type="range"
                   min="18"
@@ -317,7 +325,10 @@ export function Inspector({
                   }
                 />
               </Field>
-              <Field label={t(locale, 'lineHeight')} value={canvas.lineHeight.toFixed(2)}>
+              <Field
+                label={t(locale, 'lineHeight')}
+                value={canvas.lineHeight.toFixed(2)}
+              >
                 <input
                   type="range"
                   min="1.2"
@@ -342,7 +353,10 @@ export function Inspector({
                   type="button"
                   className="remove-asset"
                   onClick={() =>
-                    void removeAsset('customFontAssetId', canvas.customFontAssetId)
+                    void removeAsset(
+                      'customFontAssetId',
+                      canvas.customFontAssetId,
+                    )
                   }
                 >
                   <X size={13} /> {t(locale, 'remove')}
@@ -401,7 +415,10 @@ export function Inspector({
                   }
                 />
               </Field>
-              <Field label={t(locale, 'minHeight')} value={`${canvas.minHeight}px`}>
+              <Field
+                label={t(locale, 'minHeight')}
+                value={`${canvas.minHeight}px`}
+              >
                 <input
                   type="number"
                   min="320"
@@ -415,7 +432,10 @@ export function Inspector({
                   }
                 />
               </Field>
-              <Field label={t(locale, 'padding')} value={`${canvas.paddingX}px`}>
+              <Field
+                label={t(locale, 'padding')}
+                value={`${canvas.paddingX}px`}
+              >
                 <input
                   type="range"
                   min="24"
@@ -429,7 +449,10 @@ export function Inspector({
                   }
                 />
               </Field>
-              <Field label={t(locale, 'radius')} value={`${canvas.cornerRadius}px`}>
+              <Field
+                label={t(locale, 'radius')}
+                value={`${canvas.cornerRadius}px`}
+              >
                 <input
                   type="range"
                   min="0"
@@ -445,7 +468,9 @@ export function Inspector({
                 <input
                   type="checkbox"
                   checked={canvas.shadow}
-                  onChange={(event) => updateCanvas({ shadow: event.target.checked })}
+                  onChange={(event) =>
+                    updateCanvas({ shadow: event.target.checked })
+                  }
                 />
               </label>
               <label className="toggle-row">
@@ -458,6 +483,7 @@ export function Inspector({
                   }
                 />
               </label>
+              <GradientPicker />
               <Field label={t(locale, 'background')}>
                 <input
                   className="color-input"
@@ -465,7 +491,10 @@ export function Inspector({
                   value={canvas.backgroundColor}
                   disabled={canvas.transparent}
                   onChange={(event) =>
-                    updateCanvas({ backgroundColor: event.target.value })
+                    updateCanvas({
+                      backgroundColor: event.target.value,
+                      gradient: undefined,
+                    })
                   }
                 />
               </Field>
@@ -483,7 +512,10 @@ export function Inspector({
                   type="button"
                   className="remove-asset"
                   onClick={() =>
-                    void removeAsset('backgroundAssetId', canvas.backgroundAssetId)
+                    void removeAsset(
+                      'backgroundAssetId',
+                      canvas.backgroundAssetId,
+                    )
                   }
                 >
                   <X size={13} /> {t(locale, 'remove')}
@@ -492,12 +524,7 @@ export function Inspector({
             </section>
 
             <section className="control-section signature-controls">
-              <div className="section-heading">{t(locale, 'signature')}</div>
-              <CleanExportControl
-                compact
-                source="settings"
-                onClaim={onToast}
-              />
+              <CleanExportControl />
               {!cleanExportEnabled && (
                 <>
                   <p className="signature-hint">{t(locale, 'signatureHint')}</p>
@@ -575,11 +602,6 @@ export function Inspector({
 
         {activeTab === 'export' && (
           <>
-            <CleanExportControl
-              compact
-              source="settings"
-              onClaim={onToast}
-            />
             <section className="control-section">
               <div className="section-heading">{t(locale, 'exportFormat')}</div>
               <div className="format-grid">
@@ -598,19 +620,22 @@ export function Inspector({
                           : locale === 'ja'
                             ? '印刷'
                             : 'Print'
-                      : format === 'clipboard'
-                        ? locale === 'zh-CN'
-                          ? '复制'
-                          : locale === 'ja'
-                            ? 'コピー'
-                            : 'Copy'
-                        : format.toUpperCase()}
+                        : format === 'clipboard'
+                          ? locale === 'zh-CN'
+                            ? '复制'
+                            : locale === 'ja'
+                              ? 'コピー'
+                              : 'Copy'
+                          : format.toUpperCase()}
                   </button>
                 ))}
               </div>
             </section>
             <section className="control-section control-stack">
-              <Field label={t(locale, 'scale')} value={`${exportConfig.scale}×`}>
+              <Field
+                label={t(locale, 'scale')}
+                value={`${exportConfig.scale}×`}
+              >
                 <div className="segmented">
                   {[1, 2, 3].map((scale) => (
                     <button
@@ -645,7 +670,9 @@ export function Inspector({
                 <input
                   type="text"
                   value={exportConfig.filename}
-                  onChange={(event) => updateExport({ filename: event.target.value })}
+                  onChange={(event) =>
+                    updateExport({ filename: event.target.value })
+                  }
                 />
               </Field>
               {exportConfig.format === 'split-zip' && (
@@ -656,7 +683,9 @@ export function Inspector({
                         <button
                           key={mode}
                           type="button"
-                          className={exportConfig.splitMode === mode ? 'active' : ''}
+                          className={
+                            exportConfig.splitMode === mode ? 'active' : ''
+                          }
                           aria-pressed={exportConfig.splitMode === mode}
                           onClick={() => updateExport({ splitMode: mode })}
                         >
@@ -705,7 +734,11 @@ export function Inspector({
                 </>
               )}
             </section>
-            <button className="primary-button full-width" type="button" onClick={onOpenExport}>
+            <button
+              className="primary-button full-width"
+              type="button"
+              onClick={onOpenExport}
+            >
               {t(locale, 'export')}
             </button>
             <p className="export-note">{t(locale, 'exportHint')}</p>
@@ -734,7 +767,12 @@ export function Inspector({
           const file = event.target.files?.[0]
           if (file) {
             void saveAsset(file, 'image')
-              .then((asset) => updateCanvas({ backgroundAssetId: asset.id }))
+              .then((asset) =>
+                updateCanvas({
+                  backgroundAssetId: asset.id,
+                  gradient: undefined,
+                }),
+              )
               .catch((error) => {
                 console.error(error)
                 onToast(t(locale, 'importFailed'), 'error')

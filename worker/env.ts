@@ -6,13 +6,22 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string
   GITHUB_CLIENT_ID?: string
   GITHUB_CLIENT_SECRET?: string
-  PROMO_ENABLED?: string
-  PROMO_DURATION_DAYS?: string
-  PROMO_CAMPAIGN_ID?: string
-}
-
-export interface ExecutionContextWithWaitUntil {
-  waitUntil(promise: Promise<unknown>): void
+  RESEND_API_KEY?: string
+  MAIL_FROM?: string
+  PAYMENT_TEST_MODE?: string
+  STRIPE_SECRET_KEY?: string
+  STRIPE_WEBHOOK_SECRET?: string
+  ALIPAY_APP_ID?: string
+  ALIPAY_SELLER_ID?: string
+  ALIPAY_PRIVATE_KEY?: string
+  ALIPAY_PUBLIC_KEY?: string
+  WECHAT_APP_ID?: string
+  WECHAT_MCH_ID?: string
+  WECHAT_PRIVATE_KEY?: string
+  WECHAT_CERT_SERIAL?: string
+  WECHAT_PUBLIC_KEY_ID?: string
+  WECHAT_PUBLIC_KEY?: string
+  WECHAT_API_V3_KEY?: string
 }
 
 export interface PagesContext {

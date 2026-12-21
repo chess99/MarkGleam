@@ -5,7 +5,7 @@ import JSZip from 'jszip'
 const replaceMarkdown = async (page: Page, markdown: string) => {
   const editor = page.getByRole('textbox', { name: 'Markdown' })
   await editor.click()
-  await editor.press('Control+A')
+  await editor.press('ControlOrMeta+A')
   await editor.press('Backspace')
   await page.keyboard.insertText(markdown)
 }

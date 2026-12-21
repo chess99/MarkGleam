@@ -1,11 +1,6 @@
 import JSZip from 'jszip'
 import { jsPDF } from 'jspdf'
-import {
-  domToJpeg,
-  domToPng,
-  domToSvg,
-  domToWebp,
-} from 'modern-screenshot'
+import { domToJpeg, domToPng, domToSvg, domToWebp } from 'modern-screenshot'
 import { PRODUCT, requiresExportSignature } from '../config/product'
 import type { ExportConfig, ExportFormat, ExportResult } from '../types'
 import { assetToBlob, getAsset } from './assets'
@@ -246,7 +241,10 @@ const screenshotOptions = (
   backgroundColor: null,
   maximumCanvasSize: MAX_CANVAS_PIXELS,
   fetch: {
-    requestInit: { mode: 'cors' as RequestMode, cache: 'force-cache' as RequestCache },
+    requestInit: {
+      mode: 'cors' as RequestMode,
+      cache: 'force-cache' as RequestCache,
+    },
   },
 })
 
@@ -257,7 +255,9 @@ export const createSegment = (
   minHeight = 0,
   includeSignature = true,
 ): HTMLElement => {
-  const sourceContent = surface.querySelector<HTMLElement>('[data-export-content]')
+  const sourceContent = surface.querySelector<HTMLElement>(
+    '[data-export-content]',
+  )
   if (!sourceContent) throw new Error('Export content is missing')
 
   const clone = surface.cloneNode(false) as HTMLElement
@@ -306,9 +306,7 @@ const getPageGroups = (
   const rectangles = children.map((child) => child.getBoundingClientRect())
   const heights = rectangles.map((rectangle) => rectangle.height)
   const gapsBefore = rectangles.map((rectangle, index) =>
-    index === 0
-      ? 0
-      : Math.max(0, rectangle.top - rectangles[index - 1].bottom),
+    index === 0 ? 0 : Math.max(0, rectangle.top - rectangles[index - 1].bottom),
   )
   const forcedBreaks = new Set<number>()
   children.forEach((child, index) => {
@@ -333,7 +331,8 @@ export const decoratePdfSegment = (
     const showPageNumber = position === 'footer' && config.pdfPageNumbers
     const showBrandSignature =
       position === 'footer' &&
-      requiresExportSignature(config.removeWatermark)
+      requiresExportSignature(config.removeWatermark) &&
+      !segment.querySelector('[data-personal]')
     if (!customText && !showPageNumber && !showBrandSignature) return
 
     const decoration = document.createElement('div')
@@ -356,6 +355,16 @@ export const decoratePdfSegment = (
       position === 'header' ? '1px solid var(--theme-border)' : '0'
     decoration.style.padding = position === 'header' ? '0 0 10px' : '10px 0 0'
 
+    if (position === 'header' && config.pdfHeaderStyle === 'accent') {
+      decoration.style.borderBottom = '3px solid var(--theme-accent)'
+      decoration.style.color = 'var(--theme-accent)'
+      decoration.style.fontWeight = '700'
+    }
+    if (position === 'header' && config.pdfHeaderStyle === 'band') {
+      decoration.style.background = 'var(--theme-accent-soft)'
+      decoration.style.color = 'var(--theme-text)'
+      decoration.style.padding = '8px 14px'
+    }
     const text = document.createElement('span')
     text.textContent = customText
     decoration.append(text)
@@ -456,7 +465,8 @@ const exportPdf = async (
   baseName: string,
   options: RunExportOptions,
 ) => {
-  const orientation = config.pdfOrientation === 'landscape' ? 'landscape' : 'portrait'
+  const orientation =
+    config.pdfOrientation === 'landscape' ? 'landscape' : 'portrait'
   const pdf = new jsPDF({
     orientation,
     unit: 'mm',
@@ -471,7 +481,9 @@ const exportPdf = async (
   const verticalPadding =
     Number.parseFloat(surfaceStyle.paddingTop || '0') +
     Number.parseFloat(surfaceStyle.paddingBottom || '0')
+  const personal = surface.querySelector<HTMLElement>('[data-personal]')
   const decorationHeight =
+    (personal ? personal.offsetHeight + 52 : 0) +
     (config.pdfHeader.trim() ? 44 : 0) +
     (config.pdfFooter.trim() ||
     config.pdfPageNumbers ||
@@ -488,7 +500,8 @@ const exportPdf = async (
     ) - decorationHeight,
   )
   const groups = getPageGroups(surface, config, maxContentHeight)
-  const pages = groups.length > 0 ? groups : [{ start: 0, end: 9999, height: 0 }]
+  const pages =
+    groups.length > 0 ? groups : [{ start: 0, end: 9999, height: 0 }]
   const minPageSurfaceHeight = maxContentHeight + verticalPadding
   const optimizeLongDocument =
     options.optimizeLongPdf !== false && pages.length >= 100
@@ -497,17 +510,64 @@ const exportPdf = async (
     ? Math.min(config.quality, 0.82)
     : config.quality
 
+  if (config.pdfCover) {
+    throwIfAborted(options.signal)
+    const cover = createSegment(
+      surface,
+      0,
+      0,
+      (surface.clientWidth * imageHeight) / imageWidth,
+      true,
+    )
+    try {
+      const body = cover.querySelector<HTMLElement>('[data-export-content]')!
+      body.className = 'pdf-cover'
+      const title = document.createElement('strong')
+      title.textContent =
+        config.pdfCoverTitle?.trim() ||
+        surface.querySelector('h1,h2')?.textContent ||
+        baseName
+      const subtitle = document.createElement('span')
+      subtitle.textContent = config.pdfCoverSubtitle?.trim() || ''
+      body.append(title, subtitle)
+      await waitForRenderReady(cover)
+      const data = await domToJpeg(cover, {
+        ...screenshotOptions(cover, config, 'image/jpeg'),
+        backgroundColor:
+          getComputedStyle(cover).backgroundColor === 'rgba(0, 0, 0, 0)'
+            ? '#ffffff'
+            : getComputedStyle(cover).backgroundColor,
+      })
+      const ratio = Math.min(
+        imageWidth / cover.scrollWidth,
+        imageHeight / cover.scrollHeight,
+      )
+      const width = cover.scrollWidth * ratio
+      pdf.addImage(
+        data,
+        'JPEG',
+        (pageWidth - width) / 2,
+        config.pdfMargin,
+        width,
+        cover.scrollHeight * ratio,
+        undefined,
+        'FAST',
+      )
+    } finally {
+      removeMountedSnapshot(cover)
+    }
+  }
   options.onProgress?.({ completed: 0, total: pages.length })
   for (let index = 0; index < pages.length; index += 1) {
     throwIfAborted(options.signal)
-    if (index > 0) pdf.addPage(config.pdfSize, orientation)
+    if (index > 0 || config.pdfCover) pdf.addPage(config.pdfSize, orientation)
     const page = pages[index]
     const segment = createSegment(
       surface,
       page.start,
       page.end,
       minPageSurfaceHeight,
-      false,
+      Boolean(personal),
     )
     try {
       decoratePdfSegment(segment, config, index + 1, pages.length)
@@ -554,7 +614,7 @@ const exportPdf = async (
 
   throwIfAborted(options.signal)
   pdf.save(`${baseName}.pdf`)
-  return pages.length
+  return pages.length + Number(Boolean(config.pdfCover))
 }
 
 export const runExport = async (
@@ -605,7 +665,8 @@ export const runExport = async (
       )
       throwIfAborted(options.signal)
       const blob = await dataUrlToBlob(dataUrl)
-      if (blob.size < 128) throw new Error('Rendered image is unexpectedly empty')
+      if (blob.size < 128)
+        throw new Error('Rendered image is unexpectedly empty')
 
       if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
         try {

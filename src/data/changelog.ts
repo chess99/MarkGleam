@@ -9,32 +9,13 @@ interface ChangelogEntry {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
-    date: '2026-08-10',
-    version: '2026.08.10',
-    title: {
-      'zh-CN': '账号会员、免费一年与无水印导出',
-      en: 'Account membership, one free year, and clean exports',
-      ja: 'アカウント会員、1 年間無料、透かしなし書き出し',
-    },
+    date: '2026-12-21',
+    version: '2026.12.21',
+    title: { 'zh-CN': '个人署名、样式预设与 PRO 永久版', en: 'Custom signatures, presets and PRO Lifetime', ja: '独自の署名、プリセットと PRO 買い切り版' },
     items: {
-      'zh-CN': [
-        '接入 Google / GitHub 登录与账号会员体系，当前可免费领取 1 年 PRO，无需付款且不会自动续费。',
-        '新增三语言定价页，展示 ¥59 年付标准价、¥129 永久版方案、权益对比与免费领取入口。',
-        '导出弹窗与设置页共用领取流程；领取成功后会显示庆祝反馈、明确到期日，并立即开启无水印导出。',
-        '会员权益由服务端保存并可跨设备使用；文档、图片、字体和导出仍只在浏览器本地处理。',
-      ],
-      en: [
-        'Added Google and GitHub sign-in with account-backed membership. One year of PRO is currently free to claim with no payment or auto-renewal.',
-        'Added localized pricing pages with the ¥59 annual reference price, ¥129 lifetime option, benefit comparison, and claim entry point.',
-        'Export and settings now share one claim flow with celebration feedback, an exact expiry date, and immediate clean exports.',
-        'Membership works across devices while documents, images, fonts, and exports remain local to the browser.',
-      ],
-      ja: [
-        'Google / GitHub ログインとアカウント会員を追加し、PRO を 1 年間無料で受け取れるようにしました。支払いや自動更新はありません。',
-        '¥59 の年額通常価格、¥129 の永久版、特典比較、受取入口を備えた多言語料金ページを追加しました。',
-        '書き出しと設定で同じ受取フローを使い、成功時の演出、正確な期限、透かしなし書き出しを提供します。',
-        '会員特典は端末をまたいで利用でき、文書・画像・フォント・書き出しは引き続きブラウザ内で処理します。',
-      ],
+      'zh-CN': ['PRO 支持无水印导出、个人品牌署名、样式预设、渐变背景与 PDF 品牌封面。', '一次购买，同一账号跨设备使用。文档与素材保留在当前浏览器。'],
+      en: ['PRO adds clean exports, custom signatures, presets, gradients and branded PDF covers.', 'Pay once and sign in across devices. Your documents and assets stay in this browser.'],
+      ja: ['PRO で透かしの削除、オリジナル署名、プリセット、グラデーション、PDF 表紙を利用できます。', '一度の購入で複数の端末に対応。文書と素材はブラウザに保存されます。'],
     },
   },
   {

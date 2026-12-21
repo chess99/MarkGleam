@@ -9,7 +9,7 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta
       name="description"
-      content="MarkGleam 把 Markdown、代码、Mermaid 和 LaTeX 做成可分享的图片或 PDF。内容在浏览器本地处理，无需登录；PRO 无水印导出目前可限时免费领取。"
+      content="MarkGleam 把 Markdown、代码、Mermaid 和 LaTeX 做成可分享的图片或 PDF。内容在浏览器本地处理，无需登录；PRO 支持无水印导出与自定义署名。"
     />
     <link rel="canonical" href="https://markgleam.com/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -55,11 +55,17 @@
           "Markdown、代码、Mermaid 与 LaTeX 输入",
           "PNG、JPEG、WebP、SVG 和 PDF 导出",
           "浏览器本地处理，无需登录",
-          "PRO 无水印导出限时免费领取"
+          "PRO 支持无水印导出与自定义署名"
         ]
       }
     </script>
+    <script>
+      try {
+        if (JSON.parse(localStorage.getItem('md2img-state-v1'))?.state?.appearance === 'dark') document.documentElement.dataset.appearance = 'dark'
+      } catch {}
+    </script>
     <style>
+      :root[data-appearance="dark"] .app-bootstrap { background: #15181c; color: #eef1f4; }
       .app-bootstrap {
         min-height: 100vh;
         background: #f4f1e9;

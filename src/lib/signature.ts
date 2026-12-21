@@ -1,3 +1,13 @@
+import type { SignatureConfig } from '../types'
+
+export const emptyPersonalSignature = (signature: SignatureConfig) =>
+  Boolean(
+    signature.custom &&
+    !signature.name?.trim() &&
+    !signature.handle?.trim() &&
+    !signature.avatar,
+  )
+
 const relativeLuminance = (hex: string) => {
   const normalized = hex.trim().replace(/^#/, '')
   const expanded =
@@ -10,7 +20,8 @@ const relativeLuminance = (hex: string) => {
   if (!/^[\da-f]{6}$/i.test(expanded)) return 1
 
   const channels = [0, 2, 4].map((offset) => {
-    const channel = Number.parseInt(expanded.slice(offset, offset + 2), 16) / 255
+    const channel =
+      Number.parseInt(expanded.slice(offset, offset + 2), 16) / 255
     return channel <= 0.04045
       ? channel / 12.92
       : ((channel + 0.055) / 1.055) ** 2.4

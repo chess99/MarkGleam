@@ -16,17 +16,7 @@ const accountMock = vi.hoisted(() => ({
     startsAt: number
     expiresAt: number
   },
-  config: {
-    promotion: { enabled: true, durationDays: 365 },
-    prices: {
-      annual: { amountCents: 5900, currency: 'CNY' },
-      lifetime: { amountCents: 12900, currency: 'CNY' },
-    },
-    authProviders: { google: true, github: true },
-  },
   loading: false,
-  lastClaimedAt: null as number | null,
-  claim: vi.fn(),
   refresh: vi.fn(),
 }))
 const FixedPageOverflowErrorMock = vi.hoisted(
@@ -52,8 +42,6 @@ describe('ExportDialog', () => {
     exportMock.mockReset()
     printMock.mockReset()
     accountMock.membership = null
-    accountMock.lastClaimedAt = null
-    accountMock.claim.mockReset()
     useAppStore.setState({
       markdown: '# Retry export',
       locale: 'en',
@@ -86,43 +74,20 @@ describe('ExportDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Download' }))
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Export complete' })).toBeEnabled(),
+      expect(
+        screen.getByRole('button', { name: 'Export complete' }),
+      ).toBeEnabled(),
     )
     expect(exportMock).toHaveBeenCalledTimes(2)
   })
 
-  it('claims one year of member access and exports without the signature', async () => {
+  it('honors an existing member’s choice to export without the signature', async () => {
     exportMock.mockResolvedValueOnce({
       filename: 'retry-export.png',
       format: 'png',
     })
     const onToast = vi.fn()
 
-    render(
-      <ExportDialog
-        surface={document.createElement('div')}
-        onClose={vi.fn()}
-        onToast={onToast}
-      />,
-    )
-
-    accountMock.claim.mockImplementation(async () => {
-      accountMock.membership = {
-        plan: 'pro',
-        grantType: 'promotion',
-        campaignId: 'early_access_v1',
-        source: 'export',
-        startsAt: Date.now(),
-        expiresAt: Date.now() + 365 * 86400000,
-      }
-      useAppStore.getState().setRemoveWatermark(true)
-    })
-
-    expect(screen.getByText('1 year free')).toBeInTheDocument()
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Sign in to claim 1 year free' }),
-    )
-    await waitFor(() => expect(accountMock.claim).toHaveBeenCalledWith('export'))
     accountMock.membership = {
       plan: 'pro',
       grantType: 'promotion',
@@ -132,6 +97,15 @@ describe('ExportDialog', () => {
       expiresAt: Date.now() + 365 * 86400000,
     }
 
+    render(
+      <ExportDialog
+        surface={document.createElement('div')}
+        onClose={vi.fn()}
+        onToast={onToast}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'No mark' }))
     fireEvent.click(screen.getByRole('button', { name: 'Download' }))
     await waitFor(() => expect(exportMock).toHaveBeenCalledOnce())
     expect(exportMock.mock.calls[0]?.[1]).toMatchObject({
@@ -201,10 +175,9 @@ describe('ExportDialog', () => {
       />,
     )
 
-    expect(screen.getByRole('button', { name: 'Adaptive slices' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(
+      screen.getByRole('button', { name: 'Adaptive slices' }),
+    ).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByLabelText('Slice height')).toHaveValue(4096)
     expect(
       screen.getByText(
@@ -274,12 +247,8 @@ describe('ExportDialog', () => {
     const surface = document.createElement('div')
     const onToast = vi.fn()
 
-    const { container } = render(
-      <ExportDialog
-        surface={surface}
-        onClose={vi.fn()}
-        onToast={onToast}
-      />,
+    render(
+      <ExportDialog surface={surface} onClose={vi.fn()} onToast={onToast} />,
     )
 
     fireEvent.click(
@@ -289,7 +258,7 @@ describe('ExportDialog', () => {
     expect(screen.queryByText('Resolution')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByLabelText('Preserve theme background'))
-    fireEvent.click(container.querySelector('.export-now') as HTMLButtonElement)
+    fireEvent.click(document.querySelector('.export-now') as HTMLButtonElement)
 
     await waitFor(() =>
       expect(printMock).toHaveBeenCalledWith(

@@ -31,6 +31,14 @@ export type ThemeId =
   | 'mono'
   | 'berry'
   | 'terminal'
+  | 'editorial'
+  | 'window'
+  | 'journal'
+  | 'glacier'
+  | 'noir'
+  | 'blueprint'
+  | 'poster'
+  | 'sakura'
 
 export type CanvasPreset =
   | 'auto'
@@ -66,6 +74,12 @@ export type SignatureTone = 'subtle' | 'solid'
 export interface SignatureConfig {
   style: SignatureStyle
   tone: SignatureTone
+  custom?: boolean
+  name?: string
+  handle?: string
+  tagline?: string
+  avatar?: string
+  squareLogo?: boolean
 }
 
 export interface ThemeConfig {
@@ -94,6 +108,9 @@ export interface CanvasConfig {
   cornerRadius: number
   shadow: boolean
   transparent: boolean
+  gradient?: number
+  gradientAngle?: number
+  gradientStrength?: number
   backgroundColor: string
   backgroundAssetId?: string
   customFontAssetId?: string
@@ -111,6 +128,10 @@ export interface ExportConfig {
   pdfHeader: string
   pdfFooter: string
   pdfPageNumbers: boolean
+  pdfCover?: boolean
+  pdfCoverTitle?: string
+  pdfCoverSubtitle?: string
+  pdfHeaderStyle?: 'line' | 'accent' | 'band'
   splitHeight: number
   splitMode: SplitMode
 }

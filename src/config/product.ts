@@ -14,17 +14,4 @@ export const PRODUCT = {
   },
 } as const
 
-/**
- * The public build keeps edition boundaries explicit. Future account-backed
- * plans can replace this capability object without scattering pricing checks
- * through export code.
- */
-export const PUBLIC_CAPABILITIES = {
-  exportSignature: 'required-by-default',
-  customExportBrand: false,
-  cleanExport: 'account-membership',
-} as const
-
-export const requiresExportSignature = (removeWatermark = false) =>
-  PUBLIC_CAPABILITIES.exportSignature === 'required-by-default' &&
-  !removeWatermark
+export const requiresExportSignature = (removeWatermark = false) => !removeWatermark

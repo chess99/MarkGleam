@@ -8,9 +8,3 @@ binding = "DB"
 database_name = "markgleam"
 database_id = "6549a905-a8b0-4a7f-a1d4-ee9845dea34b"
 migrations_dir = "migrations"
-
-[vars]
-BETTER_AUTH_URL = "https://markgleam.com"
-PROMO_ENABLED = "true"
-PROMO_DURATION_DAYS = "365"
-PROMO_CAMPAIGN_ID = "early_access_v1"

@@ -1,3 +1,5 @@
+import { emptyPersonalSignature } from '../lib/signature'
+import { gradient } from '../data/creator'
 import {
   useCallback,
   useEffect,
@@ -10,15 +12,12 @@ import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import type { Components } from 'react-markdown'
-import { getTheme } from '../data/themes'
+import { getTheme, isCreatorTheme } from '../data/themes'
 import { t } from '../i18n'
 import { loadAssetUrl } from '../lib/assets'
 import { scopeCustomCss } from '../lib/css'
 import { remarkPageBreak } from '../lib/pagebreak'
-import {
-  getSplitPagePlan,
-  type SplitPagePlan,
-} from '../lib/splitPagination'
+import { getSplitPagePlan, type SplitPagePlan } from '../lib/splitPagination'
 import { useAppStore } from '../store'
 import type { InputKind } from '../types'
 import { AssetImage } from './AssetImage'
@@ -89,11 +88,14 @@ export function MarkdownPreview({
   const markdown = source ?? storedMarkdown
   const inputKind = explicitInputKind ?? storedInputKind
   const codeLanguage = explicitCodeLanguage ?? storedCodeLanguage
-  const themeId = useAppStore((state) => state.themeId)
+  const selectedTheme = useAppStore((state) => state.themeId)
   const canvas = useAppStore((state) => state.canvas)
   const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
   const { membership } = useAccount()
+  const pro = membership?.plan === 'pro'
+  const fallback = !pro && isCreatorTheme(selectedTheme)
+  const themeId = fallback ? 'paper' : selectedTheme
   const locale = useAppStore((state) => state.locale)
   const customCss = useAppStore((state) => state.customCss)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -110,7 +112,7 @@ export function MarkdownPreview({
   const [highlightPlugin, setHighlightPlugin] = useState<RehypePlugin>()
   const theme = useMemo(() => getTheme(themeId), [themeId])
   const cleanExportEnabled =
-    membership?.plan === 'pro' && exportConfig.removeWatermark
+    pro && (exportConfig.removeWatermark || emptyPersonalSignature(signature))
   const needsKatex = useMemo(
     () => inputKind === 'markdown' && containsMath(markdown),
     [inputKind, markdown],
@@ -276,18 +278,21 @@ export function MarkdownPreview({
       resizeObserver.disconnect()
       mutationObserver.disconnect()
     }
-  }, [
-    exportConfig,
-    onSplitPlanChange,
-    splitPreviewEnabled,
-    surfaceNode,
-  ])
+  }, [exportConfig, onSplitPlanChange, splitPreviewEnabled, surfaceNode])
 
   const backgroundUrl =
     backgroundAsset && backgroundAsset.id === canvas.backgroundAssetId
       ? backgroundAsset.url
       : undefined
 
+  const color = fallback ? theme.surface : canvas.backgroundColor
+  const fill =
+    pro && canvas.gradient !== undefined
+      ? gradient(canvas.gradient, canvas.gradientAngle)
+      : undefined
+  const tint = Math.round(255 * (1 - (canvas.gradientStrength ?? 30) / 100))
+    .toString(16)
+    .padStart(2, '0')
   const style = {
     '--theme-surface': canvas.transparent ? 'transparent' : theme.surface,
     '--theme-text': theme.text,
@@ -311,12 +316,18 @@ export function MarkdownPreview({
     width: `${canvas.width}px`,
     minHeight: `${canvas.minHeight}px`,
     padding: `${canvas.paddingY}px ${canvas.paddingX}px`,
-    backgroundColor: canvas.transparent
-      ? 'transparent'
-      : canvas.backgroundColor,
-    backgroundImage: !canvas.transparent && backgroundUrl
-      ? `linear-gradient(${canvas.backgroundColor}d9, ${canvas.backgroundColor}d9), url("${backgroundUrl}")`
-      : undefined,
+    paddingTop:
+      themeId === 'window'
+        ? `${canvas.paddingY + canvas.fontSize * 1.5}px`
+        : `${canvas.paddingY}px`,
+    '--window-y': `${canvas.paddingY}px`,
+    backgroundColor: canvas.transparent ? 'transparent' : color,
+    backgroundImage:
+      !canvas.transparent && fill
+        ? `linear-gradient(${color}${tint}, ${color}${tint}), ${fill}`
+        : !canvas.transparent && backgroundUrl
+          ? `linear-gradient(${color}d9, ${color}d9), url("${backgroundUrl}")`
+          : undefined,
   } as React.CSSProperties
 
   return (
@@ -351,7 +362,11 @@ export function MarkdownPreview({
             data-testid="export-surface"
             data-markgleam-export-surface
             data-input-kind={inputKind}
-            data-md2img-background-asset-id={canvas.backgroundAssetId}
+            data-theme={themeId}
+            data-transparent={canvas.transparent || undefined}
+            data-md2img-background-asset-id={
+              fill || canvas.transparent ? undefined : canvas.backgroundAssetId
+            }
           >
             {scopedCss && <style>{scopedCss}</style>}
             <article
@@ -377,13 +392,13 @@ export function MarkdownPreview({
             </article>
             {!cleanExportEnabled && (
               <ExportSignature
-                config={signature}
+                config={pro ? signature : { ...signature, custom: false }}
                 inputKind={inputKind}
                 locale={locale}
                 themeId={themeId}
                 canvasWidth={canvas.width}
                 contentWidth={Math.max(0, canvas.width - canvas.paddingX * 2)}
-                backgroundColor={canvas.backgroundColor}
+                backgroundColor={color}
                 transparent={canvas.transparent}
               />
             )}

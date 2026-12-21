@@ -11,11 +11,7 @@ const tinyPng = Buffer.from(
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/config', (route) => route.fulfill({
     json: {
-      promotion: { enabled: true, durationDays: 365 },
-      prices: {
-        annual: { amountCents: 5900, currency: 'CNY' },
-        lifetime: { amountCents: 12900, currency: 'CNY' },
-      },
+      payments: {stripe:true,alipay:true,wechat:true},
       authProviders: { google: true, github: true },
     },
   }))
@@ -229,7 +225,7 @@ test('keeps interface appearance independent from the export theme', async ({
   )
 
   await page.getByRole('tab', { name: '主题' }).click()
-  await page.getByRole('button', { name: 'Aa 终端' }).click()
+  await page.getByRole('button', { name: '终端', exact: true }).click()
   const surface = page.getByTestId('export-surface')
   await expect(surface).toHaveCSS('background-color', 'rgb(16, 23, 19)')
   await expect(surface).toHaveCSS('color', 'rgb(216, 243, 223)')
@@ -250,7 +246,7 @@ test('keeps interface appearance independent from the export theme', async ({
   await expect(page.locator('.desktop-markdown-editor')).toHaveClass(
     /cm-theme-dark/,
   )
-  await expect(page.getByRole('button', { name: 'Aa 终端' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: '终端', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
@@ -266,7 +262,7 @@ test('keeps interface appearance independent from the export theme', async ({
     'data-appearance',
     'dark',
   )
-  await expect(page.getByRole('button', { name: 'Aa 终端' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: '终端', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
@@ -279,7 +275,7 @@ test('keeps interface appearance independent from the export theme', async ({
   await expect(page.locator('.desktop-markdown-editor')).toHaveClass(
     /cm-theme-light/,
   )
-  await expect(page.getByRole('button', { name: 'Aa 终端' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: '终端', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
@@ -409,12 +405,11 @@ test('requires account membership and ignores legacy local membership state', as
 
   await expect(signature).toBeVisible()
   await page.getByRole('button', { name: '导出' }).first().click()
-  const cleanExport = page.getByRole('region', { name: '无水印导出' })
-  await expect(cleanExport.getByLabel('会员功能')).toBeVisible()
-  await expect(cleanExport.getByText('免费 1 年', { exact: true })).toBeVisible()
-
-  await cleanExport.getByRole('button', { name: '登录免费领取 1 年' }).click()
-  await expect(page.getByRole('dialog', { name: /登录并领取/ })).toBeVisible()
+  await page.getByRole('button', {name:'无水印',exact:true}).click()
+  await expect(page.getByRole('dialog', { name: 'MarkGleam PRO' })).toBeVisible()
+  await expect(page.getByRole('link', {name:/查看永久版/})).toHaveAttribute('href','/pricing/')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(1)
   await expect(signature).toBeVisible()
 
   await page.evaluate(() => {

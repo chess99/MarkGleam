@@ -3,113 +3,83 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
 import {
-  claimMembership,
   fetchAccount,
   fetchProductConfig,
   type AccountSnapshot,
-  type ClaimSource,
   type ProductConfig,
 } from '../lib/account'
-import { trackEvent } from '../lib/analytics'
-import { useAppStore } from '../store'
 
 interface AccountContextValue extends AccountSnapshot {
   config: ProductConfig
   loading: boolean
-  claim: (source: ClaimSource) => Promise<void>
+  failed: boolean
   refresh: () => Promise<void>
-  lastClaimedAt: number | null
-  claimError: string | null
-  lastClaimSource: ClaimSource | null
 }
 
 const fallbackConfig: ProductConfig = {
-  promotion: { enabled: false, durationDays: 365 },
-  prices: {
-    annual: { amountCents: 5900, currency: 'CNY' },
-    lifetime: { amountCents: 12900, currency: 'CNY' },
-  },
-  authProviders: { google: false, github: false },
+  payments: { stripe: false, alipay: false, wechat: false },
+  authProviders: { google: false, github: false, email: false },
 }
-
+const empty = { user: null, membership: null }
 const AccountContext = createContext<AccountContextValue | null>(null)
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [account, setAccount] = useState<AccountSnapshot>({
-    user: null,
-    membership: null,
-  })
+  const [account, setAccount] = useState<AccountSnapshot>(empty)
   const [config, setConfig] = useState(fallbackConfig)
   const [loading, setLoading] = useState(true)
-  const [lastClaimedAt, setLastClaimedAt] = useState<number | null>(null)
-  const [claimError, setClaimError] = useState<string | null>(null)
-  const [lastClaimSource, setLastClaimSource] = useState<ClaimSource | null>(null)
-  const setRemoveWatermark = useAppStore((state) => state.setRemoveWatermark)
-
+  const [failed, setFailed] = useState(false)
+  const sequence = useRef(0)
   const refresh = useCallback(async () => {
-    const next = await fetchAccount()
-    setAccount(next)
-    if (next.membership?.plan !== 'pro') setRemoveWatermark(false)
-  }, [setRemoveWatermark])
-
-  const claim = useCallback(async (source: ClaimSource) => {
-    setClaimError(null)
+    const current = ++sequence.current
     try {
-      const result = await claimMembership(source)
-      setAccount((current) => ({ ...current, membership: result.membership }))
-      setRemoveWatermark(true)
-      setLastClaimedAt(Date.now())
-      setLastClaimSource(source)
-      trackEvent('membership_claimed', { source })
+      const next = await fetchAccount()
+      if (sequence.current === current) {
+        setAccount(next)
+        setFailed(false)
+      }
     } catch (error) {
-      setClaimError(error instanceof Error ? error.message : 'claim_failed')
+      if (sequence.current === current) {
+        setFailed(true)
+        setAccount(empty)
+      }
       throw error
     }
-  }, [setRemoveWatermark])
-
+  }, [])
   useEffect(() => {
-    void Promise.resolve()
-      .then(() => Promise.allSettled([
-        refresh(),
-        fetchProductConfig().then(setConfig),
-      ]))
-      .finally(() => setLoading(false))
-  }, [refresh])
-
-  useEffect(() => {
-    if (loading || !account.user) return
-    const url = new URL(window.location.href)
-    const source = url.searchParams.get('claim') as ClaimSource | null
-    if (!source || !['pricing', 'export', 'settings'].includes(source)) return
-    url.searchParams.delete('claim')
-    window.history.replaceState({}, '', url)
-    trackEvent('auth_completed', { source })
-    if (account.membership?.plan !== 'pro' && config.promotion.enabled) {
-      void Promise.resolve().then(() => claim(source)).catch(() => undefined)
+    const reload = () => {
+      void Promise.allSettled([refresh(), fetchProductConfig().then(setConfig)])
     }
-  }, [account.membership?.plan, account.user, claim, config.promotion.enabled, loading])
-
-  const value = useMemo(() => ({
-    ...account,
-    config,
-    loading,
-    claim,
-    refresh,
-    lastClaimedAt,
-    claimError,
-    lastClaimSource,
-  }), [account, claim, claimError, config, lastClaimedAt, lastClaimSource, loading, refresh])
-
-  return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>
+    void Promise.resolve()
+      .then(() => Promise.allSettled([refresh(), fetchProductConfig().then(setConfig)]))
+      .finally(() => setLoading(false))
+    window.addEventListener('focus', reload)
+    window.addEventListener('pageshow', reload)
+    return () => {
+      window.removeEventListener('focus', reload)
+      window.removeEventListener('pageshow', reload)
+    }
+  }, [refresh])
+  const expiry = account.membership?.expiresAt
+  useEffect(() => {
+    if (!expiry) return
+    const timer = window.setTimeout(
+      () => void Promise.allSettled([refresh()]),
+      Math.min(2147483647, Math.max(1000, expiry - Date.now() + 100)),
+    )
+    return () => window.clearTimeout(timer)
+  }, [expiry, refresh, account])
+  return (
+    <AccountContext.Provider value={{ ...account, config, loading, failed, refresh }}>
+      {children}
+    </AccountContext.Provider>
+  )
 }
 
-// The hook intentionally lives beside its provider so the account contract has
-// one source of truth; component refresh remains safe for this module.
 // eslint-disable-next-line react-refresh/only-export-components
 export const useAccount = () => {
   const context = useContext(AccountContext)

@@ -367,6 +367,7 @@ export const useAppStore = create<AppStore>()(
           const baseExport = {
             ...defaultExport,
             filename: suggestFilename(state.markdown),
+            removeWatermark: state.export.removeWatermark,
           }
           const activeSnapshot =
             state.routeDefaultsSnapshot?.toolId === state.toolId
@@ -374,7 +375,7 @@ export const useAppStore = create<AppStore>()(
               : null
           const defaults = activeSnapshot?.defaults
           const nextCanvas = { ...baseCanvas, ...defaults?.canvas }
-          const nextSignature = { ...defaultSignature }
+          const nextSignature = state.signature.custom ? { ...state.signature } : { ...state.signature, ...defaultSignature }
           const nextExport = { ...baseExport, ...defaults?.export }
           const nextRouteDefaultsSnapshot = activeSnapshot
             ? {

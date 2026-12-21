@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
@@ -36,6 +37,8 @@ export function Modal({
     dialog?.querySelector<HTMLElement>(focusableSelector)?.focus()
 
     const handleKey = (event: KeyboardEvent) => {
+      const dialogs = document.querySelectorAll('.modal[role="dialog"]')
+      if (dialogs[dialogs.length - 1] !== dialog) return
       if (event.key === 'Escape') {
         event.preventDefault()
         onCloseRef.current()
@@ -66,7 +69,7 @@ export function Modal({
     }
   }, [])
 
-  return (
+  return createPortal(
     <div
       className="modal-backdrop"
       role="presentation"
@@ -84,17 +87,13 @@ export function Modal({
       >
         <header>
           <h2 id={titleId}>{title}</h2>
-          <button
-            className="icon-button"
-            type="button"
-            aria-label={closeLabel}
-            onClick={onClose}
-          >
+          <button className="icon-button" type="button" aria-label={closeLabel} onClick={onClose}>
             <X size={19} />
           </button>
         </header>
         <div className="modal-content">{children}</div>
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }

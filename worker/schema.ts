@@ -84,6 +84,11 @@ export const purchaseOrder = sqliteTable('purchase_order', {
   status: text('status').notNull(),
   provider: text('provider'),
   providerReference: text('provider_reference'),
+  checkoutId: text('checkout_id'),
+  checkoutUrl: text('checkout_url'),
+  locale: text('locale'),
+  mode: text('mode'),
+  expiresAt: integer('expires_at', { mode: 'timestamp_ms' }),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 })

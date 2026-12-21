@@ -1,0 +1,64 @@
+{
+  "id": "pricing",
+  "path": "/pricing/",
+  "enPath": "/en/pricing/",
+  "jaPath": "/ja/pricing/",
+  "title": {
+    "zh-CN": "PRO 永久版与定价 · MarkGleam",
+    "en": "PRO Lifetime & Pricing · MarkGleam",
+    "ja": "PRO 買い切り版と料金 · MarkGleam"
+  },
+  "h1": {
+    "zh-CN": "让每次发布都有你的风格",
+    "en": "Make every export yours",
+    "ja": "いつものスタイルで、あなたらしく"
+  },
+  "description": {
+    "zh-CN": "免费制作图片和 PDF。一次购买 MarkGleam PRO，使用个人署名、样式预设、专属主题和渐变背景。",
+    "en": "Create images and PDFs for free. Buy MarkGleam PRO once for custom signatures, reusable presets, exclusive themes and gradients.",
+    "ja": "画像と PDF は無料で作成できます。買い切りの MarkGleam PRO で独自の署名、プリセット、限定テーマとグラデーションを利用できます。"
+  },
+  "intro": {
+    "zh-CN": "免费版支持所有格式，不限导出次数。PRO 一次购买，永久使用，无需续费。",
+    "en": "Unlimited exports for free. Pay once for PRO and keep it for life.",
+    "ja": "無料版も書き出し回数は無制限。PRO は一度の購入で、更新料はかかりません。"
+  },
+  "steps": {
+    "zh-CN": ["登录要开通的账号", "确认币种和价格并付款", "回到编辑器，选择署名或保存预设"],
+    "en": [
+      "Sign in to your account",
+      "Confirm the price and pay",
+      "Return to the editor to add a signature or save a preset"
+    ],
+    "ja": [
+      "アカウントにログイン",
+      "通貨と金額を確認してお支払い",
+      "エディターで署名を設定、またはプリセットを保存"
+    ]
+  },
+  "limitations": {
+    "zh-CN": "同一账号可跨设备使用 PRO。文档、图片、字体和预设保存在当前浏览器，换设备可用 JSON 转移预设。",
+    "en": "Sign in on any device to use PRO. Documents, images, fonts and presets stay in this browser. Transfer presets with a JSON file.",
+    "ja": "同じアカウントで別の端末でも PRO を使えます。文書、画像、フォント、プリセットはブラウザ内に保存され、プリセットは JSON で移行できます。"
+  },
+  "schemaFeatures": {
+    "zh-CN": [
+      "去除水印，或换成自己的头像、名称和账号",
+      "保存多套样式预设，支持 JSON 导入导出",
+      "8 款创作者主题与 12 款渐变背景",
+      "PDF 品牌封面与页眉样式"
+    ],
+    "en": [
+      "Remove the watermark or add your logo, name and handle",
+      "Save style presets and share them as JSON",
+      "8 creator themes and 12 gradient backgrounds",
+      "Branded PDF covers and header styles"
+    ],
+    "ja": [
+      "透かしの削除、ロゴ・名前・アカウントの追加",
+      "複数のスタイルを保存し、JSON で入出力",
+      "限定テーマ 8 種とグラデーション 12 種",
+      "PDF のブランド表紙とヘッダーの設定"
+    ]
+  }
+}
