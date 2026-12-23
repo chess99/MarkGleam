@@ -29,6 +29,8 @@ export interface AccountSnapshot {
     amount: number
     currency: string
     provider: Provider
+    locale: Locale
+    mode: 'pc' | 'h5'
     expiresAt: number
     createdAt: number
   } | null
@@ -53,19 +55,36 @@ const jsonFetch = async <Value>(input: RequestInfo, init?: RequestInit) => {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   })
-  if (!response.ok) throw new Error(`Request failed: ${response.status}`)
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null)
+    throw new RequestError(response.status, payload?.requestId)
+  }
   return response.json() as Promise<Value>
 }
 
 export const fetchAccount = () => jsonFetch<AccountSnapshot>('/api/me')
 export const fetchProductConfig = () => jsonFetch<ProductConfig>('/api/config')
 
-export const verifyCheckout = () =>
-  jsonFetch('/api/payments/stripe/verify', { method: 'POST', body: '{}' })
+export class RequestError extends Error {
+  readonly requestId?: string
+  constructor(status: number, requestId?: string) {
+    super('Request failed: ' + status)
+    this.requestId = requestId
+  }
+}
+export const checkOrder = (order: NonNullable<AccountSnapshot['order']>, cancel = false) =>
+  jsonFetch<{ status: string }>(`/api/payments/${order.provider}/${cancel ? 'cancel' : 'verify'}`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(cancel ? 35000 : 20000),
+    body: JSON.stringify({ orderId: order.id }),
+  })
+
+export const checkoutMode = () =>
+  /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'h5' : 'pc'
 
 export const startCheckout = (provider: Provider, locale: Locale) => {
   const { amount, currency } = offer(locale)
-  const mode = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'h5' : 'pc'
+  const mode = checkoutMode()
   return jsonFetch<{ orderId: string; url?: string; qr?: string }>(
     `/api/payments/${provider}/session`,
     {
@@ -88,8 +107,12 @@ export const signOut = async () => {
   const { error } = await authClient.signOut()
   if (error) throw error
 }
-export const deleteAccount = async () => {
-  const { error } = await authClient.deleteUser()
+export const deleteAccount = async (confirmation: string) => {
+  const { error } = await authClient.deleteUser({
+    fetchOptions: {
+      headers: { 'x-confirm-account': encodeURIComponent(confirmation.trim().toLowerCase()) },
+    },
+  })
   if (error) throw error
 }
 

@@ -42,7 +42,7 @@ npm run db:migrate:remote
 - `BETTER_AUTH_URL` 填当前环境的完整源地址，末尾不带斜杠。生产环境用 `https://markgleam.com`，预发布环境用独立固定域名，分别配置 OAuth 回调、D1 与密钥。本地留空时从请求地址推断。
 - `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`。
 - `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`。
-- 邮箱登录需在 Resend 验证发件域名，配置 `RESEND_API_KEY` 和 `MAIL_FROM`。验证码 5 分钟有效，最多尝试 3 次，验证成功立即失效。建议为 `/api/auth/email-otp/send-verification-otp` 和 `/api/auth/sign-in/email-otp` 配置 Cloudflare 限流，控制跨实例请求与发信费用。
+- 邮箱登录需在 Resend 验证发件域名，配置 `RESEND_API_KEY` 和 `MAIL_FROM`。验证码 5 分钟有效，最多尝试 3 次，验证成功立即失效。D1 每 60 秒限制同一邮箱发送 1 次、同一 IP 发送 6 次，登录校验分别限制 5 次和 15 次。限流表只存带服务端密钥的摘要、计数和过期时间。在 Cloudflare 边缘另为 `/api/auth/email-otp/send-verification-otp` 和 `/api/auth/sign-in/email-otp` 配置 Cloudflare 限流，控制跨实例请求与发信费用。
 - 收款参数见下文。预发布和本地测试采用独立的测试密钥与数据库。没有配置完整的渠道不在界面展示。
 
 本地开发复制 `.dev.vars.example` 为 `.dev.vars`，填入本地值后运行：
@@ -89,11 +89,20 @@ MarkGleam 沿用 Pages Functions、Better Auth 和 D1，移植了 TenonBox 的�
 | 微信支付 | `WECHAT_APP_ID`、`WECHAT_MCH_ID`、`WECHAT_PRIVATE_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PUBLIC_KEY_ID`、`WECHAT_PUBLIC_KEY`、`WECHAT_API_V3_KEY` | `/api/payments/wechat/webhook` |
 
 - `PAYMENT_TEST_MODE=true` 只启用 Stripe 测试密钥，`false` 启用配置完整的正式渠道，未设置时全部关闭。生产必须使用 HTTPS。密钥仅放在服务端，预览域名不共用生产密钥。配置中每个回调路径前均需加上对应环境的源地址。
-- Stripe 使用直连商户的美元银行卡一次性付款。配置 API 版本 2024-06-20，关闭货币自适应、折扣和自动税费差额。订阅 `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`refund.created`、`refund.updated`。服务端需要创建、读取 Checkout Session 和读取 PaymentIntent、Charge 的权限。回跳或手动刷新会查询当前账号在 D1 绑定的原会话，核对金额、币种、订单、扣款与退款状态。
+- Stripe 使用直连商户的美元银行卡一次性付款。配置 API 版本 2024-06-20，关闭货币自适应、折扣和自动税费差额。订阅 `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`refund.created`、`refund.updated`。服务端需要创建、读取和关闭 Checkout Session 及读取 PaymentIntent、Charge 的权限。Stripe 预填已验证的账号邮箱，结账使用下单时的英文或日文。回跳或手动刷新会查询当前账号在 D1 绑定的原会话，核对金额、币种、订单、扣款与退款状态。
 - 支付宝使用普通公钥模式，签约电脑网站和手机网站支付。微信直连商户需开通 Native 和 H5，配置 H5 域名与退款通知地址。H5 下单读取 Cloudflare 提供的客户端 IP，微信内置浏览器 JSAPI 暂不支持。两个渠道使用 RSA-2048，应用或商户私钥为 PKCS#8，平台公钥为 SPKI。微信 API v3 密钥为 32 字节，商户证书序列号和平台公钥 ID 分别配置。国内渠道使用正式网关，启用后会发生真实交易。
 - 结账端点 `POST /api/payments/{provider}/session` 验证同源登录会话，按语言核价并锁定渠道。待付款期内复用原单，Stripe 60 分钟，人民币支付 30 分钟。同一订单交易标识唯一，D1 在订单状态变更时原子发放或撤销该笔永久权益。浏览器回跳参数不能开通会员。
-- 退款从商户平台办理，支持单笔原路全额退款通知。支付宝需收到含完整 `refund_fee` 的 `TRADE_CLOSED` 通知，微信需收到 `REFUND.SUCCESS`。退款先于付款通知时检查服务商重试记录。部分退款、拒付、重复扣款及缺失通知需要商户人工核对。保留商户侧账单以备对账，删除账号会级联删除本站订单及权益。
-- `0002_checkout.sql` 仅增加结账字段、索引和触发器。旧的限期权益沿用原有效期，已移除领取和匿名写入事件接口。
+- 用户可以在定价页取消待付款订单，再选择其他渠道或在新设备下单。查单与关单分别调用同源的 `POST /api/payments/{provider}/verify` 和 `POST /api/payments/{provider}/cancel`，仅提交本站订单号 `orderId`。服务端核对账号归属及渠道，使用数据库绑定查原单，确认未付后关闭 Stripe 会话、微信订单或支付宝交易。关单失败保留原订单。未建单的支付宝网页链接可能仍有效，取消后应弃用旧链接。迟到的真实付款仍记账。
+- 微信查单要求原应用、商户、交易类型、订单、币种和足额实付完全匹配才补发。支付宝普通查询无法确证全部退款状态，查到已付后保留为 `confirming`，跨设备阻止重复付款，待验签回执开通。若回执始终未到，在商户后台核对原单和退款记录，按支付、退款顺序重放通知。扫码每 4 秒检查一次本站状态，20 次后可手动查单。
+- Cloudflare 日志可按 `payment_failed` 和界面显示的请求编号 `requestId` 查询失败分类、渠道、操作及上游 HTTP 状态。排查时不要导出完整请求、回调原文、支付链接或私钥。
+- 退款从商户平台办理，支持单笔原路全额退款通知。支付宝需收到含完整 `refund_fee` 的 `TRADE_CLOSED` 通知，微信需收到 `REFUND.SUCCESS`。退款先于付款通知时检查服务商重试记录。部分退款、拒付、重复扣款及缺失通知需要商户人工核对。保留商户侧账单以备对账。删除账号需要输入本账号邮箱，待付款或核对中的订单须先处理。删除后移除登录数据和权益，订单保留渠道交易号、金额与状态，清空账号关联和收银台链接。迟到的支付或退款仍可入账。
+- 先备份 D1。`0003_order_retention.sql` 重建订单表、迁移旧记录并替换触发器，`0004_otp_limits.sql` 增加跨实例限流。升级前后核对订单总数、渠道交易号、未付款订单和历史权益。
+
+### 售后与政策页面
+
+`src/data/policies.json` 维护三语公开文案及客服邮箱，入口为 `/privacy/`、`/terms/` 和 `/refund-policy/`，英文与日文分别加 `/en` 和 `/ja` 前缀。首次购买 14 天内可申请全额退款，按邮件发出时间核对。重复扣款、权益未交付和核心功能异常可另行核查。客服通过购买邮箱及订单号或凭证核实原单，在商户后台操作，并核对回执与权益撤销。删除账号不会触发退款。
+
+上线前配置 `support@markgleam.com` 收发和转发，核对运营主体、目标市场披露要求与记录保留期限。为实际发信域配置 SPF、DKIM 和 DMARC，分别测试 Gmail、QQ 和 163 邮箱的收件箱、垃圾箱与回复路径。
 
 ## 5. GitHub Actions
 

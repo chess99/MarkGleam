@@ -1,3 +1,4 @@
+import { PolicyLinks } from './PolicyPage'
 import { Github, LogIn } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { t } from '../i18n'
@@ -16,6 +17,7 @@ export function LoginModal({ onClose }: { onClose: () => void }) {
     loading,
   } = useAccount()
   const [busy, setBusy] = useState(false)
+  const [limited, setLimited] = useState(false)
   const [error, setError] = useState(() => new URLSearchParams(location.search).has('authError'))
   useEffect(() => {
     const url = new URL(location.href)
@@ -37,10 +39,12 @@ export function LoginModal({ onClose }: { onClose: () => void }) {
   }, [seconds])
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
+    setLimited(false)
     setError(false)
     try {
       await action()
-    } catch {
+    } catch (error) {
+      setLimited((error as { status?: number }).status === 429)
       setError(true)
     } finally {
       setBusy(false)
@@ -145,19 +149,26 @@ export function LoginModal({ onClose }: { onClose: () => void }) {
         )}
         {error && (
           <p role="alert">
-            {sent
+            {limited
               ? l(
-                  '验证码错误或已过期，请重试。',
-                  'Invalid or expired code. Try again.',
-                  'コードが無効か期限切れです。',
+                  '请求过于频繁，请在一分钟后重试。',
+                  'Too many attempts. Try again in a minute.',
+                  '1 分後に再度お試しください。',
                 )
-              : l(
-                  '登录请求失败，请稍后重试。',
-                  'Sign-in failed. Please try again.',
-                  'ログインに失敗しました。再度お試しください。',
-                )}
+              : sent
+                ? l(
+                    '验证码错误或已过期，请重试。',
+                    'Invalid or expired code. Try again.',
+                    'コードが無効か期限切れです。',
+                  )
+                : l(
+                    '登录请求失败，请稍后重试。',
+                    'Sign-in failed. Please try again.',
+                    'ログインに失敗しました。再度お試しください。',
+                  )}
           </p>
         )}
+        <PolicyLinks locale={locale} />
       </div>
     </Modal>
   )

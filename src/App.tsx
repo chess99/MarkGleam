@@ -1,3 +1,6 @@
+import { useStylePreview, previewActive, endStylePreview } from './lib/stylePreview'
+import { localize } from './lib/copy'
+import { PolicyLinks } from './components/PolicyPage'
 import {
   lazy,
   Suspense,
@@ -102,6 +105,7 @@ function App() {
     pricingLocale ?? (resolvedPage && window.location.pathname !== '/'
       ? resolvedPage.locale
       : storedLocale)
+  const previewing = useStylePreview(previewActive)
   const markdown = useAppStore((state) => state.markdown)
   const inputKind = useAppStore((state) => state.inputKind)
   const appearance = useAppStore((state) => state.appearance)
@@ -659,6 +663,12 @@ function App() {
               </span>
               <span>{t(locale, 'preview')}</span>
             </div>
+            {previewing && (
+              <button type="button" className="end-preview" onClick={endStylePreview}>
+                {localize(locale)('退出 PRO 预览', 'Exit PRO preview', 'PRO プレビュー終了')}
+                <X size={13} />
+              </button>
+            )}
             <div className="preview-meta">
               <span data-testid="preview-output-summary">
                 {splitPreviewLabel ??
@@ -821,7 +831,10 @@ function App() {
                 ))}
               </div>
             ) : (
-              <p>{t(locale, `${infoModal}Body` as 'helpBody')}</p>
+              <>
+                <p>{t(locale, `${infoModal}Body` as 'helpBody')}</p>
+                <PolicyLinks locale={locale} />
+              </>
             )}
           </div>
         </Modal>

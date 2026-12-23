@@ -96,13 +96,11 @@ test('creator style, brand, JSON round trip and clean export reset', async ({ pa
   expect(style.canvas.gradient).toBe(4)
   expect(style.markdown).toBeUndefined()
   expect(style.export.filename).toBeUndefined()
-  await page
-    .locator('.preset-manager input[type=file]')
-    .setInputFiles({
-      name: 'settings.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(json),
-    })
+  await page.locator('.preset-manager input[type=file]').setInputFiles({
+    name: 'settings.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(json),
+  })
   await expect(page.locator('.preset-entry')).toHaveCount(2)
   await page.keyboard.press('Escape')
   await page.locator('.theme-card').first().click()
@@ -166,17 +164,167 @@ test('a saved creator theme and signature fall back to free on logout', async ({
   await page.locator('.inspector-tabs button').nth(1).click()
   await page.locator('.signature-mode button').nth(2).click()
   await page.getByLabel('Display name').fill('Personal')
-  await page
-    .getByLabel('Avatar or logo')
-    .setInputFiles({
-      name: 'logo.png',
-      mimeType: 'image/png',
-      buffer: await page.locator('.brand-mark').screenshot(),
-    })
+  await page.getByLabel('Avatar or logo').setInputFiles({
+    name: 'logo.png',
+    mimeType: 'image/png',
+    buffer: await page.locator('.brand-mark').screenshot(),
+  })
   await expect(page.getByTestId('export-surface').locator('.signature-logo')).toBeVisible()
   await mock(page, 'guest')
   await page.reload()
   await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'paper')
   await expect(page.locator('[data-export-signature]')).toContainText('MarkGleam')
   await expect(page.locator('[data-export-signature]')).not.toContainText('Personal')
+})
+
+test('free theme and gradient trials stay local to the tab and restore on export', async ({
+  page,
+}) => {
+  await mock(page)
+  await page.goto('/en/')
+  const canvas = page.getByTestId('export-surface')
+  await page.getByRole('button', { name: 'Desktop', exact: true }).click()
+  await expect(canvas).toHaveAttribute('data-theme', 'window')
+  await page.locator('.inspector-tabs button').nth(1).click()
+  await page.getByRole('button', { name: 'Aurora' }).click()
+  await expect(canvas).toHaveCSS('background-image', /linear-gradient/)
+  const saved = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('md2img-state-v1')!).state,
+  )
+  expect(saved.themeId).toBe('paper')
+  expect(saved.canvas.gradient).toBeUndefined()
+  await page.locator('.top-export').click()
+  await expect(page.locator('.export-now')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Restore original style for free export' }).click()
+  await expect(page.locator('.export-now')).toBeEnabled()
+  await expect(canvas).toHaveAttribute('data-theme', 'paper')
+  await expect(canvas).toHaveCSS('background-image', 'none')
+})
+
+test('switches a pending desktop order to a different mobile checkout only after confirmation', async ({
+  page,
+}) => {
+  await mock(page, 'free')
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'userAgent', { value: 'Android Mobile' }),
+  )
+  let canceled = false
+  const order = {
+    id: 'a'.repeat(32),
+    currency: 'CNY',
+    mode: 'pc',
+    locale: 'zh-CN',
+    provider: 'wechat',
+    amount: 6900,
+    createdAt: Date.now(),
+    expiresAt: Date.now() + 1800000,
+  }
+  await page.route('**/api/me', (r) =>
+    r.fulfill({
+      json: {
+        user,
+        membership: { plan: 'free' },
+        order: { ...order, status: canceled ? 'canceled' : 'pending' },
+      },
+    }),
+  )
+  await page.route('**/api/payments/wechat/cancel', (r) => {
+    expect(r.request().postDataJSON()).toEqual({ orderId: order.id })
+    canceled = true
+    return r.fulfill({ json: { status: 'canceled' } })
+  })
+  await page.goto('/pricing/')
+  await expect(page.getByText(/另一种设备/)).toBeVisible()
+  await page.getByText('取消订单或更换支付方式').click()
+  await page.getByText('保留订单').click()
+  expect(canceled).toBe(false)
+  await page.getByText('取消订单或更换支付方式').click()
+  await page.getByText('确认取消').click()
+  await expect(page.getByRole('button', { name: /支付宝/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /微信支付/ })).toBeVisible()
+})
+
+test('account deletion requires matching email and no pending payment', async ({ page }) => {
+  await mock(page, 'pro')
+  await page.goto('/en/pricing/')
+  await page.locator('.account-trigger').click()
+  await page.getByText('Delete account', { exact: true }).click()
+  const deleteButton = page.getByRole('button', { name: 'Permanently delete account' })
+  await expect(deleteButton).toBeDisabled()
+  await page.getByLabel('Type your account email to confirm').fill('other@example.com')
+  await expect(deleteButton).toBeDisabled()
+  await page.getByLabel('Type your account email to confirm').fill(user.email)
+  await expect(deleteButton).toBeEnabled()
+  await page.route('**/api/auth/delete-user', (route) => route.fulfill({ json: { success: true } }))
+  const request = page.waitForRequest('**/api/auth/delete-user')
+  await deleteButton.click()
+  expect((await request).headers()['x-confirm-account']).toBe(encodeURIComponent(user.email))
+})
+
+test('pricing previews creator themes and links localized public policies', async ({ page }) => {
+  await mock(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/ja/pricing/')
+  await page.getByRole('button', { name: 'デスクトップ', exact: true }).click()
+  await page.getByRole('button', { name: 'PDF 表紙' }).click()
+  await expect(page.locator('.showcase-cover')).toHaveAttribute('data-theme', 'window')
+  await expect(page.locator('.showcase-cover')).toContainText('Mika Ito')
+  await page.locator('.policy-links a').filter({ hasText: '返金ポリシー' }).click()
+  await expect(page).toHaveURL(/\/ja\/refund-policy\//)
+  await expect(page.getByRole('heading', { name: '返金ポリシー' })).toBeVisible()
+  await expect(page.locator('.policy-page')).toContainText('14 日以内')
+  await expect(page.locator('a[href="mailto:support@markgleam.com"]')).toBeVisible()
+  expect(
+    await page.locator('.policy-page').evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBeTruthy()
+})
+
+test('previewing a creator theme offers the original style for batch exports', async ({ page }) => {
+  await mock(page)
+  await page.goto('/en/batch-markdown-to-image/')
+  await page
+    .locator('input[type=file][multiple]')
+    .setInputFiles({ name: 'note.md', mimeType: 'text/markdown', buffer: Buffer.from('# Preview') })
+  await page.locator('.inspector-tabs button').first().click()
+  await page.getByRole('button', { name: 'Editorial', exact: true }).click()
+  await page.getByRole('button', { name: 'Export PNG ZIP' }).click()
+  const button = page.getByRole('button', { name: 'Restore original style for free export' })
+  await expect(button).toBeVisible()
+  const [zip] = await Promise.all([page.waitForEvent('download'), button.click()])
+  expect(zip.suggestedFilename()).toBe('markgleam-batch.zip')
+  await expect(page.locator('#md2img-batch-export-surface')).toHaveAttribute('data-theme', 'paper')
+})
+
+test('timed-out QR polling offers a manual check inside the dialog', async ({ page }) => {
+  await mock(page, 'free')
+  await page.clock.install()
+  const order = {
+    id: 'b'.repeat(32),
+    currency: 'CNY',
+    mode: 'pc',
+    locale: 'zh-CN',
+    provider: 'wechat',
+    amount: 6900,
+    createdAt: Date.now(),
+    status: 'pending',
+    expiresAt: Date.now() + 1800000,
+  }
+  await page.route('**/api/me', (r) =>
+    r.fulfill({ json: { user, membership: { plan: 'free' }, order } }),
+  )
+  await page.route('**/api/payments/wechat/session', (r) =>
+    r.fulfill({
+      json: {
+        orderId: order.id,
+        qr: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E',
+      },
+    }),
+  )
+  await page.goto('/pricing/')
+  await page.getByRole('button', { name: /继续付款/ }).click()
+  const qr = page.getByRole('dialog', { name: '微信扫码支付' })
+  await expect(qr).toBeVisible()
+  await page.clock.runFor(85000)
+  await expect(qr.getByText(/自动查询已暂停/)).toBeVisible()
+  await expect(qr.getByRole('button', { name: '刷新状态' })).toBeEnabled()
 })

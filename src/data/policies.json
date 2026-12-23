@@ -1,0 +1,83 @@
+{
+  "email":"support@markgleam.com",
+  "pages":[
+    {
+      "id":"privacy",
+      "path":"/privacy/", "enPath":"/en/privacy/", "jaPath":"/ja/privacy/",
+      "title":{"zh-CN":"隐私政策","en":"Privacy Policy","ja":"プライバシーポリシー"},
+      "sections":{
+        "zh-CN":[
+          ["文稿与本地存储","编辑、排版和文件导出在浏览器内完成。MarkGleam 不接收你的正文、本地图片、字体、品牌素材或导出文件。当前草稿和设置保存在浏览器本地存储，素材与预设保存在 IndexedDB。清除站点数据会删除这些内容，请先备份。"],
+          ["外部内容与访问统计","加载远程图片或导入公开 README 时，浏览器会向相应网站或 GitHub 发出请求，对方可能收到 IP 地址和请求网址。生产站点使用 Google Analytics 和百度统计了解页面访问和功能使用情况，可能使用 Cookie。我们不向统计服务发送文稿或导出文件。"],
+          ["登录与付款","Cloudflare 托管站点并存储账号、登录会话、注册事件、会员权益与订单。登录需要会话 Cookie。使用 Google 或 GitHub 时，我们接收其提供的账号标识、邮箱、姓名和头像，并保存登录所需的凭据。使用邮箱登录时，Resend 处理邮箱及验证码邮件。"],
+          ["支付服务商","Stripe、支付宝或微信支付按你的选择处理付款。我们向渠道提供订单号、金额和币种等结账信息。Stripe 可收到已验证的邮箱，微信手机网站支付需要客户端 IP 地址。银行卡资料由支付渠道处理。"],
+          ["删除账号与联系我们","可在账号菜单删除账号。登录数据和权益将删除，本机文稿及预设不会自动清空。我们会解除订单和账号的关联，保留对账、退款和法定义务所需的交易记录。服务商可能在你所在地区以外处理数据。如需查询、更正或删除个人信息，请联系下方邮箱。"]
+        ],
+        "en":[
+          ["Documents and local storage","Editing, layout and export run in your browser. MarkGleam does not receive your document text, local images, fonts, brand assets or exported files. Drafts and preferences use browser storage. Assets and presets use IndexedDB. Back up your work before clearing site data."],
+          ["External content and analytics","Loading a remote image or importing a public README connects your browser to the source website or GitHub. They may receive your IP address and the requested URL. Our production site uses Google Analytics and Baidu Analytics to measure page visits and feature usage. They may use cookies. We do not send them document text or exports."],
+          ["Sign-in and payment","Cloudflare hosts the site and stores accounts, sessions, registration events, access rights and orders. Sign-in uses a session cookie. Google or GitHub may provide an account identifier, email, name and avatar. We store credentials needed for sign-in. For email sign-in, Resend processes the recipient address and the verification message."],
+          ["Payment providers","Stripe, Alipay or WeChat Pay processes your payment. We share checkout information such as order ID, amount and currency. Stripe may receive your verified email. Mobile web payments through WeChat require your IP address. Payment providers handle card details."],
+          ["Deletion and privacy requests","You can delete your account in the account menu. This removes sign-in data and access rights. Local drafts and presets remain on your device. We unlink orders from your account and retain transaction records needed for reconciliation, refunds and legal obligations. Providers may process data outside your region. Contact us below to access, correct or delete personal data."]
+        ],
+        "ja":[
+          ["文書とローカル保存","編集、レイアウト、書き出しはブラウザ内で行います。本文、端末の画像、フォント、ブランド素材、書き出したファイルは MarkGleam に送信されません。下書きと設定はブラウザに、素材とプリセットは IndexedDB に保存されます。サイトデータを消去する前にバックアップしてください。"],
+          ["外部コンテンツとアクセス解析","外部画像や公開 README を読み込む際、ブラウザは配信元や GitHub に接続します。IP アドレスやリクエスト URL が相手に伝わる場合があります。公開サイトでは Google Analytics と百度統計を使用して閲覧や機能の利用状況を集計します。Cookie を使用する場合があります。本文や書き出したファイルは解析サービスに送りません。"],
+          ["ログインと決済","Cloudflare がサイトをホストし、アカウント、セッション、登録記録、利用権、注文を保存します。ログインにはセッション Cookie を使用します。Google または GitHub から識別子、メールアドレス、名前、画像を取得し、認証に必要な情報を保持します。メール認証では Resend が宛先と認証メールを処理します。"],
+          ["決済サービス","選択した Stripe、Alipay または WeChat Pay に注文番号、金額、通貨などを送ります。Stripe には確認済みのメールアドレスを送る場合があります。WeChat のモバイル決済には IP アドレスが必要です。カード情報は決済会社が取り扱います。"],
+          ["削除とお問い合わせ","アカウントメニューから削除するとログイン情報と利用権が消去されます。下書きとプリセットは端末に残ります。照合、返金、法令上必要な取引記録はアカウントとの紐付けを解除して保持します。各サービスが国外でデータを処理する場合があります。開示、訂正、削除のご依頼は下記までご連絡ください。"]
+        ]
+      }
+    },
+    {
+      "id":"terms",
+      "path":"/terms/", "enPath":"/en/terms/", "jaPath":"/ja/terms/",
+      "title":{"zh-CN":"服务条款","en":"Terms of Service","ja":"利用規約"},
+      "sections":{
+        "zh-CN":[
+          ["作品与授权","你保留对自己作品的权利。请确保有权使用、发布和分享输入的内容、字体、图片及品牌素材。不得侵害他人权利、干扰服务运行或转售账号。"],
+          ["免费版与 PRO 永久版","免费版可不限次数导出并包含 MarkGleam 署名。PRO 永久版一次付款，不自动续费，绑定购买账号，可跨设备使用。永久权益覆盖购买时列明的本地 PRO 功能，包括自定义署名、样式预设、创作者主题、渐变和 PDF 品牌设计。未来另售的云端或 AI 服务不在此范围内。"],
+          ["结账与账号","请在支付前确认账号、价格和币种。支付确认后开通权益。妥善保管登录账号和验证码。删除账号将永久失去权益，退款需单独申请。"],
+          ["保存与兼容性","请备份重要文稿和素材。浏览器性能、第三方图片加载权限和字体支持可能影响导出。遇到问题请附上浏览器版本和复现步骤联系我们。适用法律赋予消费者的权利不受影响。"]
+        ],
+        "en":[
+          ["Your work","You retain your rights to your work. Make sure you have permission to use and share the text, images, fonts and brand assets you supply. Do not infringe others’ rights, disrupt the service or resell accounts."],
+          ["Free and PRO Lifetime","Free exports are unlimited and include a MarkGleam signature. PRO Lifetime is a one-time purchase for your account across devices, with no automatic renewal. It covers the local PRO features listed at purchase, including custom signatures, presets, creator themes, gradients and PDF branding. Separately sold future cloud or AI services are excluded."],
+          ["Payment and access","Check the account, price and currency before paying. Access begins after payment confirmation. Protect your account and login codes. Deleting your account permanently ends access. Refunds require a separate request."],
+          ["Storage and compatibility","Back up important documents and assets. Browser limits, remote image permissions and font support can affect exports. For help, send your browser version and steps to reproduce the problem. Your statutory consumer rights remain unchanged."]
+        ],
+        "ja":[
+          ["作品と権利","作品の権利はご本人に帰属します。使用・共有する文章、画像、フォント、ブランド素材の権利をご確認ください。権利侵害、サービスの妨害、アカウントの転売は禁止します。"],
+          ["無料版と PRO 買い切り版","無料版は回数無制限で MarkGleam の署名が入ります。PRO は一度のお支払いで、購入アカウントを複数の端末で利用でき、自動更新はありません。購入時に記載された署名、プリセット、限定テーマ、グラデーション、PDF のブランド設定などのローカル機能が対象です。将来別売りとなるクラウド・AI サービスは対象外です。"],
+          ["お支払いとアカウント","決済前にアカウント、金額、通貨をご確認ください。入金確認後に利用できます。認証コードは他人に渡さないでください。アカウント削除で利用権は失われ、返金には別途申請が必要です。"],
+          ["保存と互換性","大切な文書や素材はバックアップしてください。ブラウザの性能、外部画像の制限、フォントの対応状況により書き出し結果が変わる場合があります。不具合の際はブラウザのバージョンと手順をお知らせください。法令上の消費者の権利は制限されません。"]
+        ]
+      }
+    },
+    {
+      "id":"refund",
+      "path":"/refund-policy/", "enPath":"/en/refund-policy/", "jaPath":"/ja/refund-policy/",
+      "title":{"zh-CN":"退款政策","en":"Refund Policy","ja":"返金ポリシー"},
+      "sections":{
+        "zh-CN":[
+          ["首次购买","首次购买 PRO 永久版后 14 天内，如不满意，可申请全额退款，无需说明理由。申请时间以发出邮件的时间为准。"],
+          ["付款异常","重复扣款、已付款但权益未到账，或已购买的核心功能无法正常使用，请随时联系我们核查。请勿重复付款。这些问题不受上述 14 天申请期限制。"],
+          ["如何申请","请用购买时的账号邮箱发送邮件至下方地址，附上账号菜单中的订单号或支付凭证。如涉及异常请简述情况。请勿发送完整银行卡号、验证码或文稿。"],
+          ["退款到账","核实后将符合条件的款项全额原路退回，并撤销对应的 PRO 权益。到账时间由支付渠道和银行决定。删除账号不会自动退款。你依照适用法律享有的退款、撤回及其他消费者权利不受影响。"]
+        ],
+        "en":[
+          ["First purchase","You can request a full refund within 14 days of your first PRO Lifetime purchase for any reason. We use the date you send your request."],
+          ["Payment or product issues","Contact us at any time about duplicate charges, missing access after payment or a purchased core feature that does not work. Please do not pay again. The 14-day request window does not limit our review of these issues."],
+          ["How to apply","Email the address below from your purchase account. Include the order ID from the account menu or a payment receipt. Briefly describe any payment or product issue. Please omit card numbers, verification codes and document content."],
+          ["After approval","We return eligible payments in full to the original payment method and revoke the corresponding PRO access. Settlement time depends on your provider and bank. Deleting an account does not trigger a refund. Your statutory rights, including any applicable right of withdrawal, remain unchanged."]
+        ],
+        "ja":[
+          ["初回購入","PRO 買い切り版の初回購入から 14 日以内であれば、理由を問わず全額返金を申請できます。メールの送信日を申請日とします。"],
+          ["決済や機能の問題","二重請求、入金後に利用できない場合や購入済みの主要機能の不具合は、14 日を過ぎてもご相談ください。再度のお支払いは不要です。"],
+          ["申請方法","購入時のメールアドレスから下記宛に、アカウントメニューの注文番号または領収書を添えてご連絡ください。問題がある場合は状況をお知らせください。カード番号、認証コード、文書の内容は送らないでください。"],
+          ["返金後","確認後、対象の代金は元のお支払い方法で全額返金し、該当する PRO 利用権を取り消します。着金時期は決済会社や銀行により異なります。アカウントの削除だけでは返金されません。法令上の撤回権や消費者の権利は制限されません。"]
+        ]
+      }
+    }
+  ]
+}

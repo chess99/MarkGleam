@@ -1,3 +1,4 @@
+import policy from '../src/data/policies.json' with { type: 'json' }
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -157,10 +158,10 @@ const renderStructuredData = (page, locale, canonical, content) => {
 }
 
 const renderStaticBody = (page, locale, content) => {
-  const pages = manifest
+  const pages = [...manifest, ...policy.pages]
     .map((item) => {
       const path = localizedPath(item, locale)
-      return `<a href="${escapeHtml(path)}">${escapeHtml(item.h1[locale])}</a>`
+      return `<a href="${escapeHtml(path)}">${escapeHtml((item.h1 ?? item.title)[locale])}</a>`
     })
     .join(' · ')
   const config = localeConfig[locale]
@@ -204,8 +205,29 @@ const renderStaticBody = (page, locale, content) => {
   }
 }
 
+const renderPolicy = (page, locale, content) => {
+  const sections = page.sections[locale].map(([heading, text]) =>
+    `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(text)}</p></section>`,
+  ).join('')
+  const links = policy.pages.map((other) =>
+    `<a href="${localizedPath(other, locale)}">${escapeHtml(other.title[locale])}</a>`,
+  ).join(' ')
+  return {
+    root: `<div id="root"><main class="policy-page">
+      <article><a href="${localizedPath(manifest[0], locale)}">MarkGleam</a>
+      <h1>${escapeHtml(content.h1)}</h1>${sections}
+      <nav class="policy-links">${links}
+      <a href="mailto:${policy.email}">${policy.email}</a></nav></article></main></div>`,
+    noScript: '',
+  }
+}
+
 const renderPage = (page, locale) => {
-  const content = localized(page, locale)
+  const content = page.sections ? {
+    title: page.title[locale] + ' · MarkGleam',
+    h1: page.title[locale],
+    description: page.sections[locale][0][1],
+  } : localized(page, locale)
   const path = localizedPath(page, locale)
   const canonical = absoluteUrl(path)
   const zhUrl = absoluteUrl(page.path)
@@ -220,8 +242,15 @@ const renderPage = (page, locale) => {
         `    <meta property="og:locale:alternate" content="${localeConfig[candidate].ogLocale}" />`,
     )
     .join('\n')
-  const structuredData = renderStructuredData(page, locale, canonical, content)
-  const body = renderStaticBody(page, locale, content)
+  const structuredData = page.sections
+    ? JSON.stringify({
+        '@context': 'https://schema.org', '@type': 'WebPage', name: content.title,
+        url: canonical, inLanguage: language,
+      })
+    : renderStructuredData(page, locale, canonical, content)
+  const body = page.sections
+    ? renderPolicy(page, locale, content)
+    : renderStaticBody(page, locale, content)
 
   let html = template
   html = replaceRequired(html, /<html lang="[^"]+">/, `<html lang="${language}">`, 'html lang')
@@ -292,7 +321,7 @@ ${alternateOgLocales}`,
 
 const sitemapEntries = []
 
-for (const page of manifest) {
+for (const page of [...manifest, ...policy.pages]) {
   for (const locale of locales) {
     const path = localizedPath(page, locale)
     const file = outputFile(path)
@@ -303,8 +332,7 @@ for (const page of manifest) {
     <xhtml:link rel="alternate" hreflang="zh-CN" href="${absoluteUrl(page.path)}" />
     <xhtml:link rel="alternate" hreflang="en" href="${absoluteUrl(page.enPath)}" />
     <xhtml:link rel="alternate" hreflang="ja" href="${absoluteUrl(page.jaPath)}" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${absoluteUrl(page.path)}" />
-    <lastmod>2026-08-12</lastmod>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${absoluteUrl(page.path)}" />${page.sections ? '' : '\n    <lastmod>2026-08-12</lastmod>'}
   </url>`)
   }
 }

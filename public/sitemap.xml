@@ -264,4 +264,67 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://markgleam.com/pricing/" />
     <lastmod>2026-08-12</lastmod>
   </url>
+  <url>
+    <loc>https://markgleam.com/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://markgleam.com/privacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://markgleam.com/en/privacy/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://markgleam.com/ja/privacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://markgleam.com/privacy/" />
+  </url>
+  <url>
+    <loc>https://markgleam.com/en/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://markgleam.com/privacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://markgleam.com/en/privacy/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://markgleam.com/ja/privacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://markgleam.com/privacy/" />
+  </url>
+  <url>
+    <loc>https://markgleam.com/ja/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://markgleam.com/privacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://markgleam.com/en/privacy/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://markgleam.com/ja/privacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://markgleam.com/privacy/" />
+  </url>
+  <url>
+    <loc>https://markgleam.com/terms/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://markgleam.com/terms/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://markgleam.com/en/terms/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://markgleam.com/ja/terms/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://markgleam.com/terms/" />
+  </url>
+  <url>
+    <loc>https://markgleam.com/en/terms/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://markgleam.com/terms/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://markgleam.com/en/terms/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://markgleam.com/ja/terms/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://markgleam.com/terms/" />
+  </url>
+  <url>
+    <loc>https://markgleam.com/ja/terms/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://markgleam.com/terms/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://markgleam.com/en/terms/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://markgleam.com/ja/terms/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://markgleam.com/terms/" />
+  </url>
+  <url>
+    <loc>https://markgleam.com/refund-policy/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://markgleam.com/refund-policy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://markgleam.com/en/refund-policy/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://markgleam.com/ja/refund-policy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://markgleam.com/refund-policy/" />
+  </url>
+  <url>
+    <loc>https://markgleam.com/en/refund-policy/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://markgleam.com/refund-policy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://markgleam.com/en/refund-policy/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://markgleam.com/ja/refund-policy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://markgleam.com/refund-policy/" />
+  </url>
+  <url>
+    <loc>https://markgleam.com/ja/refund-policy/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://markgleam.com/refund-policy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://markgleam.com/en/refund-policy/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://markgleam.com/ja/refund-policy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://markgleam.com/refund-policy/" />
+  </url>
 </urlset>

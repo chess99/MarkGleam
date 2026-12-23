@@ -1,3 +1,5 @@
+import { useStylePreview, previewActive } from '../lib/stylePreview'
+import { ProDialog } from './ProDialog'
 import { useAccount } from './AccountProvider'
 import { CleanExportControl } from './CleanExportControl'
 import JSZip from 'jszip'
@@ -111,7 +113,9 @@ export function BatchPane({
   onToast: (message: string, kind?: 'success' | 'error') => void
 }) {
   const labels = batchCopy[locale]
-  const { loading } = useAccount()
+  const { loading, membership } = useAccount()
+  const preview = useStylePreview(previewActive) && membership?.plan !== 'pro'
+  const [prompt, setPrompt] = useState(false)
   const exportConfig = useAppStore((state) => state.export)
   const [items, setItems] = useState<BatchItem[]>([])
   const [renderSource, setRenderSource] = useState('')
@@ -274,6 +278,16 @@ export function BatchPane({
         ))}
       </div>
 
+      {prompt && preview && (
+        <ProDialog
+          preview
+          onClose={() => setPrompt(false)}
+          onRestore={() => {
+            setPrompt(false)
+            void runBatch()
+          }}
+        />
+      )}
       <div className="batch-actions">
         <CleanExportControl readOnly />
         <button
@@ -282,6 +296,7 @@ export function BatchPane({
           disabled={!items.length || (loading && !running)}
           onClick={() => {
             if (running) canceledRef.current = true
+            else if (preview) setPrompt(true)
             else void runBatch()
           }}
         >

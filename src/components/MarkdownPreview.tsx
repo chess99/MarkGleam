@@ -1,3 +1,4 @@
+import { useStylePreview } from '../lib/stylePreview'
 import { emptyPersonalSignature } from '../lib/signature'
 import { gradient } from '../data/creator'
 import {
@@ -95,7 +96,9 @@ export function MarkdownPreview({
   const { membership } = useAccount()
   const pro = membership?.plan === 'pro'
   const fallback = !pro && isCreatorTheme(selectedTheme)
-  const themeId = fallback ? 'paper' : selectedTheme
+  const trial = useStylePreview()
+  const preview = pro || source !== undefined ? undefined : trial
+  const themeId = preview?.theme ?? (fallback ? 'paper' : selectedTheme)
   const locale = useAppStore((state) => state.locale)
   const customCss = useAppStore((state) => state.customCss)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -285,12 +288,14 @@ export function MarkdownPreview({
       ? backgroundAsset.url
       : undefined
 
-  const color = fallback ? theme.surface : canvas.backgroundColor
+  const color =
+    fallback || preview?.theme ? theme.surface : canvas.backgroundColor
+  const settings = pro ? canvas : preview
   const fill =
-    pro && canvas.gradient !== undefined
-      ? gradient(canvas.gradient, canvas.gradientAngle)
+    settings?.gradient !== undefined
+      ? gradient(settings.gradient, settings.gradientAngle)
       : undefined
-  const tint = Math.round(255 * (1 - (canvas.gradientStrength ?? 30) / 100))
+  const tint = Math.round(255 * (1 - (settings?.gradientStrength ?? 30) / 100))
     .toString(16)
     .padStart(2, '0')
   const style = {

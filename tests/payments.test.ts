@@ -11,7 +11,7 @@ import { canonical } from '../worker/tenon/domestic-client'
 function fixture() {
   vi.stubGlobal('crypto', webcrypto)
   const sql = new DatabaseSync(':memory:')
-  for (const name of ['0001_initial', '0002_checkout'])
+  for (const name of ['0001_initial', '0002_checkout', '0003_order_retention', '0004_otp_limits'])
     sql.exec(readFileSync('migrations/' + name + '.sql', 'utf8'))
   sql.exec(
     "INSERT INTO user(id,name,email,created_at,updated_at) VALUES ('user','Test','test@example.com',0,0)",
@@ -166,6 +166,35 @@ it('matches signed Alipay transactions and disables domestic channels in test mo
     )
   }
   await expect(event('1.00')).rejects.toThrow()
+  const lookup = (trade_status: string) => {
+    const raw = JSON.stringify({
+      code: '10000',
+      trade_no: '123',
+      seller_id: 'seller',
+      trade_status,
+      out_trade_no: session.orderId,
+      total_amount: '69.00',
+    })
+    const sign = createSign('RSA-SHA256').update(raw).sign(privateKey, 'base64')
+    return new Response(JSON.stringify({ alipay_trade_query_response: JSON.parse(raw), sign }))
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => lookup('TRADE_SUCCESS')),
+  )
+  expect((await verifyCheckout(env, 'user', 'alipay', session.orderId, true)).status).toBe(
+    'awaiting-notice',
+  )
+  expect((await readMembership(env, 'user')).plan).toBe('free')
+  expect(sql.prepare('SELECT status FROM purchase_order').get()?.status).toBe('confirming')
+  await expect(
+    checkout(env, request, 'user', 'wechat', {
+      amount: 6900,
+      currency: 'CNY',
+      locale: 'zh-CN',
+      mode: 'pc',
+    }),
+  ).rejects.toThrow()
   await event('69.00')
   expect((await readMembership(env, 'user')).plan).toBe('pro')
   sql.close()
@@ -200,11 +229,42 @@ it('issues a single-use email OTP with a real Better Auth session and a local ma
   const sent = await post('email-otp/send-verification-otp', { email, type: 'sign-in' })
   expect(sent.status).toBe(200)
   expect(otp).toHaveLength(6)
+  expect(
+    (await post('email-otp/send-verification-otp', { email: email.toUpperCase(), type: 'sign-in' }))
+      .status,
+  ).toBe(429)
+  expect(JSON.stringify(sql.prepare('SELECT * FROM otp_limit').all())).not.toContain('example.com')
   const result = await post('sign-in/email-otp', { email, otp })
   expect(result.status).toBe(200)
   const cookie = result.headers.get('set-cookie')!.split(';')[0]
   expect((await auth.api.getSession({ headers: new Headers({ cookie }) }))?.user.email).toBe(email)
   expect((await post('sign-in/email-otp', { email, otp })).ok).toBe(false)
+  const remove = (value: string) =>
+    auth.handler(
+      new Request('https://example.com/api/auth/delete-user', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie,
+          origin: 'https://example.com',
+          'x-confirm-account': encodeURIComponent(value),
+        },
+        body: '{}',
+      }),
+    )
+  expect((await remove('other@example.com')).status).toBe(400)
+  sql
+    .prepare(
+      `INSERT INTO purchase_order (id,user_id,product_id,billing_type,amount_cents,currency,status,provider,created_at,updated_at,expires_at)
+     SELECT 'order',id,'pro-lifetime','once',1500,'USD','pending','stripe',1,1,? FROM user WHERE email=?`,
+    )
+    .run(Date.now() + 60000, email)
+  expect((await remove(email)).status).toBe(409)
+  sql.exec("UPDATE purchase_order SET status='canceled' WHERE id='order'")
+  expect((await remove(email)).status).toBe(200)
+  expect(
+    sql.prepare("SELECT user_id FROM purchase_order WHERE id='order'").get()?.user_id,
+  ).toBeNull()
   sql.close()
 })
 
@@ -254,7 +314,7 @@ it('accepts only a matching signed WeChat Native payment and revokes on full ref
       appid: 'app',
       trade_type: 'NATIVE',
       trade_state: 'SUCCESS',
-      transaction_id: 'transaction',
+      transaction_id: '12345',
       out_trade_no: session.orderId,
       amount: { currency: 'CNY', total: 6900, refund: 6900 },
       refund_id: 'refund',
@@ -286,6 +346,31 @@ it('accepts only a matching signed WeChat Native payment and revokes on full ref
     )
   }
   await expect(event(false, 'wrong')).rejects.toThrow()
+  const query = (amount: number) => {
+    const raw = JSON.stringify({
+      trade_state: 'SUCCESS',
+      appid: 'app',
+      mchid: 'merchant',
+      out_trade_no: session.orderId,
+      trade_type: 'NATIVE',
+      transaction_id: '12345',
+      amount: { currency: 'CNY', total: amount, payer_total: amount },
+    })
+    return new Response(raw, { headers: headers(raw) })
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(new Response('not signed', { status: 503 }))
+      .mockResolvedValueOnce(query(1))
+      .mockResolvedValueOnce(query(6900)),
+  )
+  await expect(verifyCheckout(env, 'user', 'wechat', session.orderId)).rejects.toMatchObject({
+    upstreamStatus: 503,
+  })
+  await expect(verifyCheckout(env, 'user', 'wechat', session.orderId)).rejects.toThrow()
+  expect((await verifyCheckout(env, 'user', 'wechat', session.orderId, true)).status).toBe('paid')
   await event(false)
   expect((await readMembership(env, 'user')).plan).toBe('pro')
   await event(true)
@@ -339,5 +424,216 @@ it('recovers a delayed Stripe notification from the signed-in owner’s bound se
   network.mockResolvedValueOnce(Response.json(session))
   await verifyCheckout(env, 'user')
   expect((await readMembership(env, 'user')).plan).toBe('pro')
+  sql.close()
+})
+
+it('retires only a matching unpaid Stripe session and keeps late receipts after account deletion', async () => {
+  const { env, request, sql } = fixture()
+  const net = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({ id: 'cs_original', url: 'https://checkout.stripe.com/c/pay/original' }),
+    )
+  vi.stubGlobal('fetch', net)
+  const input = {
+    amount: 1500,
+    currency: 'USD',
+    locale: 'ja',
+    mode: 'pc',
+    email: 'wrong@example.com',
+  }
+  const { orderId } = await checkout(env, request, 'user', 'stripe', input, 'test@example.com')
+  const form = net.mock.calls[0][1].body as URLSearchParams
+  expect(form.get('locale')).toBe('ja')
+  expect(form.get('customer_email')).toBe('test@example.com')
+  await expect(verifyCheckout(env, 'another', 'stripe', orderId, true)).rejects.toThrow()
+  await expect(verifyCheckout(env, 'user', 'stripe', 'wrong', true)).rejects.toThrow()
+  expect(net).toHaveBeenCalledTimes(1)
+  const original = {
+    id: 'cs_original',
+    client_reference_id: orderId,
+    livemode: false,
+    mode: 'payment',
+    payment_status: 'unpaid',
+    currency: 'usd',
+    amount_total: 1500,
+  }
+  net
+    .mockResolvedValueOnce(Response.json(original))
+    .mockResolvedValueOnce(new Response('bad', { status: 503 }))
+  await expect(verifyCheckout(env, 'user', 'stripe', orderId, true)).rejects.toThrow()
+  expect(sql.prepare('SELECT status FROM purchase_order').get()?.status).toBe('pending')
+  net
+    .mockResolvedValueOnce(Response.json(original))
+    .mockResolvedValueOnce(Response.json({ ...original, status: 'expired' }))
+  expect((await verifyCheckout(env, 'user', 'stripe', orderId, true)).status).toBe('canceled')
+  expect(net.mock.calls.at(-1)?.[0]).toBe(
+    'https://api.stripe.com/v1/checkout/sessions/cs_original/expire',
+  )
+  net.mockResolvedValueOnce(
+    Response.json({ id: 'cs_next', url: 'https://checkout.stripe.com/c/pay/next' }),
+  )
+  const next = await checkout(env, request, 'user', 'stripe', { ...input, mode: 'h5' })
+  expect(next.orderId).not.toBe(orderId)
+  const notice = (refund: boolean) => {
+    const body = JSON.stringify({
+      type: refund ? 'refund.created' : 'checkout.session.completed',
+      livemode: false,
+      data: {
+        object: {
+          ...original,
+          payment_status: 'paid',
+          payment_intent: 'pi_original',
+          amount: 1500,
+          status: 'succeeded',
+        },
+      },
+    })
+    const time = Math.floor(Date.now() / 1000)
+    const sign = createHmac('sha256', 'test')
+      .update(time + '.' + body)
+      .digest('hex')
+    return settle(
+      env,
+      new Request(request.url, {
+        method: 'POST',
+        body,
+        headers: { 'stripe-signature': `t=${time},v1=${sign}` },
+      }),
+      'stripe',
+    )
+  }
+  await notice(false)
+  await notice(false)
+  expect((await readMembership(env, 'user')).plan).toBe('pro')
+  sql.exec("DELETE FROM user WHERE id='user'")
+  expect(sql.prepare('SELECT * FROM membership_grant').all()).toHaveLength(0)
+  expect(
+    sql
+      .prepare('SELECT * FROM purchase_order WHERE user_id IS NULL AND checkout_url IS NULL')
+      .all(),
+  ).toHaveLength(2)
+  await notice(true)
+  await notice(true)
+  expect(sql.prepare('SELECT status FROM purchase_order WHERE id=?').get(orderId)?.status).toBe(
+    'refunded',
+  )
+  sql.close()
+})
+
+it('migrates existing orders and records payments after deletion without recreating access', () => {
+  const db = new DatabaseSync(':memory:')
+  for (const name of ['0001_initial', '0002_checkout'])
+    db.exec(readFileSync('migrations/' + name + '.sql', 'utf8'))
+  db.exec(`INSERT INTO user(id,name,email,created_at,updated_at) VALUES ('u','Test','test@example.com',0,0);
+ INSERT INTO purchase_order(id,user_id,product_id,billing_type,amount_cents,currency,status,provider,created_at,updated_at,checkout_url)
+ VALUES ('original','u','pro-lifetime','once',6900,'CNY','pending','alipay',5,6,'checkout');`)
+  db.exec(readFileSync('migrations/0003_order_retention.sql', 'utf8'))
+  expect(db.prepare('SELECT * FROM purchase_order').get()).toMatchObject({
+    user_id: 'u',
+    amount_cents: 6900,
+    checkout_url: 'checkout',
+  })
+  db.exec("DELETE FROM user; UPDATE purchase_order SET status='paid',provider_reference='late';")
+  expect(db.prepare('SELECT * FROM purchase_order').get()).toMatchObject({
+    user_id: null,
+    status: 'paid',
+    checkout_url: null,
+  })
+  expect(db.prepare('SELECT * FROM membership_grant').all()).toHaveLength(0)
+  expect(db.prepare('PRAGMA foreign_key_check').all()).toHaveLength(0)
+  db.close()
+})
+
+it('logs only an allowlisted diagnostic for a rejected payment callback', async () => {
+  const { onRequestPost } = await import('../functions/api/payments/[provider]/[action]')
+  const { env, sql } = fixture()
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const response = await onRequestPost({
+      env,
+      request: new Request('https://example.com/api/payments/stripe/webhook', {
+        method: 'POST',
+        body: 'private@example.com SECRET',
+      }),
+      params: { provider: 'stripe', action: 'webhook' },
+      waitUntil() {},
+      async next() {
+        return new Response()
+      },
+    })
+    expect(response.status).toBe(400)
+    const entry = spy.mock.calls[0][0]
+    expect(JSON.parse(entry)).toMatchObject({
+      provider: 'stripe',
+      code: 'signature',
+      status: 400,
+      requestId: (await response.json()).requestId,
+    })
+    expect(entry).not.toMatch(/private|SECRET|example.com/)
+  } finally {
+    spy.mockRestore()
+    sql.close()
+  }
+})
+
+it('switches a Native order to a mobile Alipay order only after a signed close receipt', async () => {
+  const { env, sql, request } = fixture()
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+  })
+  Object.assign(env, {
+    PAYMENT_TEST_MODE: 'false',
+    WECHAT_APP_ID: 'app',
+    WECHAT_MCH_ID: 'merchant',
+    WECHAT_PRIVATE_KEY: privateKey,
+    WECHAT_CERT_SERIAL: 'serial',
+    WECHAT_PUBLIC_KEY_ID: 'platform',
+    WECHAT_PUBLIC_KEY: publicKey,
+    ALIPAY_PRIVATE_KEY: privateKey,
+    ALIPAY_APP_ID: 'app',
+  })
+  const response = (body: string) => {
+    const time = String(Math.floor(Date.now() / 1000))
+    const sign = createSign('RSA-SHA256')
+      .update(time + '\nrandom\n' + body + '\n')
+      .sign(privateKey, 'base64')
+    return new Response(body || null, {
+      status: body ? 200 : 204,
+      headers: {
+        'Wechatpay-Timestamp': time,
+        'Wechatpay-Nonce': 'random',
+        'Wechatpay-Signature': sign,
+        'Wechatpay-Serial': 'platform',
+      },
+    })
+  }
+  const network = vi
+    .fn()
+    .mockResolvedValueOnce(
+      response(JSON.stringify({ code_url: 'weixin://wxpay/bizpayurl?pr=test' })),
+    )
+  vi.stubGlobal('fetch', network)
+  const input = { amount: 6900, currency: 'CNY', locale: 'zh-CN', mode: 'pc' }
+  const { orderId } = await checkout(env, request, 'user', 'wechat', input)
+  const raw = JSON.stringify({
+    mchid: 'merchant',
+    appid: 'app',
+    out_trade_no: orderId,
+    trade_state: 'NOTPAY',
+  })
+  network
+    .mockResolvedValueOnce(response(raw))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+  await expect(verifyCheckout(env, 'user', 'wechat', orderId, true)).rejects.toThrow()
+  expect(sql.prepare('SELECT status FROM purchase_order').get()?.status).toBe('pending')
+  network.mockResolvedValueOnce(response(raw)).mockResolvedValueOnce(response(''))
+  expect((await verifyCheckout(env, 'user', 'wechat', orderId, true)).status).toBe('canceled')
+  expect(network.mock.calls.at(-1)?.[0]).toContain('/' + orderId + '/close')
+  const next = await checkout(env, request, 'user', 'alipay', { ...input, mode: 'h5' })
+  expect(next.orderId).not.toBe(orderId)
+  expect(next.url).toContain('alipay.trade.wap.pay')
   sql.close()
 })

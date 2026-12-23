@@ -1,14 +1,16 @@
 // Adapted from TenonBox a35ae7a for MarkGleam Pages and D1. See LICENSE and NOTICE.
-import { ensure, object, post, verify, string } from './http'
+import { ensure, object, post, verify, string, gatewayError } from './http'
 import type { Env as ProviderEnv } from '../env'
 const stripeVersion = '2024-06-20'
 export async function stripe(
   env: ProviderEnv,
-  row: { id: string; amount: number; expires: number },
+  row: { id: string; amount: number; expires: number; locale: 'en' | 'ja'; email?: string },
   back: string,
 ) {
   const body = new URLSearchParams({
     'payment_method_types[0]': 'card',
+    locale: row.locale,
+    ...(row.email ? { customer_email: row.email } : {}),
     mode: 'payment',
     client_reference_id: row.id,
     success_url: back,
@@ -86,7 +88,7 @@ export async function lookupStripe(
     headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'Stripe-Version': stripeVersion },
     signal: AbortSignal.timeout(10000),
   })
-  ensure(response.ok)
+  if (!response.ok) throw gatewayError(response.status)
   const session = object(await response.json())
   ensure(
     session.id === sessionId &&
@@ -114,4 +116,25 @@ export async function lookupStripe(
       charge.disputed === false,
   )
   return string(intent.id)
+}
+
+export async function expireStripe(env: ProviderEnv, sessionId: string, orderId: string) {
+  const session = await post(
+    'https://api.stripe.com/v1/checkout/sessions/' + encodeURIComponent(sessionId) + '/expire',
+    {
+      Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY,
+      'Stripe-Version': stripeVersion,
+      'Idempotency-Key': 'expire-' + orderId,
+    },
+    new URLSearchParams(),
+  )
+  ensure(
+    session.id === sessionId &&
+      session.client_reference_id === orderId &&
+      session.livemode === (env.PAYMENT_TEST_MODE !== 'true') &&
+      session.status === 'expired' &&
+      session.payment_status === 'unpaid',
+    'close_failed',
+    409,
+  )
 }

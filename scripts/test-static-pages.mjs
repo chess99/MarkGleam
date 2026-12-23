@@ -1,3 +1,4 @@
+import policy from '../src/data/policies.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { access, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -183,9 +184,23 @@ for (const page of manifest) {
   }
 }
 
+for (const page of policy.pages) {
+  for (const locale of locales) {
+    const path = localizedPath(page, locale)
+    const html = await readFile(outputFile(path), 'utf8')
+    assert.ok(html.includes(`<link rel="canonical" href="${absoluteUrl(path)}"`))
+    assert.ok(html.includes(`<h1>${escapeHtml(page.title[locale])}</h1>`))
+    for (const [heading, body] of page.sections[locale]) {
+      assert.ok(html.includes(escapeHtml(heading)) && html.includes(escapeHtml(body)))
+    }
+    assert.ok(html.includes('mailto:' + policy.email))
+    assert.ok(!html.includes('"@type":"WebApplication"'))
+    allPaths.add(path)
+  }
+}
 const sitemap = await readFile(join(distRoot, 'sitemap.xml'), 'utf8')
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
-const expectedUrls = manifest.flatMap((page) =>
+const expectedUrls = [...manifest, ...policy.pages].flatMap((page) =>
   locales.map((locale) => absoluteUrl(localizedPath(page, locale))),
 )
 assert.deepEqual(new Set(sitemapUrls), new Set(expectedUrls), 'Sitemap URLs must match the manifest exactly')

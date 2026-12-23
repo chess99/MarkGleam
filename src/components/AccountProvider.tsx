@@ -1,3 +1,4 @@
+import { endStylePreview } from '../lib/stylePreview'
 import {
   createContext,
   useCallback,
@@ -39,6 +40,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     try {
       const next = await fetchAccount()
       if (sequence.current === current) {
+        if (next.membership?.plan === 'pro') endStylePreview()
         setAccount(next)
         setFailed(false)
       }

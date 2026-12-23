@@ -1,20 +1,21 @@
-import { useState } from 'react'
+import { useStylePreview } from '../lib/stylePreview'
 import { gradient, gradients } from '../data/creator'
 import { localize } from '../lib/copy'
 import { useAppStore } from '../store'
 import { useAccount } from './AccountProvider'
 import { ProBadge } from './ProBadge'
-import { ProDialog } from './ProDialog'
 
 export function GradientPicker() {
   const locale = useAppStore((s) => s.locale)
   const canvas = useAppStore((s) => s.canvas)
-  const update = useAppStore((s) => s.updateCanvas)
+  const updateCanvas = useAppStore((s) => s.updateCanvas)
   const { membership } = useAccount()
   const pro = membership?.plan === 'pro'
-  const [locked, setLocked] = useState(false)
+  const trial = useStylePreview()
+  const update = pro ? updateCanvas : useStylePreview.setState
+  const settings = pro ? canvas : trial
   const l = localize(locale)
-  const selected = pro ? canvas.gradient : undefined
+  const selected = settings.gradient
   return (
     <div className="gradient-picker">
       <div className="mode-title">
@@ -34,36 +35,35 @@ export function GradientPicker() {
             aria-label={name}
             disabled={canvas.transparent}
             aria-pressed={selected === index}
-            style={{ background: gradient(index, canvas.gradientAngle) }}
-            onClick={() => (pro ? update({ gradient: index }) : setLocked(true))}
+            style={{ background: gradient(index, settings.gradientAngle) }}
+            onClick={() => update({ gradient: index })}
           />
         ))}
       </div>
       {selected !== undefined && (
         <>
           <label>
-            {l('角度', 'Angle', '角度')} · {canvas.gradientAngle ?? 135}°
+            {l('角度', 'Angle', '角度')} · {settings.gradientAngle ?? 135}°
             <input
               type="range"
               min="0"
               max="360"
-              value={canvas.gradientAngle ?? 135}
+              value={settings.gradientAngle ?? 135}
               onChange={(e) => update({ gradientAngle: Number(e.target.value) })}
             />
           </label>
           <label>
-            {l('浓度', 'Intensity', '濃さ')} · {canvas.gradientStrength ?? 30}%
+            {l('浓度', 'Intensity', '濃さ')} · {settings.gradientStrength ?? 30}%
             <input
               type="range"
               min="5"
               max="55"
-              value={canvas.gradientStrength ?? 30}
+              value={settings.gradientStrength ?? 30}
               onChange={(e) => update({ gradientStrength: Number(e.target.value) })}
             />
           </label>
         </>
       )}
-      {locked && <ProDialog onClose={() => setLocked(false)} />}
     </div>
   )
 }

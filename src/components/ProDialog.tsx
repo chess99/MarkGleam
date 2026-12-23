@@ -1,39 +1,35 @@
 import { Check } from 'lucide-react'
 import { offer, pricingPath } from '../config/pricing'
-import { getTheme } from '../data/themes'
 import pricing from '../data/pricing.json'
 import { t } from '../i18n'
 import { localize } from '../lib/copy'
 import { useAppStore } from '../store'
-import type { ThemeId } from '../types'
+import { endStylePreview } from '../lib/stylePreview'
 import { Modal } from './Modal'
 
-export function ProDialog({ onClose, themeId }: { onClose: () => void; themeId?: ThemeId }) {
+export function ProDialog({
+  onClose,
+  preview,
+  onRestore,
+}: {
+  onClose: () => void
+  preview?: boolean
+  onRestore?: () => void
+}) {
   const locale = useAppStore((s) => s.locale)
   const l = localize(locale)
   const { currency, price } = offer(locale)
-  const theme = themeId && getTheme(themeId)
   return (
     <Modal title="MarkGleam PRO" onClose={onClose} closeLabel={t(locale, 'close')} compact>
       <div className="pro-details">
-        {theme && (
-          <div
-            className="theme-example"
-            data-theme={theme.id}
-            style={
-              {
-                backgroundColor: theme.surface,
-                color: theme.text,
-                fontFamily: theme.bodyFont,
-                '--theme-accent': theme.accent,
-                '--theme-accent-soft': theme.accentSoft,
-                '--theme-border': theme.border,
-              } as React.CSSProperties
-            }
-          >
-            <strong style={{ fontFamily: theme.headingFont }}>{theme.name[locale]}</strong>
-            <p>{pricing.h1[locale]}</p>
-          </div>
+        {preview && (
+          <p>
+            {l(
+              '当前画布正在预览 PRO 样式。可开通后导出，或恢复原样式继续免费导出。',
+              'You’re previewing a PRO style. Upgrade to export it or return to your original style for free.',
+              'PRO スタイルのプレビュー中です。購入して書き出すか、元のスタイルに戻して無料で書き出せます。',
+            )}
+          </p>
         )}
         <ul>
           {pricing.schemaFeatures[locale].map((item) => (
@@ -46,6 +42,22 @@ export function ProDialog({ onClose, themeId }: { onClose: () => void; themeId?:
         <a className="primary-button" href={pricingPath(locale)}>
           {l('查看永久版', 'Explore lifetime access', '買い切り版を見る')} · {currency} {price}
         </a>
+        {preview && (
+          <button
+            type="button"
+            className="asset-button"
+            onClick={() => {
+              endStylePreview()
+              onRestore?.()
+            }}
+          >
+            {l(
+              '恢复原样式，继续免费导出',
+              'Restore original style for free export',
+              '元のスタイルで無料書き出し',
+            )}
+          </button>
+        )}
       </div>
     </Modal>
   )

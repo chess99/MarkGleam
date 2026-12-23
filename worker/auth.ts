@@ -1,3 +1,5 @@
+import { limitOtp } from './otp'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { emailOTP } from 'better-auth/plugins/email-otp'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
@@ -34,6 +36,23 @@ export const getAuth = (env: Env, request: Request) => {
     basePath: '/api/auth',
     secret: requiredSecret(env),
     trustedOrigins: [env.BETTER_AUTH_URL || origin],
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (!env.RESEND_API_KEY || !env.MAIL_FROM) return
+        if (ctx.path === '/email-otp/send-verification-otp' || ctx.path === '/sign-in/email-otp') {
+          const send = ctx.path.startsWith('/email-otp/')
+          if (send && ctx.body?.type !== 'sign-in') throw new APIError('BAD_REQUEST')
+          if (typeof ctx.body?.email !== 'string' || ctx.body.email.length > 254)
+            throw new APIError('BAD_REQUEST')
+          await limitOtp(
+            env,
+            send ? 'send' : 'verify',
+            ctx.body.email,
+            ctx.headers?.get('cf-connecting-ip') || 'local',
+          )
+        }
+      }),
+    },
     plugins:
       env.RESEND_API_KEY && env.MAIL_FROM
         ? [
@@ -72,7 +91,25 @@ export const getAuth = (env: Env, request: Request) => {
     socialProviders,
     emailAndPassword: { enabled: false },
     user: {
-      deleteUser: { enabled: true },
+      deleteUser: {
+        enabled: true,
+        async beforeDelete(user, req) {
+          if (
+            req?.headers.get('x-confirm-account') !== encodeURIComponent(user.email.toLowerCase())
+          ) {
+            throw new APIError('BAD_REQUEST', { message: 'Account confirmation required' })
+          }
+          const pending = await env.DB.prepare(
+            "SELECT id FROM purchase_order WHERE user_id=? AND (status='confirming' OR (status='pending' AND expires_at>?)) LIMIT 1",
+          )
+            .bind(user.id, Date.now())
+            .first()
+          if (pending)
+            throw new APIError('CONFLICT', {
+              message: 'Resolve the pending order before deleting this account',
+            })
+        },
+      },
     },
     databaseHooks: {
       user: {

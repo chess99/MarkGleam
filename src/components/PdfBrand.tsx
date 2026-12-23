@@ -43,6 +43,15 @@ export function PdfBrand() {
           <option value="band">{l('色带', 'Band', '帯')}</option>
         </select>
       </label>
+      {config.pdfHeaderStyle && config.pdfHeaderStyle !== 'line' && !config.pdfHeader.trim() && (
+        <small>
+          {l(
+            '填写下方页眉文字后，所选样式才会显示。',
+            'Enter header text below to show this style.',
+            '下のヘッダー欄に文字を入力するとスタイルが反映されます。',
+          )}
+        </small>
+      )}
       <label className="check-row">
         <input
           type="checkbox"

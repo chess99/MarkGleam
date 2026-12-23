@@ -1,5 +1,9 @@
 // Adapted from TenonBox a35ae7a for MarkGleam Pages and D1. See LICENSE and NOTICE.
 
+export function gatewayError(upstreamStatus: number) {
+  return Object.assign(new Error('gateway'), { status: 502, upstreamStatus })
+}
+
 export function ensure(value: unknown, message = '服务商响应无效', status = 502): asserts value {
   if (!value) throw Object.assign(new Error(message), { status })
 }
@@ -33,7 +37,7 @@ export async function post(
     },
     body: form ? body : JSON.stringify(body),
   })
-  ensure(response.ok, '服务商请求失败，请核对配置或稍后再试')
+  if (!response.ok) throw gatewayError(response.status)
   return object(await response.json())
 }
 

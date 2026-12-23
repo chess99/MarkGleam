@@ -74,9 +74,7 @@ export const membershipGrant = sqliteTable('membership_grant', {
 
 export const purchaseOrder = sqliteTable('purchase_order', {
   id: text('id').primaryKey(),
-  userId: text('user_id')
-    .notNull()
-    .references(() => user.id, { onDelete: 'cascade' }),
+  userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
   productId: text('product_id').notNull(),
   billingType: text('billing_type').notNull(),
   amountCents: integer('amount_cents').notNull(),

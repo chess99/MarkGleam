@@ -1,3 +1,5 @@
+import { useStylePreview, previewActive } from '../lib/stylePreview'
+import { ProDialog } from './ProDialog'
 import { emptyPersonalSignature } from '../lib/signature'
 import { PdfBrand } from './PdfBrand'
 import { useEffect, useRef, useState } from 'react'
@@ -54,6 +56,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
   const markdown = useAppStore((state) => state.markdown)
   const config = useAppStore((state) => state.export)
   const { membership, loading } = useAccount()
+  const preview = useStylePreview(previewActive)
   const signature = useAppStore((s) => s.signature)
   const updateExport = useAppStore((state) => state.updateExport)
   const filenameInitialized = useRef(false)
@@ -189,6 +192,8 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
     ? Math.round((progress.completed / Math.max(1, progress.total)) * 100)
     : 0
 
+  if (preview && membership?.plan !== 'pro')
+    return <ProDialog preview onClose={onClose} />
   return (
     <Modal
       title={t(locale, 'export')}

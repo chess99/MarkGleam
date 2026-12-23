@@ -2,7 +2,8 @@ import { offer, pricingPath, type Provider } from '../src/config/pricing'
 import type { Locale } from '../src/types'
 import type { Env } from './env'
 import { alipay, aliNotice, wechat, wxNotice } from './tenon/domestic'
-import { lookupStripe, stripe, stripeNotice } from './tenon/stripe'
+import { closeDomestic, domesticStatus, type CheckResult } from './tenon/checkout-status'
+import { expireStripe, lookupStripe, stripe, stripeNotice } from './tenon/stripe'
 import { paymentQR } from './tenon/qr'
 import { ensure, https, string } from './tenon/http'
 
@@ -56,6 +57,7 @@ export async function checkout(
   userId: string,
   provider: Provider,
   input: Record<string, unknown>,
+  verifiedEmail?: string,
 ) {
   const origin = new URL(request.url).origin
   const { locale, mode } = input
@@ -79,7 +81,7 @@ export async function checkout(
   const results = await db.batch([
     db
       .prepare(
-        "UPDATE purchase_order SET status='expired', updated_at=? WHERE user_id=? AND status='pending' AND expires_at<=?",
+        "UPDATE purchase_order SET status='expired',checkout_url=NULL, updated_at=? WHERE user_id=? AND status='pending' AND expires_at<=?",
       )
       .bind(now, userId, now),
     db
@@ -138,7 +140,13 @@ export async function checkout(
   if (provider === 'stripe') {
     const session = await stripe(
       env,
-      { id: row.id, amount, expires: Math.floor(row.expires_at / 1000) },
+      {
+        id: row.id,
+        amount,
+        expires: Math.floor(row.expires_at / 1000),
+        locale: row.locale === 'ja' ? 'ja' : 'en',
+        email: verifiedEmail,
+      },
       back,
     )
     sessionId = string(session.id)
@@ -208,22 +216,73 @@ export async function settle(env: Env, request: Request, provider: Provider) {
   }
 }
 
-export async function verifyCheckout(env: Env, userId: string) {
+async function inspectOrder(env: Env, order: Order): Promise<CheckResult> {
+  if (!order.checkout_id) return { status: 'pending' }
+  if (order.provider === 'stripe') {
+    const trade = await lookupStripe(env, order.checkout_id, order.id, order.amount_cents)
+    return trade ? { status: 'paid', trade } : { status: 'pending' }
+  }
+  return domesticStatus(env, { ...order, provider: order.provider })
+}
+
+// 查单和关单共用原始渠道绑定。取消请求必须指定用户刚确认的那一单。
+export async function verifyCheckout(
+  env: Env,
+  userId: string,
+  provider: Provider = 'stripe',
+  orderId?: string,
+  cancel = false,
+) {
+  ensure(!cancel || Boolean(orderId), 'order', 400)
   const order = await env.DB.prepare(
-    "SELECT * FROM purchase_order WHERE user_id=? AND product_id='pro-lifetime' AND provider='stripe' AND status='pending' AND currency='USD'",
+    `SELECT * FROM purchase_order WHERE user_id=? AND product_id='pro-lifetime'
+  AND provider=? AND status IN ('pending','confirming') AND (? IS NULL OR id=?)`,
   )
-    .bind(userId)
+    .bind(userId, provider, orderId ?? null, orderId ?? null)
     .first<Order>()
-  if (!order?.checkout_id) return
-  const trade = await lookupStripe(env, order.checkout_id, order.id, order.amount_cents)
-  if (trade) await markPaid(env, order.id, trade)
+  if (!order) {
+    ensure(!cancel, 'order', 409)
+    return { status: 'unconfirmed' }
+  }
+  ensure(order.currency === (provider === 'stripe' ? 'USD' : 'CNY'), 'mismatch', 409)
+  const result = await inspectOrder(env, order)
+  if (result.status === 'paid') {
+    await markPaid(env, order.id, result.trade)
+    return { status: 'paid' }
+  }
+  if (result.status === 'awaiting-notice') {
+    // 有签名的支付宝已支付状态跨设备保留。回执迟到时不再展示或创建另一笔付款。
+    if (provider === 'alipay' && order.status === 'pending')
+      await env.DB.prepare(
+        "UPDATE purchase_order SET status='confirming',checkout_url=NULL,updated_at=? WHERE id=? AND status='pending'",
+      )
+        .bind(Date.now(), order.id)
+        .run()
+    return { status: result.status }
+  }
+  if (order.status === 'confirming' && result.status !== 'closed')
+    return { status: 'awaiting-notice' }
+  if (!cancel && result.status !== 'closed') return { status: 'pending' }
+  if (result.status !== 'closed') {
+    if (!order.checkout_id) ensure(Date.now() - order.updated_at >= 30000, 'in_progress', 409)
+    else if (provider === 'stripe') await expireStripe(env, order.checkout_id, order.id)
+    else await closeDomestic(env, { ...order, provider })
+  }
+  const closed = await env.DB.prepare(
+    `UPDATE purchase_order SET status='canceled',checkout_url=NULL,updated_at=?
+   WHERE id=? AND user_id=? AND provider=? AND status IN ('pending','confirming') AND updated_at=?`,
+  )
+    .bind(Date.now(), order.id, userId, provider, order.updated_at)
+    .run()
+  ensure(closed.meta.changes, 'order_changed', 409)
+  return { status: 'canceled' }
 }
 
 async function markPaid(env: Env, id: string, trade: string) {
   const db = env.DB
   const paid = await db
     .prepare(
-      "UPDATE purchase_order SET status='paid',provider_reference=?,updated_at=? WHERE id=? AND status IN ('pending','expired')",
+      "UPDATE purchase_order SET status='paid',checkout_url=NULL,provider_reference=?,updated_at=? WHERE id=? AND status IN ('pending','confirming','expired','canceled')",
     )
     .bind(trade, Date.now(), id)
     .run()

@@ -1,4 +1,4 @@
-import { ProDialog } from './ProDialog'
+import { useStylePreview, endStylePreview } from '../lib/stylePreview'
 import { ProBadge } from './ProBadge'
 import { GradientPicker } from './GradientPicker'
 import { PresetLibrary } from './PresetLibrary'
@@ -16,7 +16,6 @@ import type {
   RouteDefaults,
   SignatureStyle,
   SignatureTone,
-  ThemeId,
   ToastAction,
 } from '../types'
 import { CleanExportControl } from './CleanExportControl'
@@ -135,9 +134,11 @@ export function Inspector({
   const exportConfig = useAppStore((state) => state.export)
   const { membership } = useAccount()
   const pro = membership?.plan === 'pro'
-  const themeId =
-    !pro && isCreatorTheme(selectedTheme) ? 'paper' : selectedTheme
-  const [locked, setLocked] = useState<ThemeId>()
+  const previewTheme = useStylePreview((s) => s.theme)
+  const themeId = pro
+    ? selectedTheme
+    : (previewTheme ??
+      (isCreatorTheme(selectedTheme) ? 'paper' : selectedTheme))
   const customCss = useAppStore((state) => state.customCss)
   const activeTab = useAppStore((state) => state.inspectorTab)
   const toolRecommendation = useAppStore((state) =>
@@ -146,7 +147,12 @@ export function Inspector({
       : undefined,
   )
   const setThemeId = useAppStore((state) => state.setThemeId)
-  const updateCanvas = useAppStore((state) => state.updateCanvas)
+  const saveCanvas = useAppStore((state) => state.updateCanvas)
+  const updateCanvas = (patch: Parameters<typeof saveCanvas>[0]) => {
+    if (patch.transparent || patch.backgroundAssetId || patch.backgroundColor)
+      useStylePreview.setState({ gradient: undefined })
+    saveCanvas(patch)
+  }
   const updateSignature = useAppStore((state) => state.updateSignature)
   const updateExport = useAppStore((state) => state.updateExport)
   const setCustomCss = useAppStore((state) => state.setCustomCss)
@@ -189,6 +195,7 @@ export function Inspector({
   }
 
   const handleResetAll = () => {
+    endStylePreview()
     const token = resetAllSettings()
     onToast(t(locale, 'allSettingsReset'), 'success', undoAction(token))
   }
@@ -261,12 +268,6 @@ export function Inspector({
         {activeTab === 'theme' && (
           <>
             <PresetLibrary onToast={onToast} />
-            {locked && (
-              <ProDialog
-                themeId={locked}
-                onClose={() => setLocked(undefined)}
-              />
-            )}
             <section className="control-section">
               <div className="section-heading">{t(locale, 'themePreset')}</div>
               <div className="theme-grid">
@@ -277,11 +278,14 @@ export function Inspector({
                     type="button"
                     className={`theme-card ${themeId === theme.id ? 'active' : ''}`}
                     aria-pressed={themeId === theme.id}
-                    onClick={() =>
-                      isCreatorTheme(theme.id) && !pro
-                        ? setLocked(theme.id)
-                        : setThemeId(theme.id)
-                    }
+                    onClick={() => {
+                      if (isCreatorTheme(theme.id) && !pro)
+                        useStylePreview.setState({ theme: theme.id })
+                      else {
+                        useStylePreview.setState({ theme: undefined })
+                        setThemeId(theme.id)
+                      }
+                    }}
                   >
                     <span
                       className="theme-swatch"
