@@ -9,15 +9,10 @@ const tinyPng = Buffer.from(
 )
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/config', (route) => route.fulfill({
-    json: {
-      payments: {creem:true,stripe:false,alipay:false,wechat:false},
-      authProviders: { google: true, github: true },
-    },
-  }))
-  await page.route('**/api/me', (route) => route.fulfill({
-    json: { user: null, membership: null },
-  }))
+  await page.route('**/api/access', route => route.fulfill({json:{
+    user:null, oauth:['google','github'], emailOtp:true, checkout:'creem',
+    plan:{id:'pro-lifetime',price:1500,credits:0}, membership:null, order:null,
+  }}))
   await page.goto('/')
 })
 

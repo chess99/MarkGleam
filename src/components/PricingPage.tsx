@@ -5,7 +5,13 @@ import { ArrowLeft, Check, Sun, Moon, RefreshCw } from 'lucide-react'
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { offer, pricingPath } from '../config/pricing'
 import pricing from '../data/pricing.json'
-import { formatMembershipDate, startCheckout, checkOrder, RequestError } from '../lib/account'
+import {
+  api,
+  formatMembershipDate,
+  startCheckout,
+  checkOrder,
+  type Promotion,
+} from '../lib/account'
 import { trackEvent } from '../lib/analytics'
 import { localize } from '../lib/copy'
 import { useAppStore } from '../store'
@@ -19,14 +25,16 @@ import { Modal } from './Modal'
 
 function Payment({ locale, home }: { locale: Locale; home: string }) {
   const l = useMemo(() => localize(locale), [locale])
-  const { config, user, membership, loading, failed, order, refresh } = useAccount()
+  const { checkout, plan, user, membership, loading, failed, order, refresh } = useAccount()
+  const [promo, setPromo] = useState<Promotion>()
+  const [promoCode, setPromoCode] = useState('')
+  const applied = promo && promo.listPrice === plan?.price ? promo : undefined
   const [login, setLogin] = useState(false)
   const [busy, setBusy] = useState(false)
   const [cancelId, setCancelId] = useState('')
   const [waiting, setWaiting] = useState('')
   const [paused, setPaused] = useState('')
   const [error, setError] = useState('')
-  const [now, setNow] = useState(() => Date.now())
   const [query] = useState(() => new URLSearchParams(location.search))
   const checked = useRef('')
   const check = useCallback(
@@ -34,15 +42,18 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
       setBusy(true)
       setError('')
       try {
-        if (order?.status === 'pending' || order?.status === 'confirming') {
-          const status = (await checkOrder(order, cancel)).status
-          setWaiting(status === 'awaiting-notice' ? order.id : '')
+        if (order?.status === 'pending') {
+          const status =
+            !cancel && (!order.paymentProvider || checkout === 'sandbox')
+              ? order.status
+              : (await checkOrder(order, cancel)).status
+          setWaiting(status === 'processing' ? order.id : '')
           setPaused('')
         }
         await refresh()
-      } catch (e) {
+      } catch {
         setError(
-          (cancel
+          cancel
             ? l(
                 '未能取消订单，请先核对支付状态。',
                 'Could not cancel. Check your payment status first.',
@@ -52,7 +63,7 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
                 '暂时无法确认付款，请稍后刷新。',
                 'Could not confirm payment. Refresh again shortly.',
                 '支払いを確認できません。しばらくしてから更新してください。',
-              )) + (e instanceof RequestError && e.requestId ? ' · ' + e.requestId : ''),
+              ),
         )
         await refresh().catch(() =>
           setError(l('刷新失败', 'Refresh failed', '更新できませんでした')),
@@ -62,16 +73,14 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
         setCancelId('')
       }
     },
-    [order, refresh, l],
+    [order, refresh, l, checkout],
   )
   const lifetime = membership?.plan === 'pro' && !membership.expiresAt
-  const pending =
-    order?.status === 'confirming' ||
-    (order?.status === 'pending' && (order.expiresAt == null || order.expiresAt > now))
-  const { currency, price } = offer()
+  const pending = order?.status === 'pending'
+  const { currency, price } = offer(pending ? order.amount : (applied?.amount ?? plan?.price))
   const returning = query.has('checkout') && !query.has('cancel')
   const watching = pending && user ? order.id : ''
-  const paidAwaiting = pending && (waiting === order.id || order.status === 'confirming')
+  const paidAwaiting = pending && (waiting === order.id || order.paymentProcessing)
   const refreshButton = (
     <button className="asset-button" disabled={busy} onClick={() => void check()}>
       <RefreshCw size={14} />
@@ -92,26 +101,13 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
   useEffect(() => {
     if (
       pending &&
-      ((returning && query.get('checkout') === order.id) || order.provider === 'creem') &&
+      ((returning && query.get('checkout') === order.id) || order.paymentProvider === 'creem') &&
       checked.current !== order.id
     ) {
       checked.current = order.id
       void Promise.resolve().then(() => check())
     }
   }, [check, order, pending, query, returning])
-  useEffect(() => {
-    if (!watching || !order?.expiresAt || order.status === 'confirming') return
-    const expire = window.setTimeout(
-      () => {
-        setNow(Date.now())
-        void refresh().catch(() =>
-          setError(l('刷新失败', 'Refresh failed', '更新できませんでした')),
-        )
-      },
-      Math.max(0, order.expiresAt - Date.now()),
-    )
-    return () => window.clearTimeout(expire)
-  }, [watching, order?.expiresAt, order?.status, refresh, l])
   useEffect(() => {
     if (!watching || busy || paused === watching) return
     let attempts = 0
@@ -136,16 +132,18 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
     setBusy(true)
     setError('')
     try {
-      trackEvent('begin_checkout', { provider: 'creem', currency })
-      const session = await startCheckout(locale)
-      window.location.assign(session.url)
-    } catch (e) {
+      if (!checkout) return
+      if (checkout !== 'sandbox') trackEvent('begin_checkout', { provider: checkout, currency })
+      await startCheckout(locale, checkout, plan, pending ? order : undefined, applied)
+      setPromo(undefined)
+      await refresh()
+    } catch {
       setError(
         l(
           '暂时无法打开收银台，请刷新状态后重试。',
           'Could not open checkout. Refresh the status and try again.',
           '決済画面を開けません。状態を更新して再度お試しください。',
-        ) + (e instanceof RequestError && e.requestId ? ' · ' + e.requestId : ''),
+        ),
       )
       await refresh().catch(() => setError(l('刷新失败', 'Refresh failed', '更新できませんでした')))
     } finally {
@@ -199,16 +197,6 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
                     '入金確認中です。支払い済みの場合は再度支払わないでください。',
                   )}{' '}
           {order.currency} {order.amount / 100}{' '}
-          {!paidAwaiting && order.expiresAt != null && (
-            <>
-              ·{' '}
-              {new Date(order.expiresAt).toLocaleTimeString(locale, {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}{' '}
-              {l('到期', 'expiry', 'まで')}
-            </>
-          )}
         </p>
       )}
       {pending && (
@@ -221,21 +209,69 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
           {l('上笔订单已全额退款', 'Last order refunded', '前回の注文は返金されました')}
         </small>
       )}
+      {user && plan && !failed && !pending && checkout && (
+        <details className="promo-offer">
+          <summary>{l('有优惠码？', 'Have a promo code?', 'プロモーションコードを使う')}</summary>
+          <form
+            method="post"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              setBusy(true)
+              setError('')
+              setPromo(undefined)
+              try {
+                const quote = await api<Promotion>('actions/billing.promoQuote', {
+                  planId: plan.id,
+                  code: promoCode,
+                })
+                if (quote.listPrice !== plan.price) {
+                  await refresh()
+                  throw new Error('Quote changed')
+                }
+                setPromo(quote)
+              } catch {
+                setError(
+                  l(
+                    '优惠码无效、已过期或价格已变化。',
+                    'The code is invalid, expired or the price changed.',
+                    'コードが無効、期限切れ、または価格が変更されました。',
+                  ),
+                )
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            <input
+              required
+              maxLength={32}
+              value={promoCode}
+              disabled={busy}
+              aria-label={l('优惠码', 'Promo code', 'コード')}
+              onChange={(e) => {
+                setPromoCode(e.target.value)
+                setPromo(undefined)
+                setError('')
+              }}
+            />
+            <button className="asset-button" disabled={busy}>
+              {l('应用', 'Apply', '適用')}
+            </button>
+          </form>
+          {applied && (
+            <small role="status">
+              {l('优惠后', 'Discounted price', '割引後')} · USD {price}
+            </small>
+          )}
+        </details>
+      )}
       {failed ? (
         <p role="alert">
           {l('无法读取账号状态', 'Unable to load your account', 'アカウントを取得できません')}
         </p>
       ) : paidAwaiting ? (
         <a href={'mailto:' + policy.email}>{policy.email}</a>
-      ) : lifetime ? null : pending && order.provider !== 'creem' ? (
-        <p>
-          {l(
-            '请先核对或取消原订单，再使用 Creem 付款。',
-            'Check or cancel your previous order before paying with Creem.',
-            '以前の注文を確認またはキャンセルしてから Creem でお支払いください。',
-          )}
-        </p>
-      ) : !config.payments.creem ? (
+      ) : lifetime ? null : !checkout || (!plan && !pending) ? (
         <p>
           {l(
             '暂时无法结账，请稍后再试。',
@@ -251,9 +287,11 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
         <button disabled={busy} className="primary-button" onClick={pay}>
           {busy
             ? '…'
-            : pending
-              ? l('继续付款', 'Resume checkout', '支払いを再開')
-              : l('购买', 'Pay', '購入')}{' '}
+            : checkout === 'sandbox'
+              ? l('模拟购买（不扣款）', 'Simulate payment (no charge)', 'テスト決済（請求なし）')
+              : pending
+                ? l('继续付款', 'Resume checkout', '支払いを再開')
+                : l('购买', 'Pay', '購入')}{' '}
           {!busy && price}
         </button>
       )}
@@ -315,7 +353,8 @@ export function PricingPage({
     persistLocale(locale)
   }, [persistLocale, locale])
   const home = locale === 'zh-CN' ? '/' : `/${locale}/`
-  const { currency, price, regular } = offer()
+  const { plan, loading, failed, notice } = useAccount()
+  const { currency, price, regular } = offer(plan?.price)
   const appearance = useAppStore((s) => s.appearance)
   const setAppearance = useAppStore((s) => s.setAppearance)
   const dark = appearance === 'dark'
@@ -362,6 +401,7 @@ export function PricingPage({
       <section className="pricing-hero">
         <h1>{pricing.h1[locale]}</h1>
         <p>{pricing.intro[locale]}</p>
+        {notice && <p role="status">{locale === 'zh-CN' ? notice.zh : notice.en}</p>}
       </section>
       <section className="pricing-cards">
         {[false, true].map((pro) => (
@@ -370,10 +410,21 @@ export function PricingPage({
               {pro
                 ? l('PRO 永久版', 'PRO Lifetime', 'PRO 買い切り版')
                 : l('免费版', 'Free', '無料版')}
-              {pro && <small>{l('首发早鸟价', 'Launch offer', '発売記念価格')}</small>}
+              {pro && plan && regular && (
+                <small>{l('首发早鸟价', 'Launch offer', '発売記念価格')}</small>
+              )}
             </h2>
             <div className="pricing-price">
-              <strong>{pro ? price : '0'}</strong> {currency} {pro && <del>{regular}</del>}
+              {pro && !plan ? (
+                <strong>
+                  {loading || failed ? '—' : l('暂未开放', 'Unavailable', '販売休止中')}
+                </strong>
+              ) : (
+                <>
+                  <strong>{pro ? price : '0'}</strong> {currency}{' '}
+                  {pro && regular && <del>{regular}</del>}
+                </>
+              )}
             </div>
             <ul>
               {(pro ? pricing.schemaFeatures[locale] : free).map((item) => (

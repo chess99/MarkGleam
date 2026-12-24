@@ -8,30 +8,27 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import {
-  fetchAccount,
-  fetchProductConfig,
-  type AccountSnapshot,
-  type ProductConfig,
-} from '../lib/account'
+import { fetchAccount, type AccountSnapshot } from '../lib/account'
 
 interface AccountContextValue extends AccountSnapshot {
-  config: ProductConfig
   loading: boolean
   failed: boolean
   refresh: () => Promise<void>
 }
 
-const fallbackConfig: ProductConfig = {
-  payments: { creem: false, stripe: false, alipay: false, wechat: false },
+const empty: AccountSnapshot = {
+  user: null,
+  membership: null,
+  operator: false,
+  plan: null,
+  checkout: null,
+  order: null,
   authProviders: { google: false, github: false, email: false },
 }
-const empty = { user: null, membership: null }
 const AccountContext = createContext<AccountContextValue | null>(null)
 
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<AccountSnapshot>(empty)
-  const [config, setConfig] = useState(fallbackConfig)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const sequence = useRef(0)
@@ -50,33 +47,36 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         setAccount(empty)
       }
       throw error
+    } finally {
+      if (sequence.current === current) setLoading(false)
     }
   }, [])
   useEffect(() => {
     const reload = () => {
-      void Promise.allSettled([refresh(), fetchProductConfig().then(setConfig)])
+      void refresh().catch(() => {})
     }
-    void Promise.resolve()
-      .then(() => Promise.allSettled([refresh(), fetchProductConfig().then(setConfig)]))
-      .finally(() => setLoading(false))
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) reload()
+    }
+    void Promise.resolve().then(reload)
     window.addEventListener('focus', reload)
-    window.addEventListener('pageshow', reload)
+    window.addEventListener('pageshow', restore)
     return () => {
       window.removeEventListener('focus', reload)
-      window.removeEventListener('pageshow', reload)
+      window.removeEventListener('pageshow', restore)
     }
   }, [refresh])
   const expiry = account.membership?.expiresAt
   useEffect(() => {
     if (!expiry) return
     const timer = window.setTimeout(
-      () => void Promise.allSettled([refresh()]),
+      () => void refresh().catch(() => {}),
       Math.min(2147483647, Math.max(1000, expiry - Date.now() + 100)),
     )
     return () => window.clearTimeout(timer)
   }, [expiry, refresh, account])
   return (
-    <AccountContext.Provider value={{ ...account, config, loading, failed, refresh }}>
+    <AccountContext.Provider value={{ ...account, loading, failed, refresh }}>
       {children}
     </AccountContext.Provider>
   )

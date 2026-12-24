@@ -11,6 +11,7 @@
           ["外部内容与访问统计","加载远程图片或导入公开 README 时，浏览器会向相应网站或 GitHub 发出请求，对方可能收到 IP 地址和请求网址。生产站点使用 Google Analytics 和百度统计了解页面访问和功能使用情况，可能使用 Cookie。我们不向统计服务发送文稿或导出文件。"],
           ["登录与付款","Cloudflare 托管站点并存储账号、登录会话、注册事件、会员权益与订单。登录需要会话 Cookie。使用 Google 或 GitHub 时，我们接收其提供的账号标识、邮箱、姓名和头像，并保存登录所需的凭据。使用邮箱登录时，Resend 处理邮箱及验证码邮件。"],
           ["支付服务商","Creem 作为名义商户负责销售、收款和相关税务。我们向 Creem 提供订单号、美元报价和已验证的账号邮箱。付款资料由 Creem 及其支付服务商处理。"],
+          ["客服与推广","提交工单时，我们会保存问题、回复和你主动提供的附件。参加推广时，会记录邀请归属、佣金和结算所需的信息。请勿在工单中提供密码、验证码或支付卡资料。"],
           ["删除账号与联系我们","可在账号菜单删除账号。登录数据和权益将删除，本机文稿及预设不会自动清空。我们会解除订单和账号的关联，保留对账、退款和法定义务所需的交易记录。服务商可能在你所在地区以外处理数据。如需查询、更正或删除个人信息，请联系下方邮箱。"]
         ],
         "en":[
@@ -18,6 +19,7 @@
           ["External content and analytics","Loading a remote image or importing a public README connects your browser to the source website or GitHub. They may receive your IP address and the requested URL. Our production site uses Google Analytics and Baidu Analytics to measure page visits and feature usage. They may use cookies. We do not send them document text or exports."],
           ["Sign-in and payment","Cloudflare hosts the site and stores accounts, sessions, registration events, access rights and orders. Sign-in uses a session cookie. Google or GitHub may provide an account identifier, email, name and avatar. We store credentials needed for sign-in. For email sign-in, Resend processes the recipient address and the verification message."],
           ["Payment providers","Creem is the merchant of record and handles sales, payments and applicable taxes. We share the order ID, USD price and verified account email with Creem. Creem and its payment providers process payment details."],
+          ["Support and referrals","We store the messages and attachments you submit for support. If you participate in referrals, we record attribution, commissions and payout details. Do not include passwords, verification codes or card details in tickets."],
           ["Deletion and privacy requests","You can delete your account in the account menu. This removes sign-in data and access rights. Local drafts and presets remain on your device. We unlink orders from your account and retain transaction records needed for reconciliation, refunds and legal obligations. Providers may process data outside your region. Contact us below to access, correct or delete personal data."]
         ],
         "ja":[
@@ -25,6 +27,7 @@
           ["外部コンテンツとアクセス解析","外部画像や公開 README を読み込む際、ブラウザは配信元や GitHub に接続します。IP アドレスやリクエスト URL が相手に伝わる場合があります。公開サイトでは Google Analytics と百度統計を使用して閲覧や機能の利用状況を集計します。Cookie を使用する場合があります。本文や書き出したファイルは解析サービスに送りません。"],
           ["ログインと決済","Cloudflare がサイトをホストし、アカウント、セッション、登録記録、利用権、注文を保存します。ログインにはセッション Cookie を使用します。Google または GitHub から識別子、メールアドレス、名前、画像を取得し、認証に必要な情報を保持します。メール認証では Resend が宛先と認証メールを処理します。"],
           ["決済サービス","販売元の Creem が決済と税務を担当します。注文番号、米ドルでの価格、確認済みのメールアドレスを Creem に送ります。決済情報は Creem および決済会社が取り扱います。"],
+          ["サポートと紹介","お問い合わせの内容、返信、添付ファイルを保存します。紹介プログラムに参加する場合は紹介元、報酬、支払いに必要な情報を記録します。パスワードや認証コード、カード情報は送らないでください。"],
           ["削除とお問い合わせ","アカウントメニューから削除するとログイン情報と利用権が消去されます。下書きとプリセットは端末に残ります。照合、返金、法令上必要な取引記録はアカウントとの紐付けを解除して保持します。各サービスが国外でデータを処理する場合があります。開示、訂正、削除のご依頼は下記までご連絡ください。"]
         ]
       }

@@ -1,8 +1,13 @@
 import page from '../src/data/pricing.json' with { type: 'json' }
-import prices from '../src/config/prices.json' with { type: 'json' }
+import product from '../platform/src/product.json' with { type: 'json' }
 export const priceFor = () => {
   const currency = 'USD'
-  return { currency, ...prices[currency] }
+  return {
+    currency,
+    amount: product.lifetime.price,
+    standard: product.lifetime.regular,
+    symbol: '$',
+  }
 }
 const sample = {}
 for (const [locale, label] of Object.entries({

@@ -1,0 +1,9 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { DocsPage } from '../ui/Content.tsx'
+import { pageLoader, routeHead } from '../ssr.ts'
+
+export const Route = createFileRoute('/terms')({
+  loader: pageLoader,
+  head: ({ loaderData }) => routeHead(loaderData),
+  component: DocsPage,
+})

@@ -1,126 +1,111 @@
-# Cloudflare Pages、D1、登录与支付部署
+# MarkGleam 部署与上线验收
 
-MarkGleam 的静态界面部署到 Cloudflare Pages，`functions/` 提供 Better Auth、会员查询和支付接口，D1 保存账号、会话、权益、订单与注册事件。Markdown、图片、字体和导出文件不会上传。
+MarkGleam 由一个 Cloudflare Worker、静态资源和一套 D1 提供服务。编辑器、工具页和三语政策页使用项目根目录的 Vite 构建。账户、后台、OAuth、邮件、订单、会员、工单和推广使用 [TenonBox 实例](../platform/src/product.json)。两部分共享域名和 Cookie。文稿、导出素材和预设仍保存在浏览器。
 
-## 部署分工
+## 1. 在本机走完一笔订单
 
-完成 Wrangler 授权后，可以通过命令行创建 Pages 项目和 D1、写入数据库 ID、执行迁移、生成 Better Auth 密钥、部署并检查线上接口。
+在仓库根目录使用 Node.js 22.22+（22 LTS）或 24.12+。
 
-以下步骤涉及第三方账号、生产权限或域名切换，建议由站点所有者在网页中完成或当场确认：
-
-- 在 Google Cloud Console 和 GitHub Developer Settings 创建 OAuth 应用，并妥善保存 Client ID 与 Client Secret。
-- 在 Cloudflare 创建供 GitHub Actions 使用的 API Token，并在 GitHub 仓库中设置 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`。
-- 首次授权 Wrangler 所需的 Pages、D1 与 Workers 权限。
-- 确认自定义域名从原托管服务切换到 Cloudflare Pages。先在独立的预发布环境验证登录及测试支付。Creem 正式审核前，先在自有域名发布可用的免费工具、定价和政策页，生产收款暂时关闭。
-
-OAuth Secret 和 Cloudflare Token 不要粘贴到聊天、Issue 或提交记录中；可以直接在对应平台的 Secret 设置页填写。
-
-## 1. 创建资源
-
-需要 Node.js 22.22+ 或 24 LTS、Cloudflare 账号和 Wrangler 登录状态。
-
-```bash
-npm ci --legacy-peer-deps
-npx wrangler login
-npx wrangler d1 create markgleam
-npx wrangler pages project create markgleam --production-branch main
+```sh
+npm run setup
+npm run dev
 ```
 
-新建环境应把新库的 `database_id` 写入对应的 Wrangler 配置。已有库先备份并确认绑定目标，再按顺序执行迁移。
+打开 [编辑器](http://127.0.0.1:5173/) 或 [中文后台](http://127.0.0.1:5173/zh/admin)。首次启动会构建 TenonBox 服务。编辑器支持热更新，修改平台代码或产品配置后使用 `npm run dev -- --rebuild`。开发库位于 `platform/.data/dev`。关闭服务后再换端口或运行完整验收。
 
-```bash
-npm run db:migrate:remote
-```
+1. 在编辑器点登录，填写测试邮箱。本机沙盒在弹窗内显示一次性验证码。空库的首位用户自动成为沙盒管理员。
+2. 从账户菜单进入管理后台，在「商品」中查看 PRO。初始价 USD 15，常规参考价 USD 29。修改目录美元价格后刷新定价页，不需要重新构建。已创建的订单保留原报价。
+3. 用另一个浏览器上下文注册买家，分别访问 `/pricing/`、`/en/pricing/`、`/ja/pricing/`，确认报价一致。选择模拟购买并返回编辑器验证 PRO 导出、品牌署名和预设。
+4. 在管理员「订单」中找到买家订单，确认退款。回到买家页面刷新，检查永久版失效。再通过「用户」赠送限时 PRO，创建会员兑换码并在买家的「订单与兑换码」中领取。检查有效期叠加和单笔撤销。
+5. 买家从「客服工单」提问，管理员在「工单」中回复。在「用户」搜索完整邮箱，可查看会员状态、订单和时间线。停用用户后，原会话应失效。推广与佣金、角色、审批、审计、站点设置、服务和通知投递在相应后台菜单。
 
-在 Pages 项目的 **Custom domains** 中绑定 `markgleam.com`，并将 `www.markgleam.com` 规范化跳转到裸域。
+本机沙盒禁止联系真实商户。生产环境的管理员由已验证的 `ADMIN_EMAIL` 指定，不采用首位用户规则。
 
-## 2. 配置生产变量
+## 2. 打包与自动验收
 
-在 Cloudflare Dashboard 的 **Workers & Pages → markgleam → Settings → Variables and Secrets** 中设置：
-
-- `BETTER_AUTH_SECRET`：至少 32 位的随机密钥，必须使用 Secret 类型。
-- `BETTER_AUTH_URL` 填当前环境的完整源地址，末尾不带斜杠。生产环境用 `https://markgleam.com`，预发布环境用独立固定域名，分别配置 OAuth 回调、D1 与密钥。本地留空时从请求地址推断。
-- `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`。
-- `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`。
-- 邮箱登录使用 Resend。配置 `RESEND_API_KEY` 和 `MAIL_FROM="MarkGleam <noreply@markgleam.com>"`，可选的 `MAIL_REPLY_TO` 默认取 `src/data/policies.json` 里的 `support@markgleam.com`。同一邮箱也要出现在 Creem 商店与收据上。
-- 起步时用根域收发，先验证 `cearl.cc` 和 `markgleam.com`，为下一站留一个槽位。[Resend 官方配额](https://resend.com/docs/knowledge-base/account-quotas-and-limits)为免费团队提供 3 个验证域名、3 个 Inbox，每天 100 封、每月 3,000 封，收发共用。日限额按 UTC 零点重置。给客服 Inbox 设置 `email.received` 提醒，向测试地址发信确认提醒和回复均能收到。提醒接收端单独配置，不要把收件事件发往支付回调。
-- 验证码 5 分钟有效，最多尝试 3 次，验证成功后失效。D1 只存带密钥的限流摘要、计数和过期时间。每个邮箱 55 秒内最多发送 1 次，同一 IP 每分钟最多 6 次。登录校验每分钟每邮箱 5 次、每 IP 15 次。为 `/api/auth/email-otp/send-verification-otp` 和 `/api/auth/sign-in/email-otp` 设置 Cloudflare 边缘限流。出现 `otp_mail_failed` 时按状态码检查域名与团队额度。
-- 测试和生产使用不同的 D1、OAuth 应用、登录密钥与 Creem 配置。测试订单可实际开通测试库的永久权益，切换支付开关不会清除数据库中的测试记录。
-
-本地开发复制 `.dev.vars.example` 为 `.dev.vars`，填入本地值后运行：
-
-```bash
+```sh
+npm run platform:verify
+npm run typecheck:platform
+npm run lint
+npm test
+npm run test:platform
+npm run test:merchant
 npm run build
-npm run db:migrate:local
-npm run pages:dev
+npm run deploy:dry
+npx playwright install chromium
+npm run test:e2e -- --project=chromium
+npm run test:integration
 ```
 
-`.dev.vars` 和 `.wrangler/` 已被 Git 忽略，不能提交真实密钥或本地数据库。
+- `test:platform` 使用 TenonBox 标准商品和多渠道样本，按已启用模块运行。产品本身的配置由 `test:merchant` 和 `test:integration` 验证。
+- `test:merchant` 使用实际商品配置、临时 D1 和正式模式业务规则，替换 Resend 和 Creem 的网络响应，覆盖验证码、渠道限制、跨币种全退和通知乱序。
+- `test:integration` 在独立本机 Worker 和 D1 中跑管理员与买家两个浏览器会话。可用 `MARKGLEAM_NODE_TEST=1 npm run test:integration` 另验 Node 开发服务。已安装本机 Chrome 时可设 `PLAYWRIGHT_CHANNEL=chrome`。
+- `npm run build` 校验静态页，生成平台 Worker，再装配为 `platform/.output-worker/server/wrangler.json`。只部署此配置。单独上传 `dist/` 会缺少账户 API 和运营后台。
+- `npm run preview` 在本机用完整 Worker 和沙盒 D1 预演。不要在可被公网访问的环境开启 `TENON_SANDBOX`。
 
-## 3. OAuth 回调地址
+## 3. 生产资源与绑定
 
-Google OAuth Web 应用添加：
+1. 在 Cloudflare 创建全新的 D1，名称 `markgleam`，绑定名 `DB`。将数据库 UUID 作为构建环境变量 `MARKGLEAM_D1_ID`。首次连接时由 TenonBox 的 D1 初始化和迁移程序创建数据结构，拒绝混用沙盒与正式库。无需运行旧站 SQL。后续升级前使用 D1 Time Travel 或导出保留恢复点。
+2. 部署目标为 `markgleam` Worker。构建时自动保留 `ASSETS` 和每分钟一次的定时任务。工单附件、头像需要额外的私有 R2 桶时，在部署配置中加入 `TICKET_FILES`，禁止公开访问。详见 [TenonBox 部署指南](../platform/docs/deployment.md)。
+3. 准备独立的预发布域名、D1 和商户测试凭据。预发布与生产各自使用独立 Worker 名、部署配置和认证回调。下文的默认发布命令指向生产 Worker。
+4. 在 Cloudflare 控制台管理运行时变量与 Secrets。首次创建 Worker 时先通过受限测试入口完成配置。在验证通过前保留原静态站的域名指向。
 
-```text
-https://markgleam.com/api/auth/callback/google
-http://localhost:8788/api/auth/callback/google
-```
-
-GitHub OAuth App 的 callback URL 使用：
-
-```text
-https://markgleam.com/api/auth/callback/github
-```
-
-本地联调 GitHub 时建议单独创建一个开发 OAuth App，回调地址为：
-
-```text
-http://localhost:8788/api/auth/callback/github
-```
-
-## 4. Creem 一次性结账
-
-新订单只通过 Creem（Merchant of Record）收款。中英日界面共用 `src/config/prices.json` 中的美元商品，首发价 USD 15，常规价 USD 29。金额按美分存储。税费及买家实际支付币种由收银台展示。早鸟期未设自动截止时间，改价前核对未完成订单并同步静态页。Stripe、支付宝和微信的历史订单仍可在原渠道配置有效时查单、关单或处理回执，不能新建直连订单。
-
-### 配置与审核
-
-| 环境变量 | 设置 |
+| 变量 | 用途 |
 | --- | --- |
-| `PAYMENT_TEST_MODE` | 预发布填 `true`，正式收款填 `false`。留空时关闭新单 |
-| `CREEM_API_KEY` | 与当前环境、商店对应的服务端 API 密钥 |
-| `CREEM_PRODUCT_ID` | 对应环境的美元一次性商品 ID，使用 `custom_price`，单件销售，不用订阅与折扣 |
-| `CREEM_WEBHOOK_SECRET` | 当前环境 Webhook 的签名密钥，不与 API 密钥混用 |
+| `APP_URL` | 正式站填写 `https://markgleam.com`，不带路径。如额外设置 `BETTER_AUTH_URL`，两者须同源 |
+| `BETTER_AUTH_SECRET` | 独立生成的高熵密钥，至少 32 字符。更换后旧会话失效 |
+| `ADMIN_EMAIL` | 实际由运营者控制的邮箱，首次验证登录后进入后台 |
+| `TENON_SANDBOX` | 正式与预发布均关闭或留空 |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | Google OAuth Web 客户端 |
+| `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | GitHub OAuth App |
+| `RESEND_API_KEY`、`EMAIL_FROM`、`EMAIL_REPLY_TO` | 发信密钥、`MarkGleam <noreply@markgleam.com>`、`support@markgleam.com` |
+| `CREEM_API_KEY`、`CREEM_WEBHOOK_SECRET` | 同一商户环境的 API 密钥与通知签名密钥 |
+| `CREEM_PRODUCTS` | JSON 字符串 `{"pro-lifetime":"prod_实际商品编号"}`。保持本地商品编号不变 |
+| `PAYMENT_TEST_MODE` | 商户测试用 `true`，正式用 `false`。切换时连同密钥、商品和通知配置一起核对 |
 
-1. 预发布使用测试商品和独立 Webhook，订阅 `checkout.completed`、`refund.created`。回调地址用预发布源地址加 `/api/payments/creem/webhook`。先验证成功付款、重复回执、付款处理中、部分与全额退款。
-2. 按 [Creem 审核清单](https://docs.creem.io/merchant-of-record/account-reviews/account-reviews) 访问自有域名，检查工具、定价、政策页和客服邮箱。`pages.dev` 适合测试，无法替代提交审核的自有域名。审核期间生产站可不配收款密钥。平台可能用全额折扣试购，当前仅自动交付足额订单，审核需要 PRO 时预先协调测试访问。
-3. 在 Creem 完成个人资料、身份和收款账户审核，按实际获批渠道配置结算。正式 Webhook 使用 `https://markgleam.com/api/payments/creem/webhook`。在生产库确认无测试订单后使用正式商品、密钥、签名密钥并启用正式模式。
+涉及密钥的值只保存到 Cloudflare Secrets。第三方凭据未配置时相应功能关闭。可选的后台凭据管理见 [配置金库](../platform/docs/settings.md)，站点所有者需有本地密码并完成邮箱验证。
 
-### 付款、撤权与排查
+## 4. 登录与邮件
 
-- `POST /api/payments/creem/session` 校验同源登录会话、报价、商品和环境，只用已验证的账号邮箱预填收银台。浏览器回跳只触发查单，URL 中的金额和成功标志不作为开通依据。
-- `POST /api/payments/creem/verify` 和 `POST /api/payments/creem/cancel` 只接收本站订单号 `orderId`，由服务端根据原始绑定查单。`processing` 时保留订单，暂不允许取消和重复下单。已有 Creem 会话的过期状态以渠道为准。用户取消未付订单只关闭本站记录，旧支付链接可能仍有效，须弃用。若迟到付款导致重复扣款，按交易号核实并退回多收的一笔。
-- [Creem 回执](https://docs.creem.io/code/webhooks) 使用原始请求体和 `creem-signature` 做 HMAC-SHA256 验签。商品报价与订单用 USD 核对，交易和退款按订单换汇快照的实付币种核对，禁止用实时汇率倒推。
-- 部分退款保留权益。全额退款只撤销该笔订单的授权。先到的全额退款如含完整会话与交易绑定，会直接记入退款终态。缺失、错序或异常通知须核对商户后台原交易并重放，按 `payment_failed`、`requestId` 与渠道状态查日志，避免复制完整支付链接、回调原文或密钥。
-- 升级前备份 D1，按序执行 `0001` 至 `0004`，核对订单数、交易号与历史权益。删除账号需确认邮箱并处理未完成订单，保留解除关联后的交易记录。
+Google 和 GitHub 分别登记下列授权回调，测试域名使用独立应用。
 
-### 售后与政策页面
+```text
+https://markgleam.com/api/identity/callback/google
+https://markgleam.com/api/identity/callback/github
+```
 
-`src/data/policies.json` 维护三语公开文案及客服邮箱，入口为 `/privacy/`、`/terms/` 和 `/refund-policy/`，英文与日文分别加 `/en` 和 `/ja` 前缀。首次购买 14 天内可申请全额退款，按邮件发出时间核对。重复扣款、权益未交付和核心功能异常可另行核查。客服通过购买邮箱及订单号或凭证核实原单，在商户后台操作，并核对回执与权益撤销。删除账号不会触发退款。
+浏览器从 `/api/auth/oauth/google` 和 `/api/auth/oauth/github` 启动授权。确认登录前后的语言和页面一致。账户、工单与管理页面提供中英文，日文编辑器链接到英文账户页。
 
-上线前配置 `support@markgleam.com` 收发和转发，核对运营主体、目标市场披露要求与记录保留期限。为实际发信域配置 SPF、DKIM 和 DMARC，分别测试 Gmail、QQ 和 163 邮箱的收件箱、垃圾箱与回复路径。
+Resend 绑定 `markgleam.com` 根域名，核对 SPF、DKIM、DMARC 和收信 MX。客服邮箱用于回复、退款及隐私请求，开启收件提醒，检查 `email.received` 和账户实时配额。用 Gmail、QQ、163 分别测试验证码收发及回复地址。
 
-## 5. GitHub Actions
+验证码发送和验证使用 `/api/auth/otp/send`、`/api/auth/otp/verify`。同一邮箱冷却 55 秒，六位码五分钟有效，最多尝试三次。生产响应不得包含 `previewCode`。检查发信失败日志 `otp_mail_failed`。自助删号要求本人在最近 15 分钟内登录并确认邮箱，待付订单、未结提现和管理权限须先处理。
 
-仓库的 `.github/workflows/pages.yml` 会先运行 lint、单元测试、Chromium 端到端测试、前端构建和 Worker 类型检查，再迁移 D1 并发布 Pages。仓库 Secrets 需要配置：
+## 5. Creem 与售后
 
-- `CLOUDFLARE_API_TOKEN`：至少包含 Pages 编辑和 D1 编辑权限。
-- `CLOUDFLARE_ACCOUNT_ID`。
+在 Creem 创建 USD 一次性商品，启用自定义价格，关闭商户端额外折扣。促销码由平台后台创建，按服务端核对的折后价格下单。Webhook 指向 `https://markgleam.com/api/payments/creem/webhook`，订阅 `checkout.completed` 和 `refund.created`。正式开启前应在测试商户完成以下验收。
 
-Better Auth 与 OAuth 密钥保存在 Cloudflare，不放在 GitHub Actions 中。
+- 核对站内价、收银台商品、税费和预填邮箱。用户切换语言不改变商品币种。回跳不直接开通权益，站内订单与渠道查单或验签通知匹配后才开通。
+- 对同一账号重复点击购买，确认复用待付订单。处理中仅可查单。Creem 无远程关单能力，取消只关闭本地待付订单，需关闭原收银台并丢弃链接。迟到的已验证付款仍记账。
+- 在后台按订单号查询，核实原交易后发起全额退款。若响应中断，使用复查功能，避免再次向商户退款。按买家实付币种核对累计退款，全退撤销该笔永久权益，部分退款保留权益。早于付款送达的全退事件不能触发发权。独立赠送或兑换的有效期不受影响。
+- 买家通过工单或 `support@markgleam.com` 提供订单号或付款凭证。按站点公布的[退款政策](https://markgleam.com/refund-policy/)办理。不要索取银行卡、密码、验证码或文稿。拒付和争议由商户人工处理。
 
-## 6. 上线核验
+## 6. 发布与回退
 
-1. 在隔离环境执行 `npm run typecheck:worker`、`npm test`、`npm run build` 和 `npm run test:e2e -- --project=chromium`。本地支付测试使用临时 SQLite 数据、签名样本与模拟的服务商响应。
-2. 验证 `/api/config` 仅返回可用渠道开关。匿名 `/api/me` 应返回空账号，未登录或跨站的结账请求应被拒绝。验证 OAuth 回跳保留原语言，真实邮箱验证码可送达并只能使用一次。
-3. 在 Creem 测试环境完成上述支付验收，核对 D1 的订单和权益。正式审核通过并配置正式凭据后，再授权执行一笔实付与原路退款验收。
-4. 用测试账号对比预览、图片、批量 ZIP 和 PDF，检查退出登录后导出恢复 MarkGleam 署名，预设与文稿未上传。核对三种语言的价格、币种与支付页一致。
+[GitHub Actions](../.github/workflows/worker.yml) 在提交和拉取请求时只验证。生产发布需在 GitHub 的 production 环境配置变量 `MARKGLEAM_D1_ID` 及 Secrets `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`，再从 main 手动执行工作流并选择发布。运行时 Secrets 仍在 Cloudflare 维护。
+
+本地发布时，在已授权的终端设置相同变量，先运行 `npm run build` 和 `npm run deploy:dry`，确认目标、D1 与资源绑定后再执行 `npm run deploy`。若后续增加 R2 等绑定，请将绑定同时写进构建配置。仅在准备好正式切换时绑定 `markgleam.com`，将 www 规范化到裸域并检查三语页面、OAuth、回调、工单、后台与定时任务。
+
+首次切换如遇故障，先暂停新支付并保留通知入口，恢复原静态站路由。后续发布可回退到上一 Worker 版本。已有真实订单后，恢复数据库前须先核对回退点之后的商户交易。
+
+## 7. 升级模板
+
+从 MarkGleam 根目录使用同一台机器上的发行源。先在干净工作区查看计划与冲突，确认后再应用。保留 `platform/.tenonbox.json`，不要手改指纹。
+
+```sh
+node ../TenonBox/cli/tenonbox.mjs upgrade plan --dir platform
+node ../TenonBox/cli/tenonbox.mjs upgrade apply --dir platform
+node ../TenonBox/cli/tenonbox.mjs upgrade verify --dir platform
+npm ci --prefix platform
+```
+
+产品专属测试放在 `platform/tests/markgleam.test.ts` 和 `tests/instance/`。通用能力优先在 TenonBox 修改、验证，再由 CLI 升级到本实例。升级后重跑第 2 节的检查。

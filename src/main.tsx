@@ -42,4 +42,24 @@ createRoot(root).render(
   </StrictMode>,
 )
 
-if (!page) scheduleAnalytics()
+if (!page) {
+  scheduleAnalytics()
+  const event = /^\/(?:en\/|ja\/)?pricing\/$/.test(path)
+    ? 'public_pricing'
+    : /^\/(?:en\/|ja\/)?$/.test(path)
+      ? 'public_home'
+      : null
+  if (
+    event &&
+    !(navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl
+  ) {
+    void fetch('/api/events', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event }),
+      credentials: 'same-origin',
+      referrerPolicy: 'no-referrer',
+      keepalive: true,
+    }).catch(() => {})
+  }
+}

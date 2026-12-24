@@ -1,3 +1,4 @@
+import { useAccount } from './AccountProvider'
 import { Check } from 'lucide-react'
 import { offer, pricingPath } from '../config/pricing'
 import pricing from '../data/pricing.json'
@@ -18,7 +19,8 @@ export function ProDialog({
 }) {
   const locale = useAppStore((s) => s.locale)
   const l = localize(locale)
-  const { currency, price } = offer()
+  const { plan } = useAccount()
+  const { currency, price } = offer(plan?.price)
   return (
     <Modal title="MarkGleam PRO" onClose={onClose} closeLabel={t(locale, 'close')} compact>
       <div className="pro-details">
@@ -40,7 +42,13 @@ export function ProDialog({
           ))}
         </ul>
         <a className="primary-button" href={pricingPath(locale)}>
-          {l('查看永久版', 'Explore lifetime access', '買い切り版を見る')} · {currency} {price}
+          {l('查看永久版', 'Explore lifetime access', '買い切り版を見る')}
+          {plan && (
+            <>
+              {' '}
+              · {currency} {price}
+            </>
+          )}
         </a>
         {preview && (
           <button

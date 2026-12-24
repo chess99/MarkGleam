@@ -17,12 +17,12 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 4327 --strictPort',
+    command: 'npm run dev:editor -- --host 127.0.0.1 --port 4327 --strictPort',
     url: 'http://127.0.0.1:4327',
     reuseExistingServer: false,
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], channel:process.env.PLAYWRIGHT_CHANNEL || undefined } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],

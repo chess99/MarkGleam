@@ -1,0 +1,63 @@
+name: Verify MarkGleam and deploy Worker
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "验证通过后发布至 markgleam Worker"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: markgleam-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            platform/package-lock.json
+      - run: npm run setup
+      - run: npm run platform:verify
+      - run: npm run typecheck:platform
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:platform
+      - run: npm run test:merchant
+      - run: npm run build
+      - run: npm run deploy:dry
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --project=chromium
+      - run: npm run test:integration
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      MARKGLEAM_D1_ID: ${{ vars.MARKGLEAM_D1_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - run: npm run setup
+      - run: npm run build
+      - run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

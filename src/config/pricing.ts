@@ -1,11 +1,15 @@
-import prices from './prices.json'
+import product from '../../platform/src/product.json'
 import type { Locale } from '../types'
 
-export type Provider = 'creem' | 'stripe' | 'wechat' | 'alipay'
 export const pricingPath = (locale: Locale) =>
   locale === 'zh-CN' ? '/pricing/' : `/${locale}/pricing/`
-export const offer = () => {
-  const currency = 'USD' as const
-  const { amount, standard, symbol } = prices[currency]
-  return { currency, amount, price: symbol + amount / 100, regular: symbol + standard / 100 }
+export const offer = (amount = product.lifetime.price) => {
+  const standard = product.lifetime.regular
+  const dollars = (cents: number) => '$' + (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)
+  return {
+    currency: 'USD',
+    amount,
+    price: dollars(amount),
+    regular: amount < standard ? dollars(standard) : '',
+  }
 }

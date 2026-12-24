@@ -21,20 +21,27 @@
 
 ## 本地开发
 
-建议使用 Node.js 22.22+ 或 24 LTS，服务端测试依赖 node:sqlite。
+使用 Node.js 22.22+（22 LTS）或 24.12+。编辑器和 TenonBox 实例分别锁定依赖。
 
 ```bash
-npm install
+npm run setup
 npm run dev
 ```
 
-常用检查：
+本机访问 `http://127.0.0.1:5173/`。使用邮箱验证码创建账户，沙盒验证码显示在当前页面。第一个账户是本机管理员，可从账户菜单进入管理后台，也可直接访问 `/zh/admin`。用第二个浏览器会话验证普通用户购买与客服流程。改动平台源码后运行 `npm run dev -- --rebuild`。
+
+常用检查包括以下命令。
 
 ```bash
 npm run lint
 npm test
+npm run typecheck:platform
+npm run test:platform
+npm run test:merchant
 npm run build
-npm run test:e2e
+npm run deploy:dry
+npm run test:e2e -- --project=chromium
+npm run test:integration
 ```
 
 首次运行端到端测试前，需要安装 Playwright 浏览器：
@@ -43,7 +50,7 @@ npm run test:e2e
 npx playwright install chromium firefox webkit
 ```
 
-端到端测试使用独占端口启动本地服务，不会复用其他项目的开发服务器。正式发布前的测试范围、人工体验结果和剩余风险记录在 [发布质量审计](./docs/release-quality-audit.md)。GitHub Pages 工作流也会在部署前运行 Chromium 端到端测试。
+端到端测试使用独占端口启动本地服务，不会复用其他项目的开发服务器。正式发布前的测试范围、人工体验结果和剩余风险记录在 [发布质量审计](./docs/release-quality-audit.md)。CI 另行启动实际 Worker 和临时 D1 核对买家与管理员之间的操作。
 
 ## 浏览器限制
 
@@ -70,17 +77,11 @@ PRO 永久版由 Creem 一次性收款，三种界面语言均显示美元标价
 
 [隐私政策](https://markgleam.com/privacy/) · [服务条款](https://markgleam.com/terms/) · [退款政策](https://markgleam.com/refund-policy/)
 
-## Cloudflare Pages 部署
+## TenonBox 与 Cloudflare Workers
 
-支付、会员与登录接口使用 Cloudflare Pages Functions，数据存储于 D1；完整配置步骤见 [Cloudflare 部署说明](./docs/cloudflare-deployment.md)。仓库内置 GitHub Actions 工作流，在测试通过后通过 Wrangler 发布到 Cloudflare Pages。
+`platform/` 是通过 TenonBox CLI 创建的完整 Start 实例，包含受管源码、版本清单、权限、Better Auth、运营后台、订单、售后和数据库。产品配置位于 [product.json](platform/src/product.json)。本站启用计费、客服、推广与代理管理。AI、博客和付费收录已安装并停用。编辑器使用 `/api/access` 读取当前账户、报价和权益，所有业务写入均走 TenonBox。
 
-Vite 使用根路径资源，生产站应部署在域名根目录。当前 canonical、静态工具页和 sitemap 都指向：
-
-- `https://markgleam.com/`
-
-如果改用 `https://chess99.github.io/markdown-to-image/` 这类项目子路径，需要同时调整 Vite `base`、canonical、sitemap 和静态页生成逻辑，不能直接复用当前构建产物。
-
-生产域名为 `markgleam.com`。旧域名跳转和 `www` 域名规范化需要在 Cloudflare 中配置。
+`npm run build` 将三语工具和平台组装到同一 Worker。部署入口、D1 绑定、邮件、OAuth、Creem 与升级步骤见 [Cloudflare 部署与上线验收](docs/cloudflare-deployment.md)。生产域名为 `https://markgleam.com/`。GitHub Actions 默认只做验证，正式发布需手动触发。
 
 ## 访问统计
 
@@ -101,7 +102,7 @@ GA4 沿用迁移前的数据流以保留历史连续性；百度统计使用 `ma
 
 ## 隐私
 
-MarkGleam 不上传文档内容。Markdown、本地图片、字体、文件名和导出文件仍只在浏览器本地处理；服务器保存账号、登录会话、会员权益、订单及注册事件。邮件服务商处理登录邮箱和验证码，支付服务商处理结账及回执。用户可以在账号菜单退出登录或永久删除账号。删除时解除订单和账号的关联，保留退款及对账所需的交易记录。生产站点还会向 Google Analytics 与百度统计发送页面访问和不含内容的功能/导出事件；使用远程图片链接时，浏览器会直接向图片原地址发起请求。
+MarkGleam 不上传文档内容。Markdown、本地图片、字体、文件名和导出文件仍只在浏览器本地处理；服务器保存账号、登录会话、会员权益、订单及注册事件。邮件服务商处理登录邮箱和验证码，支付服务商处理结账及回执。用户可以在账号菜单退出登录或永久删除账号。删除时移除登录身份，匿名化账务主体，保留退款及对账所需的交易记录。生产站点还会向 Google Analytics 与百度统计发送页面访问和不含内容的功能/导出事件；使用远程图片链接时，浏览器会直接向图片原地址发起请求。
 
 ## PDF 与打印
 
@@ -125,7 +126,7 @@ MarkGleam 名称、Logo、产品标识及其他品牌资产不随源代码授权
 
 ## English
 
-MarkGleam is a local-first workspace for turning Markdown, code, diagrams and formulas into share-ready visuals. PRO Lifetime adds custom signatures, reusable presets, eight creator themes, gradients and branded PDF covers. Documents and exports stay in your browser. Run `npm install && npm run dev` to start.
+MarkGleam is a local-first workspace for turning Markdown, code, diagrams and formulas into share-ready visuals. PRO Lifetime adds custom signatures, reusable presets, eight creator themes, gradients and branded PDF covers. Documents and exports stay in your browser. Run `npm run setup && npm run dev` to start.
 
 ## License
 
