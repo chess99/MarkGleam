@@ -8,7 +8,11 @@ export interface Env {
   GITHUB_CLIENT_SECRET?: string
   RESEND_API_KEY?: string
   MAIL_FROM?: string
+  MAIL_REPLY_TO?: string
   PAYMENT_TEST_MODE?: string
+  CREEM_API_KEY?: string
+  CREEM_WEBHOOK_SECRET?: string
+  CREEM_PRODUCT_ID?: string
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
   ALIPAY_APP_ID?: string

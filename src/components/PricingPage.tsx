@@ -75,14 +75,15 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
   const pending =
     order?.status === 'confirming' || (order?.status === 'pending' && order.expiresAt > now)
   const { currency, price } = offer(locale)
-  const channels: Provider[] = currency === 'USD' ? ['stripe'] : ['alipay', 'wechat']
+  const channels: Provider[] = currency === 'USD' ? ['creem', 'stripe'] : ['alipay', 'wechat']
   const available = channels.filter(
     (channel) => config.payments[channel] && (!pending || channel === order.provider),
   )
   const returning = query.has('checkout') && !query.has('cancel')
   const watching = pending && user ? order.id : ''
   const paidAwaiting = pending && (waiting === order.id || order.status === 'confirming')
-  const differentDevice = pending && order.provider !== 'stripe' && order.mode !== checkoutMode()
+  const differentDevice =
+    pending && order.provider !== 'stripe' && order.provider !== 'creem' && order.mode !== checkoutMode()
   const refreshButton = (
     <button className="asset-button" disabled={busy} onClick={() => void check()}>
       <RefreshCw size={14} />
@@ -271,7 +272,7 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
             'USD checkout is currently unavailable.',
             '現在、米ドル決済は利用できません。',
           )}{' '}
-          {currency === 'CNY' && config.payments.stripe && (
+          {currency === 'CNY' && (config.payments.creem || config.payments.stripe) && (
             <a href="/en/pricing/">使用美元支付 · USD {offer('en').price}</a>
           )}
         </p>
@@ -295,7 +296,11 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
                   ? '支付宝'
                   : channel === 'wechat'
                     ? '微信支付'
-                    : l('购买', 'Pay', '購入')}{' '}
+                    : available.length > 1 && channel === 'creem'
+                      ? 'Creem'
+                      : available.length > 1 && channel === 'stripe'
+                        ? 'Stripe'
+                        : l('购买', 'Pay', '購入')}{' '}
             {!busy && price}
           </button>
         ))

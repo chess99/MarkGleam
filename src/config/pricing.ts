@@ -1,7 +1,7 @@
 import prices from './prices.json'
 import type { Locale } from '../types'
 
-export type Provider = 'stripe' | 'wechat' | 'alipay'
+export type Provider = 'creem' | 'stripe' | 'wechat' | 'alipay'
 export const pricingPath = (locale: Locale) =>
   locale === 'zh-CN' ? '/pricing/' : `/${locale}/pricing/`
 export const offer = (locale: Locale) => {

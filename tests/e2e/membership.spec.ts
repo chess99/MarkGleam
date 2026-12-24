@@ -328,3 +328,48 @@ test('timed-out QR polling offers a manual check inside the dialog', async ({ pa
   await expect(qr.getByText(/自动查询已暂停/)).toBeVisible()
   await expect(qr.getByRole('button', { name: '刷新状态' })).toBeEnabled()
 })
+
+test('Creem-only USD checkout posts to Creem and CNY page links to USD fallback', async ({
+  page,
+}) => {
+  await page.route('**/api/config', (route) =>
+    route.fulfill({
+      json: {
+        authProviders: { google: true, github: true, email: true },
+        payments: { creem: true, stripe: false, alipay: false, wechat: false },
+      },
+    }),
+  )
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ json: { user, membership: { plan: 'free', expiresAt: null } } }),
+  )
+  await page.route('**/api/payments/creem/session', (route) =>
+    route.fulfill({ status: 503, json: { error: 'payment_failed' } }),
+  )
+  await page.goto('/pricing/')
+  await expect(page.getByRole('link', { name: /使用美元支付 · USD \$15/ })).toBeVisible()
+  await page.goto('/en/pricing/')
+  const req = page.waitForRequest('**/api/payments/creem/session')
+  await page.getByRole('button', { name: 'Pay $15' }).click()
+  expect((await req).postDataJSON()).toMatchObject({ amount: 1500, currency: 'USD', locale: 'en' })
+})
+
+test('standalone policy page preserves dark appearance and signing into PRO hides preview exit', async ({
+  page,
+}) => {
+  await mock(page, 'free')
+  await page.goto('/en/')
+  await page.getByRole('button', { name: 'Switch to dark interface' }).click()
+  await page.goto('/en/privacy/')
+  await expect(page.locator('html')).toHaveAttribute('data-appearance', 'dark')
+
+  await page.goto('/en/')
+  await page.getByRole('button', { name: 'Editorial', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Exit PRO preview' })).toBeVisible()
+
+  await page.route('**/api/me', (route) =>
+    route.fulfill({ json: { user, membership: { plan: 'pro', expiresAt: null } } }),
+  )
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('button', { name: 'Exit PRO preview' })).toHaveCount(0)
+})

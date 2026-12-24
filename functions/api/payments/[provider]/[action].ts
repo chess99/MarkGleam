@@ -6,7 +6,14 @@ import { ensure, object } from '../../../../worker/tenon/http'
 export async function onRequestPost({ env, request, params }: PagesContext) {
   const { provider, action } = params
   try {
-    ensure(provider === 'stripe' || provider === 'alipay' || provider === 'wechat', 'channel', 404)
+    ensure(
+      provider === 'creem' ||
+        provider === 'stripe' ||
+        provider === 'alipay' ||
+        provider === 'wechat',
+      'channel',
+      404,
+    )
     ensure(channels(env)[provider], 'unavailable', 503)
     if (action === 'webhook') {
       await settle(env, request, provider)
@@ -68,7 +75,7 @@ export async function onRequestPost({ env, request, params }: PagesContext) {
           status,
           code,
           upstreamStatus: failure.upstreamStatus,
-          provider: ['stripe', 'wechat', 'alipay'].includes(String(provider))
+          provider: ['creem', 'stripe', 'wechat', 'alipay'].includes(String(provider))
             ? provider
             : undefined,
           action: ['session', 'cancel', 'verify', 'webhook'].includes(String(action))

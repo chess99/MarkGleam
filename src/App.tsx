@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react'
 import { AccountMenu } from './components/AccountMenu'
+import { useAccount } from './components/AccountProvider'
 import { pricingPath } from './config/pricing'
 import pricing from './data/pricing.json'
 import { EditorPane } from './components/EditorPane'
@@ -105,7 +106,8 @@ function App() {
     pricingLocale ?? (resolvedPage && window.location.pathname !== '/'
       ? resolvedPage.locale
       : storedLocale)
-  const previewing = useStylePreview(previewActive)
+  const { membership } = useAccount()
+  const previewing = useStylePreview(previewActive) && membership?.plan !== 'pro'
   const markdown = useAppStore((state) => state.markdown)
   const inputKind = useAppStore((state) => state.inputKind)
   const appearance = useAppStore((state) => state.appearance)

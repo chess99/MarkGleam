@@ -1,3 +1,4 @@
+import policy from '../src/data/policies.json'
 import { limitOtp } from './otp'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { emailOTP } from 'better-auth/plugins/email-otp'
@@ -62,6 +63,7 @@ export const getAuth = (env: Env, request: Request) => {
               allowedAttempts: 3,
               async sendVerificationOTP({ email, otp, type }) {
                 if (type !== 'sign-in') throw new Error('Unsupported OTP purpose')
+                const replyTo = env.MAIL_REPLY_TO?.trim() || policy.email
                 const response = await fetch('https://api.resend.com/emails', {
                   method: 'POST',
                   headers: {
@@ -70,6 +72,7 @@ export const getAuth = (env: Env, request: Request) => {
                   },
                   body: JSON.stringify({
                     from: env.MAIL_FROM,
+                    ...(replyTo ? { reply_to: replyTo } : {}),
                     to: [email],
                     subject: 'MarkGleam · Sign-in code / 登录验证码 / ログインコード',
                     text:
@@ -79,7 +82,10 @@ export const getAuth = (env: Env, request: Request) => {
                   }),
                   signal: AbortSignal.timeout(10000),
                 })
-                if (!response.ok) throw new Error('Email delivery failed')
+                if (!response.ok) {
+                  console.error(JSON.stringify({ event: 'otp_mail_failed', status: response.status }))
+                  throw new Error('Email delivery failed')
+                }
               },
             }),
           ]

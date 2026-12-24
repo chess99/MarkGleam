@@ -42,7 +42,7 @@ npm run db:migrate:remote
 - `BETTER_AUTH_URL` 填当前环境的完整源地址，末尾不带斜杠。生产环境用 `https://markgleam.com`，预发布环境用独立固定域名，分别配置 OAuth 回调、D1 与密钥。本地留空时从请求地址推断。
 - `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`。
 - `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`。
-- 邮箱登录需在 Resend 验证发件域名，配置 `RESEND_API_KEY` 和 `MAIL_FROM`。验证码 5 分钟有效，最多尝试 3 次，验证成功立即失效。D1 每 60 秒限制同一邮箱发送 1 次、同一 IP 发送 6 次，登录校验分别限制 5 次和 15 次。限流表只存带服务端密钥的摘要、计数和过期时间。在 Cloudflare 边缘另为 `/api/auth/email-otp/send-verification-otp` 和 `/api/auth/sign-in/email-otp` 配置 Cloudflare 限流，控制跨实例请求与发信费用。
+- 邮箱登录需在 Resend 验证发件域名，配置 `RESEND_API_KEY`、`MAIL_FROM` 及可选的 `MAIL_REPLY_TO`（默认回退到公开客服邮箱 `support@markgleam.com`）。Resend 免费版含 3 个自定义域名、3 个 Inboxes 和每日 100 封（收发共用，含垃圾邮件）额度，根域与 `mail.` 子域分别计为 1 个域名；起步阶段建议直接用根域收发，不拆 `mail.` 子域。使用 Resend Inboxes 时没有官方手机 App，建议配置 `email.received` Webhook 推送新邮件提醒，避免漏看付款或退款求助。验证码 5 分钟有效，最多尝试 3 次，验证成功立即失效。D1 限流表只存带服务端密钥的摘要、计数和过期时间（同一邮箱每 55 秒限制发送 1 次以避开前端 60 秒倒计时边界抖动、同一 IP 每 60 秒发送 6 次，登录校验每 60 秒分别限制 5 次和 15 次）。在 Cloudflare 边缘可另为 `/api/auth/email-otp/send-verification-otp` 和 `/api/auth/sign-in/email-otp` 配置限流，控制跨实例请求与发信费用。
 - 收款参数见下文。预发布和本地测试采用独立的测试密钥与数据库。没有配置完整的渠道不在界面展示。
 
 本地开发复制 `.dev.vars.example` 为 `.dev.vars`，填入本地值后运行：
@@ -84,11 +84,13 @@ MarkGleam 沿用 Pages Functions、Better Auth 和 D1，移植了 TenonBox 的�
 
 | 渠道 | 环境变量 | 服务商接收地址 |
 | --- | --- | --- |
+| Creem（MoR，个人出海推荐） | `CREEM_API_KEY`、`CREEM_WEBHOOK_SECRET`、`CREEM_PRODUCT_ID` | `/api/payments/creem/webhook` |
 | Stripe Checkout | `STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET` | `/api/payments/stripe/webhook` |
 | 支付宝 | `ALIPAY_APP_ID`、`ALIPAY_SELLER_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY` | `/api/payments/alipay/webhook` |
 | 微信支付 | `WECHAT_APP_ID`、`WECHAT_MCH_ID`、`WECHAT_PRIVATE_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PUBLIC_KEY_ID`、`WECHAT_PUBLIC_KEY`、`WECHAT_API_V3_KEY` | `/api/payments/wechat/webhook` |
 
-- `PAYMENT_TEST_MODE=true` 只启用 Stripe 测试密钥，`false` 启用配置完整的正式渠道，未设置时全部关闭。生产必须使用 HTTPS。密钥仅放在服务端，预览域名不共用生产密钥。配置中每个回调路径前均需加上对应环境的源地址。
+- `PAYMENT_TEST_MODE=true` 启用测试模式（Creem 测试网关与 Stripe 测试密钥），`false` 启用配置完整的正式渠道，未设置时全部关闭。生产必须使用 HTTPS。密钥仅放在服务端，预览域名不共用生产密钥。配置中每个回调路径前均需加上对应环境的源地址。
+- Creem 为 MoR（记录商户）渠道，支持大陆个人 KYC，适合暂无海外公司或国内营业执照的独立开发者先行上线美元收款。创建一次性 USD 商品并将商品 ID 填入 `CREEM_PRODUCT_ID`；结账时会以 `custom_price` 传入服务端报价并预填已验证的客户邮箱。Webhook 订阅 `checkout.completed` 和 `refund.created`，校验 `creem-signature` HMAC-SHA256 签名。Creem 暂无远程关单接口，取消待付款订单前会先主动查单确认未支付，仅关闭本地订单；延迟到达的已验证付款回调仍会被正常记账并发放权益。
 - Stripe 使用直连商户的美元银行卡一次性付款。配置 API 版本 2024-06-20，关闭货币自适应、折扣和自动税费差额。订阅 `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`refund.created`、`refund.updated`。服务端需要创建、读取和关闭 Checkout Session 及读取 PaymentIntent、Charge 的权限。Stripe 预填已验证的账号邮箱，结账使用下单时的英文或日文。回跳或手动刷新会查询当前账号在 D1 绑定的原会话，核对金额、币种、订单、扣款与退款状态。
 - 支付宝使用普通公钥模式，签约电脑网站和手机网站支付。微信直连商户需开通 Native 和 H5，配置 H5 域名与退款通知地址。H5 下单读取 Cloudflare 提供的客户端 IP，微信内置浏览器 JSAPI 暂不支持。两个渠道使用 RSA-2048，应用或商户私钥为 PKCS#8，平台公钥为 SPKI。微信 API v3 密钥为 32 字节，商户证书序列号和平台公钥 ID 分别配置。国内渠道使用正式网关，启用后会发生真实交易。
 - 结账端点 `POST /api/payments/{provider}/session` 验证同源登录会话，按语言核价并锁定渠道。待付款期内复用原单，Stripe 60 分钟，人民币支付 30 分钟。同一订单交易标识唯一，D1 在订单状态变更时原子发放或撤销该笔永久权益。浏览器回跳参数不能开通会员。

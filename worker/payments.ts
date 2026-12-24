@@ -3,14 +3,20 @@ import type { Locale } from '../src/types'
 import type { Env } from './env'
 import { alipay, aliNotice, wechat, wxNotice } from './tenon/domestic'
 import { closeDomestic, domesticStatus, type CheckResult } from './tenon/checkout-status'
+import { creem, creemNotice, lookupCreem } from './tenon/creem'
 import { expireStripe, lookupStripe, stripe, stripeNotice } from './tenon/stripe'
 import { paymentQR } from './tenon/qr'
 import { ensure, https, string } from './tenon/http'
+
+const isUsd = (provider: Provider) => provider === 'stripe' || provider === 'creem'
 
 export function channels(env: Env): Record<Provider, boolean> {
   const test = env.PAYMENT_TEST_MODE === 'true'
   const live = env.PAYMENT_TEST_MODE === 'false'
   return {
+    creem: Boolean(
+      (test || live) && env.CREEM_API_KEY && env.CREEM_WEBHOOK_SECRET && env.CREEM_PRODUCT_ID,
+    ),
     stripe: Boolean(
       env.STRIPE_WEBHOOK_SECRET &&
       env.STRIPE_SECRET_KEY?.startsWith(test ? 'sk_test_' : 'sk_live_') &&
@@ -65,7 +71,7 @@ export async function checkout(
   ensure(mode === 'pc' || mode === 'h5', 'mode', 400)
   const { currency, amount } = offer(locale)
   ensure(
-    (provider === 'stripe') === (currency === 'USD') &&
+    isUsd(provider) === (currency === 'USD') &&
       input.amount === amount &&
       input.currency === currency,
     'price',
@@ -76,7 +82,7 @@ export async function checkout(
 
   const now = Date.now()
   const id = crypto.randomUUID().replaceAll('-', '')
-  const expires = now + (provider === 'stripe' ? 60 : 30) * 60000
+  const expires = now + (isUsd(provider) ? 60 : 30) * 60000
   const db = env.DB
   const results = await db.batch([
     db
@@ -105,7 +111,7 @@ export async function checkout(
       row.provider === provider &&
       row.amount_cents === amount &&
       row.currency === currency &&
-      (provider === 'stripe' || row.mode === mode),
+      (isUsd(provider) || row.mode === mode),
     'pending',
     409,
   )
@@ -153,6 +159,10 @@ export async function checkout(
     const url = https(session.url)
     ensure(url.hostname === 'checkout.stripe.com')
     target = url.href
+  } else if (provider === 'creem') {
+    const session = await creem(env, { id: row.id, amount, email: verifiedEmail }, back)
+    sessionId = session.id
+    target = session.url
   } else {
     const bill = {
       number: row.id,
@@ -181,9 +191,11 @@ export async function settle(env: Env, request: Request, provider: Provider) {
   const receipt =
     provider === 'stripe'
       ? await stripeNotice(request, raw, env)
-      : provider === 'wechat'
-        ? await wxNotice(env, request.headers, raw)
-        : await aliNotice(env, raw)
+      : provider === 'creem'
+        ? await creemNotice(request, raw, env)
+        : provider === 'wechat'
+          ? await wxNotice(env, request.headers, raw)
+          : await aliNotice(env, raw)
   if (!receipt || ('partial' in receipt && receipt.partial)) return
   const db = env.DB
   const refund = receipt.refund
@@ -196,7 +208,7 @@ export async function settle(env: Env, request: Request, provider: Provider) {
   ensure(
     row &&
       row.amount_cents === receipt.total &&
-      row.currency === (provider === 'stripe' ? 'USD' : 'CNY'),
+      row.currency === (isUsd(provider) ? 'USD' : 'CNY'),
     'mismatch',
     409,
   )
@@ -222,6 +234,9 @@ async function inspectOrder(env: Env, order: Order): Promise<CheckResult> {
     const trade = await lookupStripe(env, order.checkout_id, order.id, order.amount_cents)
     return trade ? { status: 'paid', trade } : { status: 'pending' }
   }
+  if (order.provider === 'creem') {
+    return lookupCreem(env, order.checkout_id, order.id, order.amount_cents)
+  }
   return domesticStatus(env, { ...order, provider: order.provider })
 }
 
@@ -244,7 +259,7 @@ export async function verifyCheckout(
     ensure(!cancel, 'order', 409)
     return { status: 'unconfirmed' }
   }
-  ensure(order.currency === (provider === 'stripe' ? 'USD' : 'CNY'), 'mismatch', 409)
+  ensure(order.currency === (isUsd(provider) ? 'USD' : 'CNY'), 'mismatch', 409)
   const result = await inspectOrder(env, order)
   if (result.status === 'paid') {
     await markPaid(env, order.id, result.trade)
@@ -266,7 +281,9 @@ export async function verifyCheckout(
   if (result.status !== 'closed') {
     if (!order.checkout_id) ensure(Date.now() - order.updated_at >= 30000, 'in_progress', 409)
     else if (provider === 'stripe') await expireStripe(env, order.checkout_id, order.id)
-    else await closeDomestic(env, { ...order, provider })
+    // Creem has no remote expire endpoint; unpaid check already ran above,
+    // and late payment webhooks are still settled by markPaid + lifetime_paid trigger.
+    else if (provider !== 'creem') await closeDomestic(env, { ...order, provider })
   }
   const closed = await env.DB.prepare(
     `UPDATE purchase_order SET status='canceled',checkout_url=NULL,updated_at=?

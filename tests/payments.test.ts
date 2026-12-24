@@ -637,3 +637,261 @@ it('switches a Native order to a mobile Alipay order only after a signed close r
   expect(next.url).toContain('alipay.trade.wap.pay')
   sql.close()
 })
+
+it('supports Creem MoR checkout, signed tax-inclusive webhook, lookup, local cancel and refund', async () => {
+  const { env, sql, request } = fixture()
+  Object.assign(env, {
+    STRIPE_SECRET_KEY: undefined,
+    STRIPE_WEBHOOK_SECRET: undefined,
+    CREEM_API_KEY: 'creem_test_key',
+    CREEM_WEBHOOK_SECRET: 'creem_hook',
+    CREEM_PRODUCT_ID: 'prod_lifetime',
+  })
+  expect(channels(env)).toEqual({ creem: true, stripe: false, alipay: false, wechat: false })
+
+  const network = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    if (url === 'https://test-api.creem.io/v1/checkouts' && init?.method === 'POST') {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>
+      expect(body).toMatchObject({
+        product_id: 'prod_lifetime',
+        custom_price: 1500,
+        units: 1,
+        customer: { email: 'test@example.com' },
+      })
+      return Response.json({ id: 'ch_1', checkout_url: 'https://test.creem.io/pay/ch_1' })
+    }
+    throw new Error('Unexpected fetch: ' + url)
+  })
+  vi.stubGlobal('fetch', network)
+
+  const input = { locale: 'en', mode: 'pc', amount: 1500, currency: 'USD' }
+  await expect(checkout(env, request, 'user', 'creem', { ...input, amount: 1 })).rejects.toThrow()
+  const created = await checkout(env, request, 'user', 'creem', input, 'test@example.com')
+  expect(created.url).toBe('https://test.creem.io/pay/ch_1')
+  expect(
+    (await checkout(env, request, 'user', 'creem', input, 'test@example.com')).orderId,
+  ).toBe(created.orderId)
+  expect(network).toHaveBeenCalledTimes(1)
+
+  const hook = (body: object, secret = 'creem_hook') => {
+    const raw = JSON.stringify(body)
+    const signature = createHmac('sha256', secret).update(raw).digest('hex')
+    return settle(
+      env,
+      new Request('https://example.com/api/payments/creem/webhook', {
+        method: 'POST',
+        body: raw,
+        headers: { 'creem-signature': signature },
+      }),
+      'creem',
+    )
+  }
+
+  const paidEvent = {
+    eventType: 'checkout.completed',
+    object: {
+      id: 'ch_1',
+      mode: 'test',
+      request_id: created.orderId,
+      order: {
+        id: 'ord_1',
+        currency: 'USD',
+        amount: 1500,
+        amount_due: 1650,
+        amount_paid: 1650,
+        status: 'paid',
+        transaction: 'tx_1',
+      },
+    },
+  }
+  await expect(hook(paidEvent, 'wrong')).rejects.toThrow()
+  await expect(hook({ ...paidEvent, object: { ...paidEvent.object, mode: 'prod' } })).rejects.toThrow()
+  await expect(
+    hook({ ...paidEvent, object: { ...paidEvent.object, discount: { id: 'disc' } } }),
+  ).rejects.toThrow()
+  await hook(paidEvent)
+  await hook(paidEvent)
+  expect((await readMembership(env, 'user')).plan).toBe('pro')
+
+  // Partial refund keeps PRO active; full refund revokes it.
+  await hook({
+    eventType: 'refund.created',
+    object: {
+      status: 'succeeded',
+      transaction: {
+        id: 'tx_1',
+        mode: 'test',
+        currency: 'USD',
+        amount: 1500,
+        amount_paid: 1650,
+        refunded_amount: 500,
+        status: 'refunded',
+      },
+    },
+  })
+  expect((await readMembership(env, 'user')).plan).toBe('pro')
+  await hook({
+    eventType: 'refund.created',
+    object: {
+      status: 'succeeded',
+      transaction: {
+        id: 'tx_1',
+        mode: 'test',
+        currency: 'USD',
+        amount: 1500,
+        amount_paid: 1650,
+        refunded_amount: 1650,
+        status: 'refunded',
+      },
+    },
+  })
+  expect((await readMembership(env, 'user')).plan).toBe('free')
+  sql.close()
+})
+
+it('verifies Creem checkout status and settles late webhook after local cancel', async () => {
+  const { env, sql, request } = fixture()
+  Object.assign(env, {
+    CREEM_API_KEY: 'creem_live_key',
+    CREEM_WEBHOOK_SECRET: 'creem_hook',
+    CREEM_PRODUCT_ID: 'prod_lifetime',
+    PAYMENT_TEST_MODE: 'false',
+  })
+  expect(channels(env).creem).toBe(true)
+
+  let checkoutState: 'open' | 'expired' | 'completed' = 'open'
+  let txRefunded = 0
+  let orderId = ''
+  const network = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input)
+    if (url === 'https://api.creem.io/v1/checkouts' && init?.method === 'POST') {
+      return Response.json({ id: 'ch_live', checkout_url: 'https://creem.io/pay/ch_live' })
+    }
+    if (url.includes('/v1/checkouts?checkout_id=ch_live')) {
+      return Response.json({
+        id: 'ch_live',
+        mode: 'prod',
+        request_id: orderId,
+        status: checkoutState,
+        order: {
+          id: 'ord_live',
+          currency: 'USD',
+          amount: 1500,
+          amount_due: 1500,
+          amount_paid: 1500,
+          status: 'paid',
+          transaction: 'tx_live',
+        },
+      })
+    }
+    if (url.includes('/v1/transactions?transaction_id=tx_live')) {
+      return Response.json({
+        id: 'tx_live',
+        mode: 'prod',
+        currency: 'USD',
+        order: 'ord_live',
+        amount: 1500,
+        amount_paid: 1500,
+        status: 'paid',
+        refunded_amount: txRefunded,
+      })
+    }
+    throw new Error('Unexpected fetch: ' + url)
+  })
+  vi.stubGlobal('fetch', network)
+
+  const input = { locale: 'ja', mode: 'h5', amount: 1500, currency: 'USD' }
+  orderId = (await checkout(env, request, 'user', 'creem', input)).orderId
+  expect((await verifyCheckout(env, 'user', 'creem', orderId)).status).toBe('pending')
+
+  checkoutState = 'completed'
+  txRefunded = 1500
+  expect((await verifyCheckout(env, 'user', 'creem', orderId)).status).toBe('pending')
+
+  txRefunded = 0
+  expect((await verifyCheckout(env, 'user', 'creem', orderId)).status).toBe('paid')
+  expect((await readMembership(env, 'user')).plan).toBe('pro')
+
+  // Cancel flow on a new order closes locally when unpaid, and late webhook still settles.
+  sql.exec('DELETE FROM membership_grant; DELETE FROM purchase_order;')
+  checkoutState = 'open'
+  const second = await checkout(env, request, 'user', 'creem', input)
+  orderId = second.orderId
+  expect((await verifyCheckout(env, 'user', 'creem', orderId, true)).status).toBe('canceled')
+  expect(sql.prepare('SELECT status FROM purchase_order WHERE id=?').get(orderId)?.status).toBe(
+    'canceled',
+  )
+  const lateRaw = JSON.stringify({
+    eventType: 'checkout.completed',
+    object: {
+      id: 'ch_live',
+      mode: 'prod',
+      request_id: orderId,
+      order: {
+        id: 'ord_late',
+        currency: 'USD',
+        amount: 1500,
+        amount_due: 1500,
+        amount_paid: 1500,
+        status: 'paid',
+        transaction: 'tx_late',
+      },
+    },
+  })
+  const lateSig = createHmac('sha256', 'creem_hook').update(lateRaw).digest('hex')
+  await settle(
+    env,
+    new Request('https://example.com/api/payments/creem/webhook', {
+      method: 'POST',
+      body: lateRaw,
+      headers: { 'creem-signature': lateSig },
+    }),
+    'creem',
+  )
+  expect((await readMembership(env, 'user')).plan).toBe('pro')
+  sql.close()
+})
+
+it('sends OTP emails with reply_to fallback and logs status on failure', async () => {
+  const { env, sql } = fixture()
+  Object.assign(env, {
+    BETTER_AUTH_SECRET: 's'.repeat(40),
+    BETTER_AUTH_URL: 'https://markgleam.com',
+    RESEND_API_KEY: 're_test_key',
+    MAIL_FROM: 'MarkGleam <noreply@markgleam.com>',
+  })
+  const sent: Record<string, unknown>[] = []
+  const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+      return sent.length === 1
+        ? new Response(JSON.stringify({ id: 'mail_1' }), { status: 200 })
+        : new Response('bad', { status: 422 })
+    }),
+  )
+
+  const req = new Request('https://markgleam.com/api/auth/email-otp/send-verification-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.10' },
+    body: JSON.stringify({ email: 'one@example.com', type: 'sign-in' }),
+  })
+  const auth = getAuth(env, req)
+  expect((await auth.handler(req)).status).toBe(200)
+  expect(sent[0].reply_to).toBe('support@markgleam.com')
+
+  Object.assign(env, { MAIL_REPLY_TO: 'help@cearl.cc' })
+  const req2 = new Request('https://markgleam.com/api/auth/email-otp/send-verification-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.11' },
+    body: JSON.stringify({ email: 'two@example.com', type: 'sign-in' }),
+  })
+  const auth2 = getAuth(env, req2)
+  await auth2.handler(req2)
+  expect(sent[1].reply_to).toBe('help@cearl.cc')
+  expect(errorSpy).toHaveBeenCalledWith(JSON.stringify({ event: 'otp_mail_failed', status: 422 }))
+  errorSpy.mockRestore()
+  sql.close()
+})

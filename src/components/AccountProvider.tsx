@@ -23,7 +23,7 @@ interface AccountContextValue extends AccountSnapshot {
 }
 
 const fallbackConfig: ProductConfig = {
-  payments: { stripe: false, alipay: false, wechat: false },
+  payments: { creem: false, stripe: false, alipay: false, wechat: false },
   authProviders: { google: false, github: false, email: false },
 }
 const empty = { user: null, membership: null }
