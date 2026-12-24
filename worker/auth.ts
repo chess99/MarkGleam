@@ -83,7 +83,9 @@ export const getAuth = (env: Env, request: Request) => {
                   signal: AbortSignal.timeout(10000),
                 })
                 if (!response.ok) {
-                  console.error(JSON.stringify({ event: 'otp_mail_failed', status: response.status }))
+                  console.error(
+                    JSON.stringify({ event: 'otp_mail_failed', status: response.status }),
+                  )
                   throw new Error('Email delivery failed')
                 }
               },
@@ -106,7 +108,7 @@ export const getAuth = (env: Env, request: Request) => {
             throw new APIError('BAD_REQUEST', { message: 'Account confirmation required' })
           }
           const pending = await env.DB.prepare(
-            "SELECT id FROM purchase_order WHERE user_id=? AND (status='confirming' OR (status='pending' AND expires_at>?)) LIMIT 1",
+            "SELECT id FROM purchase_order WHERE user_id=? AND (status='confirming' OR (status='pending' AND (expires_at>? OR expires_at IS NULL OR (provider='creem' AND checkout_id IS NOT NULL)))) LIMIT 1",
           )
             .bind(user.id, Date.now())
             .first()

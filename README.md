@@ -66,7 +66,7 @@ npx playwright install chromium firefox webkit
 
 ## 购买与售后
 
-首次购买 PRO 永久版后 14 天内可申请全额退款。付款后仍未开通，请在定价页刷新状态，避免重复付款。可将订单号或付款凭证发送到 [support@markgleam.com](mailto:support@markgleam.com)，无需提供文稿、验证码或完整卡号。
+PRO 永久版由 Creem 一次性收款，三种界面语言均显示美元标价，适用税费和支付币种以收银台为准。首次购买后 14 天内可申请全额退款。付款后仍未开通，请在定价页刷新状态，避免重复付款。可将订单号或付款凭证发送到 [support@markgleam.com](mailto:support@markgleam.com)，无需提供文稿、验证码或完整卡号。
 
 [隐私政策](https://markgleam.com/privacy/) · [服务条款](https://markgleam.com/terms/) · [退款政策](https://markgleam.com/refund-policy/)
 

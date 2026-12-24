@@ -11,7 +11,7 @@ MarkGleam 的静态界面部署到 Cloudflare Pages，`functions/` 提供 Better
 - 在 Google Cloud Console 和 GitHub Developer Settings 创建 OAuth 应用，并妥善保存 Client ID 与 Client Secret。
 - 在 Cloudflare 创建供 GitHub Actions 使用的 API Token，并在 GitHub 仓库中设置 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`。
 - 首次授权 Wrangler 所需的 Pages、D1 与 Workers 权限。
-- 确认自定义域名从原托管服务切换到 Cloudflare Pages。应先验证 `pages.dev` 地址和登录及测试支付流程，再切换生产域名。
+- 确认自定义域名从原托管服务切换到 Cloudflare Pages。先在独立的预发布环境验证登录及测试支付。Creem 正式审核前，先在自有域名发布可用的免费工具、定价和政策页，生产收款暂时关闭。
 
 OAuth Secret 和 Cloudflare Token 不要粘贴到聊天、Issue 或提交记录中；可以直接在对应平台的 Secret 设置页填写。
 
@@ -42,8 +42,10 @@ npm run db:migrate:remote
 - `BETTER_AUTH_URL` 填当前环境的完整源地址，末尾不带斜杠。生产环境用 `https://markgleam.com`，预发布环境用独立固定域名，分别配置 OAuth 回调、D1 与密钥。本地留空时从请求地址推断。
 - `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`。
 - `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`。
-- 邮箱登录需在 Resend 验证发件域名，配置 `RESEND_API_KEY`、`MAIL_FROM` 及可选的 `MAIL_REPLY_TO`（默认回退到公开客服邮箱 `support@markgleam.com`）。Resend 免费版含 3 个自定义域名、3 个 Inboxes 和每日 100 封（收发共用，含垃圾邮件）额度，根域与 `mail.` 子域分别计为 1 个域名；起步阶段建议直接用根域收发，不拆 `mail.` 子域。使用 Resend Inboxes 时没有官方手机 App，建议配置 `email.received` Webhook 推送新邮件提醒，避免漏看付款或退款求助。验证码 5 分钟有效，最多尝试 3 次，验证成功立即失效。D1 限流表只存带服务端密钥的摘要、计数和过期时间（同一邮箱每 55 秒限制发送 1 次以避开前端 60 秒倒计时边界抖动、同一 IP 每 60 秒发送 6 次，登录校验每 60 秒分别限制 5 次和 15 次）。在 Cloudflare 边缘可另为 `/api/auth/email-otp/send-verification-otp` 和 `/api/auth/sign-in/email-otp` 配置限流，控制跨实例请求与发信费用。
-- 收款参数见下文。预发布和本地测试采用独立的测试密钥与数据库。没有配置完整的渠道不在界面展示。
+- 邮箱登录使用 Resend。配置 `RESEND_API_KEY` 和 `MAIL_FROM="MarkGleam <noreply@markgleam.com>"`，可选的 `MAIL_REPLY_TO` 默认取 `src/data/policies.json` 里的 `support@markgleam.com`。同一邮箱也要出现在 Creem 商店与收据上。
+- 起步时用根域收发，先验证 `cearl.cc` 和 `markgleam.com`，为下一站留一个槽位。[Resend 官方配额](https://resend.com/docs/knowledge-base/account-quotas-and-limits)为免费团队提供 3 个验证域名、3 个 Inbox，每天 100 封、每月 3,000 封，收发共用。日限额按 UTC 零点重置。给客服 Inbox 设置 `email.received` 提醒，向测试地址发信确认提醒和回复均能收到。提醒接收端单独配置，不要把收件事件发往支付回调。
+- 验证码 5 分钟有效，最多尝试 3 次，验证成功后失效。D1 只存带密钥的限流摘要、计数和过期时间。每个邮箱 55 秒内最多发送 1 次，同一 IP 每分钟最多 6 次。登录校验每分钟每邮箱 5 次、每 IP 15 次。为 `/api/auth/email-otp/send-verification-otp` 和 `/api/auth/sign-in/email-otp` 设置 Cloudflare 边缘限流。出现 `otp_mail_failed` 时按状态码检查域名与团队额度。
+- 测试和生产使用不同的 D1、OAuth 应用、登录密钥与 Creem 配置。测试订单可实际开通测试库的永久权益，切换支付开关不会清除数据库中的测试记录。
 
 本地开发复制 `.dev.vars.example` 为 `.dev.vars`，填入本地值后运行：
 
@@ -76,29 +78,30 @@ https://markgleam.com/api/auth/callback/github
 http://localhost:8788/api/auth/callback/github
 ```
 
-## 4. 一次性结账
+## 4. Creem 一次性结账
 
-MarkGleam 沿用 Pages Functions、Better Auth 和 D1，移植了 TenonBox 的收银台、验签和微信二维码模块。来源版本为 `a35ae7a`，许可与声明在 `worker/tenon/`。该目录随本仓库维护，未引入 TenonBox 的积分、订阅和管理后台。
+新订单只通过 Creem（Merchant of Record）收款。中英日界面共用 `src/config/prices.json` 中的美元商品，首发价 USD 15，常规价 USD 29。金额按美分存储。税费及买家实际支付币种由收银台展示。早鸟期未设自动截止时间，改价前核对未完成订单并同步静态页。Stripe、支付宝和微信的历史订单仍可在原渠道配置有效时查单、关单或处理回执，不能新建直连订单。
 
-`src/config/prices.json` 统一维护价格，金额单位为分。中文早鸟价 CNY 69，常规价 CNY 129。英文和日文均按 USD 15 结账，常规价 USD 29。早鸟期没有自动截止时间。结束时同步更新价格和早鸟文案，重新构建静态页面并检查结构化数据。旧订单保留发起时的金额和币种，切换价格或商户前先核对未完成订单。
+### 配置与审核
 
-| 渠道 | 环境变量 | 服务商接收地址 |
-| --- | --- | --- |
-| Creem（MoR，个人出海推荐） | `CREEM_API_KEY`、`CREEM_WEBHOOK_SECRET`、`CREEM_PRODUCT_ID` | `/api/payments/creem/webhook` |
-| Stripe Checkout | `STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET` | `/api/payments/stripe/webhook` |
-| 支付宝 | `ALIPAY_APP_ID`、`ALIPAY_SELLER_ID`、`ALIPAY_PRIVATE_KEY`、`ALIPAY_PUBLIC_KEY` | `/api/payments/alipay/webhook` |
-| 微信支付 | `WECHAT_APP_ID`、`WECHAT_MCH_ID`、`WECHAT_PRIVATE_KEY`、`WECHAT_CERT_SERIAL`、`WECHAT_PUBLIC_KEY_ID`、`WECHAT_PUBLIC_KEY`、`WECHAT_API_V3_KEY` | `/api/payments/wechat/webhook` |
+| 环境变量 | 设置 |
+| --- | --- |
+| `PAYMENT_TEST_MODE` | 预发布填 `true`，正式收款填 `false`。留空时关闭新单 |
+| `CREEM_API_KEY` | 与当前环境、商店对应的服务端 API 密钥 |
+| `CREEM_PRODUCT_ID` | 对应环境的美元一次性商品 ID，使用 `custom_price`，单件销售，不用订阅与折扣 |
+| `CREEM_WEBHOOK_SECRET` | 当前环境 Webhook 的签名密钥，不与 API 密钥混用 |
 
-- `PAYMENT_TEST_MODE=true` 启用测试模式（Creem 测试网关与 Stripe 测试密钥），`false` 启用配置完整的正式渠道，未设置时全部关闭。生产必须使用 HTTPS。密钥仅放在服务端，预览域名不共用生产密钥。配置中每个回调路径前均需加上对应环境的源地址。
-- Creem 为 MoR（记录商户）渠道，支持大陆个人 KYC，适合暂无海外公司或国内营业执照的独立开发者先行上线美元收款。创建一次性 USD 商品并将商品 ID 填入 `CREEM_PRODUCT_ID`；结账时会以 `custom_price` 传入服务端报价并预填已验证的客户邮箱。Webhook 订阅 `checkout.completed` 和 `refund.created`，校验 `creem-signature` HMAC-SHA256 签名。Creem 暂无远程关单接口，取消待付款订单前会先主动查单确认未支付，仅关闭本地订单；延迟到达的已验证付款回调仍会被正常记账并发放权益。
-- Stripe 使用直连商户的美元银行卡一次性付款。配置 API 版本 2024-06-20，关闭货币自适应、折扣和自动税费差额。订阅 `checkout.session.completed`、`checkout.session.async_payment_succeeded`、`refund.created`、`refund.updated`。服务端需要创建、读取和关闭 Checkout Session 及读取 PaymentIntent、Charge 的权限。Stripe 预填已验证的账号邮箱，结账使用下单时的英文或日文。回跳或手动刷新会查询当前账号在 D1 绑定的原会话，核对金额、币种、订单、扣款与退款状态。
-- 支付宝使用普通公钥模式，签约电脑网站和手机网站支付。微信直连商户需开通 Native 和 H5，配置 H5 域名与退款通知地址。H5 下单读取 Cloudflare 提供的客户端 IP，微信内置浏览器 JSAPI 暂不支持。两个渠道使用 RSA-2048，应用或商户私钥为 PKCS#8，平台公钥为 SPKI。微信 API v3 密钥为 32 字节，商户证书序列号和平台公钥 ID 分别配置。国内渠道使用正式网关，启用后会发生真实交易。
-- 结账端点 `POST /api/payments/{provider}/session` 验证同源登录会话，按语言核价并锁定渠道。待付款期内复用原单，Stripe 60 分钟，人民币支付 30 分钟。同一订单交易标识唯一，D1 在订单状态变更时原子发放或撤销该笔永久权益。浏览器回跳参数不能开通会员。
-- 用户可以在定价页取消待付款订单，再选择其他渠道或在新设备下单。查单与关单分别调用同源的 `POST /api/payments/{provider}/verify` 和 `POST /api/payments/{provider}/cancel`，仅提交本站订单号 `orderId`。服务端核对账号归属及渠道，使用数据库绑定查原单，确认未付后关闭 Stripe 会话、微信订单或支付宝交易。关单失败保留原订单。未建单的支付宝网页链接可能仍有效，取消后应弃用旧链接。迟到的真实付款仍记账。
-- 微信查单要求原应用、商户、交易类型、订单、币种和足额实付完全匹配才补发。支付宝普通查询无法确证全部退款状态，查到已付后保留为 `confirming`，跨设备阻止重复付款，待验签回执开通。若回执始终未到，在商户后台核对原单和退款记录，按支付、退款顺序重放通知。扫码每 4 秒检查一次本站状态，20 次后可手动查单。
-- Cloudflare 日志可按 `payment_failed` 和界面显示的请求编号 `requestId` 查询失败分类、渠道、操作及上游 HTTP 状态。排查时不要导出完整请求、回调原文、支付链接或私钥。
-- 退款从商户平台办理，支持单笔原路全额退款通知。支付宝需收到含完整 `refund_fee` 的 `TRADE_CLOSED` 通知，微信需收到 `REFUND.SUCCESS`。退款先于付款通知时检查服务商重试记录。部分退款、拒付、重复扣款及缺失通知需要商户人工核对。保留商户侧账单以备对账。删除账号需要输入本账号邮箱，待付款或核对中的订单须先处理。删除后移除登录数据和权益，订单保留渠道交易号、金额与状态，清空账号关联和收银台链接。迟到的支付或退款仍可入账。
-- 先备份 D1。`0003_order_retention.sql` 重建订单表、迁移旧记录并替换触发器，`0004_otp_limits.sql` 增加跨实例限流。升级前后核对订单总数、渠道交易号、未付款订单和历史权益。
+1. 预发布使用测试商品和独立 Webhook，订阅 `checkout.completed`、`refund.created`。回调地址用预发布源地址加 `/api/payments/creem/webhook`。先验证成功付款、重复回执、付款处理中、部分与全额退款。
+2. 按 [Creem 审核清单](https://docs.creem.io/merchant-of-record/account-reviews/account-reviews) 访问自有域名，检查工具、定价、政策页和客服邮箱。`pages.dev` 适合测试，无法替代提交审核的自有域名。审核期间生产站可不配收款密钥。平台可能用全额折扣试购，当前仅自动交付足额订单，审核需要 PRO 时预先协调测试访问。
+3. 在 Creem 完成个人资料、身份和收款账户审核，按实际获批渠道配置结算。正式 Webhook 使用 `https://markgleam.com/api/payments/creem/webhook`。在生产库确认无测试订单后使用正式商品、密钥、签名密钥并启用正式模式。
+
+### 付款、撤权与排查
+
+- `POST /api/payments/creem/session` 校验同源登录会话、报价、商品和环境，只用已验证的账号邮箱预填收银台。浏览器回跳只触发查单，URL 中的金额和成功标志不作为开通依据。
+- `POST /api/payments/creem/verify` 和 `POST /api/payments/creem/cancel` 只接收本站订单号 `orderId`，由服务端根据原始绑定查单。`processing` 时保留订单，暂不允许取消和重复下单。已有 Creem 会话的过期状态以渠道为准。用户取消未付订单只关闭本站记录，旧支付链接可能仍有效，须弃用。若迟到付款导致重复扣款，按交易号核实并退回多收的一笔。
+- [Creem 回执](https://docs.creem.io/code/webhooks) 使用原始请求体和 `creem-signature` 做 HMAC-SHA256 验签。商品报价与订单用 USD 核对，交易和退款按订单换汇快照的实付币种核对，禁止用实时汇率倒推。
+- 部分退款保留权益。全额退款只撤销该笔订单的授权。先到的全额退款如含完整会话与交易绑定，会直接记入退款终态。缺失、错序或异常通知须核对商户后台原交易并重放，按 `payment_failed`、`requestId` 与渠道状态查日志，避免复制完整支付链接、回调原文或密钥。
+- 升级前备份 D1，按序执行 `0001` 至 `0004`，核对订单数、交易号与历史权益。删除账号需确认邮箱并处理未完成订单，保留解除关联后的交易记录。
 
 ### 售后与政策页面
 
@@ -119,5 +122,5 @@ Better Auth 与 OAuth 密钥保存在 Cloudflare，不放在 GitHub Actions 中�
 
 1. 在隔离环境执行 `npm run typecheck:worker`、`npm test`、`npm run build` 和 `npm run test:e2e -- --project=chromium`。本地支付测试使用临时 SQLite 数据、签名样本与模拟的服务商响应。
 2. 验证 `/api/config` 仅返回可用渠道开关。匿名 `/api/me` 应返回空账号，未登录或跨站的结账请求应被拒绝。验证 OAuth 回跳保留原语言，真实邮箱验证码可送达并只能使用一次。
-3. 在 Stripe 测试环境核对订单、回跳、取消后继续、延迟及重复通知、全额退款和跨设备登录。确认支付和撤权结果来自服务端，按订单号核对 D1。人民币渠道另行完成商户签约和受控验收。
+3. 在 Creem 测试环境完成上述支付验收，核对 D1 的订单和权益。正式审核通过并配置正式凭据后，再授权执行一笔实付与原路退款验收。
 4. 用测试账号对比预览、图片、批量 ZIP 和 PDF，检查退出登录后导出恢复 MarkGleam 署名，预设与文稿未上传。核对三种语言的价格、币种与支付页一致。

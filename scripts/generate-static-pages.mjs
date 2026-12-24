@@ -119,8 +119,8 @@ const renderStructuredData = (page, locale, canonical, content) => {
     isAccessibleForFree: true,
     isPartOf: { '@id': `${siteOrigin}/#website` },
     offers: page.id === 'pricing'
-      ? [{ '@type': 'Offer', name: 'PRO Lifetime', price: String(priceFor(locale).amount / 100), priceCurrency: priceFor(locale).currency }]
-      : { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
+      ? [{ '@type': 'Offer', name: 'PRO Lifetime', price: String(priceFor().amount / 100), priceCurrency: priceFor().currency }]
+      : { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     featureList: content.schemaFeatures,
   }
   const graph = [
@@ -217,7 +217,7 @@ const renderPolicy = (page, locale, content) => {
       <article><a href="${localizedPath(manifest[0], locale)}">MarkGleam</a>
       <h1>${escapeHtml(content.h1)}</h1>${sections}
       <nav class="policy-links">${links}
-      <a href="mailto:${policy.email}">${policy.email}</a></nav></article></main></div>`,
+      <a href="mailto:${policy.email}">${policy.email}</a> <a href="https://cearl.cc/">Cearl</a></nav></article></main></div>`,
     noScript: '',
   }
 }

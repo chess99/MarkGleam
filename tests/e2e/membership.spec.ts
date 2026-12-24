@@ -7,7 +7,7 @@ async function mock(page: Page, plan: 'guest' | 'free' | 'pro' = 'guest') {
     route.fulfill({
       json: {
         authProviders: { google: true, github: true, email: true },
-        payments: { stripe: true, alipay: true, wechat: true },
+        payments: { creem: true, stripe: false, alipay: false, wechat: false },
       },
     }),
   )
@@ -21,7 +21,7 @@ async function mock(page: Page, plan: 'guest' | 'free' | 'pro' = 'guest') {
   )
 }
 for (const [locale, amount, currency, home] of [
-  ['', '¥69', 'CNY', '/'],
+  ['', '$15', 'USD', '/'],
   ['/en', '$15', 'USD', '/en/'],
   ['/ja', '$15', 'USD', '/ja/'],
 ]) {
@@ -56,11 +56,11 @@ test('mobile header exposes PRO and pricing keeps dark appearance', async ({ pag
 })
 test('checkout uses server channel and never unlocks by URL', async ({ page }) => {
   await mock(page, 'free')
-  await page.route('**/api/payments/stripe/session', (route) =>
+  await page.route('**/api/payments/creem/session', (route) =>
     route.fulfill({ status: 503, json: {} }),
   )
   await page.goto('/en/pricing/?checkout=fake')
-  const request = page.waitForRequest('**/api/payments/stripe/session')
+  const request = page.waitForRequest('**/api/payments/creem/session')
   await page.getByRole('button', { name: 'Pay $15' }).click()
   expect((await request).postDataJSON()).toMatchObject({
     amount: 1500,
@@ -140,7 +140,7 @@ test('a returning customer waits for the account grant before entering PRO', asy
         order: {
           id: 'bound',
           status: verified ? 'paid' : 'pending',
-          provider: 'stripe',
+          provider: 'creem',
           currency: 'USD',
           amount: 1500,
           expiresAt: Date.now() + 60000,
@@ -148,7 +148,7 @@ test('a returning customer waits for the account grant before entering PRO', asy
       },
     }),
   )
-  await page.route('**/api/payments/stripe/verify', (route) => {
+  await page.route('**/api/payments/creem/verify', (route) => {
     verified = true
     return route.fulfill({ json: { ok: true } })
   })
@@ -201,7 +201,7 @@ test('free theme and gradient trials stay local to the tab and restore on export
   await expect(canvas).toHaveCSS('background-image', 'none')
 })
 
-test('switches a pending desktop order to a different mobile checkout only after confirmation', async ({
+test('a legacy order can be canceled on mobile without offering another direct checkout', async ({
   page,
 }) => {
   await mock(page, 'free')
@@ -234,14 +234,14 @@ test('switches a pending desktop order to a different mobile checkout only after
     return r.fulfill({ json: { status: 'canceled' } })
   })
   await page.goto('/pricing/')
-  await expect(page.getByText(/另一种设备/)).toBeVisible()
-  await page.getByText('取消订单或更换支付方式').click()
+  await expect(page.getByText(/取消原订单/)).toBeVisible()
+  await page.getByRole('button', { name: '取消待付款订单', exact: true }).click()
   await page.getByText('保留订单').click()
   expect(canceled).toBe(false)
-  await page.getByText('取消订单或更换支付方式').click()
+  await page.getByRole('button', { name: '取消待付款订单', exact: true }).click()
   await page.getByText('确认取消').click()
-  await expect(page.getByRole('button', { name: /支付宝/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /微信支付/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /支付宝|微信支付/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '购买 $15' })).toBeVisible()
 })
 
 test('account deletion requires matching email and no pending payment', async ({ page }) => {
@@ -295,41 +295,31 @@ test('previewing a creator theme offers the original style for batch exports', a
   await expect(page.locator('#md2img-batch-export-surface')).toHaveAttribute('data-theme', 'paper')
 })
 
-test('timed-out QR polling offers a manual check inside the dialog', async ({ page }) => {
+test('processing payments stay locked while the buyer can refresh', async ({ page }) => {
   await mock(page, 'free')
-  await page.clock.install()
   const order = {
     id: 'b'.repeat(32),
-    currency: 'CNY',
-    mode: 'pc',
-    locale: 'zh-CN',
-    provider: 'wechat',
-    amount: 6900,
+    currency: 'USD',
+    locale: 'en',
+    provider: 'creem',
+    amount: 1500,
     createdAt: Date.now(),
-    status: 'pending',
-    expiresAt: Date.now() + 1800000,
+    status: 'confirming',
+    expiresAt: null,
   }
   await page.route('**/api/me', (r) =>
     r.fulfill({ json: { user, membership: { plan: 'free' }, order } }),
   )
-  await page.route('**/api/payments/wechat/session', (r) =>
-    r.fulfill({
-      json: {
-        orderId: order.id,
-        qr: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E',
-      },
-    }),
+  await page.route('**/api/payments/creem/verify', (r) =>
+    r.fulfill({ json: { status: 'awaiting-notice' } }),
   )
   await page.goto('/pricing/')
-  await page.getByRole('button', { name: /继续付款/ }).click()
-  const qr = page.getByRole('dialog', { name: '微信扫码支付' })
-  await expect(qr).toBeVisible()
-  await page.clock.runFor(85000)
-  await expect(qr.getByText(/自动查询已暂停/)).toBeVisible()
-  await expect(qr.getByRole('button', { name: '刷新状态' })).toBeEnabled()
+  await expect(page.getByText(/正在核对付款/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /继续付款|取消待付款订单|购买/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '刷新状态' })).toBeEnabled()
 })
 
-test('Creem-only USD checkout posts to Creem and CNY page links to USD fallback', async ({
+test('all three languages use Creem without a language switch or a direct payment option', async ({
   page,
 }) => {
   await page.route('**/api/config', (route) =>
@@ -347,11 +337,18 @@ test('Creem-only USD checkout posts to Creem and CNY page links to USD fallback'
     route.fulfill({ status: 503, json: { error: 'payment_failed' } }),
   )
   await page.goto('/pricing/')
-  await expect(page.getByRole('link', { name: /使用美元支付 · USD \$15/ })).toBeVisible()
-  await page.goto('/en/pricing/')
-  const req = page.waitForRequest('**/api/payments/creem/session')
-  await page.getByRole('button', { name: 'Pay $15' }).click()
-  expect((await req).postDataJSON()).toMatchObject({ amount: 1500, currency: 'USD', locale: 'en' })
+  for (const [path, locale] of [
+    ['/pricing/', 'zh-CN'],
+    ['/en/pricing/', 'en'],
+    ['/ja/pricing/', 'ja'],
+  ]) {
+    await page.goto(path)
+    const req = page.waitForRequest('**/api/payments/creem/session')
+    await page.locator('.payment-actions .primary-button').click()
+    expect((await req).postDataJSON()).toMatchObject({ amount: 1500, currency: 'USD', locale })
+    await expect(page.locator('.pricing-page')).not.toContainText('¥69')
+    await expect(page.locator('.pricing-page')).not.toContainText('Stripe')
+  }
 })
 
 test('standalone policy page preserves dark appearance and signing into PRO hides preview exit', async ({

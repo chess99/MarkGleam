@@ -56,17 +56,59 @@ function fixture() {
 }
 afterEach(() => vi.unstubAllGlobals())
 
-it('locks the server quote, binds the Stripe session and applies paid and refunded events only once', async () => {
+// 已退役渠道只对存量订单提供查单、关单和签名回执处理。
+function legacyOrder(sql: DatabaseSync, provider: string, session?: string) {
+  const orderId = crypto.randomUUID().replaceAll('-', '')
+  sql
+    .prepare(
+      `INSERT INTO purchase_order(id,user_id,product_id,billing_type,amount_cents,currency,status,provider,created_at,updated_at,mode,locale,expires_at,checkout_id,checkout_url)
+ VALUES(?,'user','pro-lifetime','once',?,?,'pending',?,1,1,'pc','en',?,?,'https://old.invalid')`,
+    )
+    .run(
+      orderId,
+      provider === 'stripe' ? 1500 : 6900,
+      provider === 'stripe' ? 'USD' : 'CNY',
+      provider,
+      Date.now() + 60000,
+      session ?? orderId,
+    )
+  return { orderId }
+}
+
+it('disables direct checkout even when legacy credentials are present', async () => {
   const { env, sql, request } = fixture()
-  const network = vi.fn(async () =>
-    Response.json({ url: 'https://checkout.stripe.com/c/pay/test', id: 'cs_test' }),
-  )
-  vi.stubGlobal('fetch', network)
-  const input = { locale: 'en', mode: 'pc', amount: 1500, currency: 'USD' }
-  await expect(checkout(env, request, 'user', 'stripe', { ...input, amount: 1 })).rejects.toThrow()
-  const { orderId } = await checkout(env, request, 'user', 'stripe', input)
-  expect((await checkout(env, request, 'user', 'stripe', input)).orderId).toBe(orderId)
-  expect(network).toHaveBeenCalledTimes(1)
+  const { onRequestPost } = await import('../functions/api/payments/[provider]/[action]')
+  const net = vi.fn()
+  vi.stubGlobal('fetch', net)
+  for (const provider of ['stripe', 'alipay', 'wechat'] as const) {
+    expect(channels(env)[provider]).toBe(false)
+    const response = await onRequestPost({
+      request,
+      env,
+      params: { provider, action: 'session' },
+      waitUntil() {},
+      async next() {
+        return new Response()
+      },
+    })
+    expect(response.status).toBe(404)
+    await expect(
+      checkout(env, request, 'user', provider, {
+        locale: 'en',
+        mode: 'pc',
+        currency: 'USD',
+        amount: 1500,
+      }),
+    ).rejects.toThrow()
+  }
+  expect(net).not.toHaveBeenCalled()
+  expect(sql.prepare('SELECT * FROM purchase_order').all()).toHaveLength(0)
+  sql.close()
+})
+
+it('matches legacy Stripe sessions and applies paid and refunded events only once', async () => {
+  const { env, sql, request } = fixture()
+  const { orderId } = legacyOrder(sql, 'stripe', 'cs_test')
   const event = (
     fields: Record<string, unknown>,
     type = 'checkout.session.completed',
@@ -111,7 +153,6 @@ it('locks the server quote, binds the Stripe session and applies paid and refund
   await event({})
   await event({})
   expect(await readMembership(env, 'user')).toMatchObject({ plan: 'pro', expiresAt: null })
-  await expect(checkout(env, request, 'user', 'stripe', input)).rejects.toThrow()
   await event({ status: 'succeeded', amount: 1500 }, 'refund.created')
   await event({ status: 'succeeded', amount: 1500 }, 'refund.updated')
   await event({})
@@ -135,15 +176,8 @@ it('matches signed Alipay transactions and disables domestic channels in test mo
   })
   expect(channels(env).alipay).toBe(false)
   env.PAYMENT_TEST_MODE = 'false'
-  expect(channels(env).alipay).toBe(true)
-  expect(channels(env).stripe).toBe(false)
-  const session = await checkout(env, request, 'user', 'alipay', {
-    amount: 6900,
-    currency: 'CNY',
-    locale: 'zh-CN',
-    mode: 'pc',
-  })
-  expect(session.url).toContain('alipay.trade.page.pay')
+  expect(channels(env).alipay).toBe(false)
+  const session = legacyOrder(sql, 'alipay')
   const event = (total: string) => {
     const params = {
       app_id: 'app',
@@ -298,16 +332,7 @@ it('accepts only a matching signed WeChat Native payment and revokes on full ref
       'Wechatpay-Serial': 'platform',
     }
   }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => {
-      const body = JSON.stringify({ code_url: 'weixin://wxpay/bizpayurl?pr=test' })
-      return new Response(body, { headers: headers(body) })
-    }),
-  )
-  const input = { amount: 6900, currency: 'CNY', locale: 'zh-CN', mode: 'pc' }
-  const session = await checkout(env, request, 'user', 'wechat', input)
-  expect(session.qr).toContain('data:image/svg+xml;base64,')
+  const session = legacyOrder(sql, 'wechat')
   const event = (refund: boolean, mchid = 'merchant') => {
     const plain = {
       mchid,
@@ -379,21 +404,12 @@ it('accepts only a matching signed WeChat Native payment and revokes on full ref
 })
 
 it('recovers a delayed Stripe notification from the signed-in owner’s bound session', async () => {
-  const { env, request, sql } = fixture()
-  const network = vi
-    .fn()
-    .mockResolvedValueOnce(
-      Response.json({ url: 'https://checkout.stripe.com/c/pay/test', id: 'cs_test' }),
-    )
+  const { env, sql } = fixture()
+  const network = vi.fn()
   vi.stubGlobal('fetch', network)
-  const { orderId } = await checkout(env, request, 'user', 'stripe', {
-    amount: 1500,
-    currency: 'USD',
-    locale: 'ja',
-    mode: 'pc',
-  })
+  const { orderId } = legacyOrder(sql, 'stripe', 'cs_test')
   await verifyCheckout(env, 'someone-else')
-  expect(network).toHaveBeenCalledTimes(1)
+  expect(network).not.toHaveBeenCalled()
   const session = {
     id: 'cs_test',
     client_reference_id: orderId,
@@ -429,26 +445,12 @@ it('recovers a delayed Stripe notification from the signed-in owner’s bound se
 
 it('retires only a matching unpaid Stripe session and keeps late receipts after account deletion', async () => {
   const { env, request, sql } = fixture()
-  const net = vi
-    .fn()
-    .mockResolvedValueOnce(
-      Response.json({ id: 'cs_original', url: 'https://checkout.stripe.com/c/pay/original' }),
-    )
+  const net = vi.fn()
   vi.stubGlobal('fetch', net)
-  const input = {
-    amount: 1500,
-    currency: 'USD',
-    locale: 'ja',
-    mode: 'pc',
-    email: 'wrong@example.com',
-  }
-  const { orderId } = await checkout(env, request, 'user', 'stripe', input, 'test@example.com')
-  const form = net.mock.calls[0][1].body as URLSearchParams
-  expect(form.get('locale')).toBe('ja')
-  expect(form.get('customer_email')).toBe('test@example.com')
+  const { orderId } = legacyOrder(sql, 'stripe', 'cs_original')
   await expect(verifyCheckout(env, 'another', 'stripe', orderId, true)).rejects.toThrow()
   await expect(verifyCheckout(env, 'user', 'stripe', 'wrong', true)).rejects.toThrow()
-  expect(net).toHaveBeenCalledTimes(1)
+  expect(net).not.toHaveBeenCalled()
   const original = {
     id: 'cs_original',
     client_reference_id: orderId,
@@ -470,11 +472,7 @@ it('retires only a matching unpaid Stripe session and keeps late receipts after 
   expect(net.mock.calls.at(-1)?.[0]).toBe(
     'https://api.stripe.com/v1/checkout/sessions/cs_original/expire',
   )
-  net.mockResolvedValueOnce(
-    Response.json({ id: 'cs_next', url: 'https://checkout.stripe.com/c/pay/next' }),
-  )
-  const next = await checkout(env, request, 'user', 'stripe', { ...input, mode: 'h5' })
-  expect(next.orderId).not.toBe(orderId)
+  legacyOrder(sql, 'stripe', 'cs_next')
   const notice = (refund: boolean) => {
     const body = JSON.stringify({
       type: refund ? 'refund.created' : 'checkout.session.completed',
@@ -577,8 +575,8 @@ it('logs only an allowlisted diagnostic for a rejected payment callback', async 
   }
 })
 
-it('switches a Native order to a mobile Alipay order only after a signed close receipt', async () => {
-  const { env, sql, request } = fixture()
+it('closes a legacy Native order only after a signed close receipt', async () => {
+  const { env, sql } = fixture()
   const { privateKey, publicKey } = generateKeyPairSync('rsa', {
     modulusLength: 2048,
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
@@ -610,14 +608,9 @@ it('switches a Native order to a mobile Alipay order only after a signed close r
       },
     })
   }
-  const network = vi
-    .fn()
-    .mockResolvedValueOnce(
-      response(JSON.stringify({ code_url: 'weixin://wxpay/bizpayurl?pr=test' })),
-    )
+  const network = vi.fn()
   vi.stubGlobal('fetch', network)
-  const input = { amount: 6900, currency: 'CNY', locale: 'zh-CN', mode: 'pc' }
-  const { orderId } = await checkout(env, request, 'user', 'wechat', input)
+  const { orderId } = legacyOrder(sql, 'wechat')
   const raw = JSON.stringify({
     mchid: 'merchant',
     appid: 'app',
@@ -632,9 +625,7 @@ it('switches a Native order to a mobile Alipay order only after a signed close r
   network.mockResolvedValueOnce(response(raw)).mockResolvedValueOnce(response(''))
   expect((await verifyCheckout(env, 'user', 'wechat', orderId, true)).status).toBe('canceled')
   expect(network.mock.calls.at(-1)?.[0]).toContain('/' + orderId + '/close')
-  const next = await checkout(env, request, 'user', 'alipay', { ...input, mode: 'h5' })
-  expect(next.orderId).not.toBe(orderId)
-  expect(next.url).toContain('alipay.trade.wap.pay')
+  expect(sql.prepare('SELECT status FROM purchase_order').get()?.status).toBe('canceled')
   sql.close()
 })
 
@@ -659,7 +650,12 @@ it('supports Creem MoR checkout, signed tax-inclusive webhook, lookup, local can
         units: 1,
         customer: { email: 'test@example.com' },
       })
-      return Response.json({ id: 'ch_1', checkout_url: 'https://test.creem.io/pay/ch_1' })
+      return Response.json({
+        id: 'ch_1',
+        product_id: 'prod_lifetime',
+        status: 'pending',
+        checkout_url: 'https://test.creem.io/pay/ch_1',
+      })
     }
     throw new Error('Unexpected fetch: ' + url)
   })
@@ -669,9 +665,9 @@ it('supports Creem MoR checkout, signed tax-inclusive webhook, lookup, local can
   await expect(checkout(env, request, 'user', 'creem', { ...input, amount: 1 })).rejects.toThrow()
   const created = await checkout(env, request, 'user', 'creem', input, 'test@example.com')
   expect(created.url).toBe('https://test.creem.io/pay/ch_1')
-  expect(
-    (await checkout(env, request, 'user', 'creem', input, 'test@example.com')).orderId,
-  ).toBe(created.orderId)
+  expect((await checkout(env, request, 'user', 'creem', input, 'test@example.com')).orderId).toBe(
+    created.orderId,
+  )
   expect(network).toHaveBeenCalledTimes(1)
 
   const hook = (body: object, secret = 'creem_hook') => {
@@ -694,8 +690,13 @@ it('supports Creem MoR checkout, signed tax-inclusive webhook, lookup, local can
       id: 'ch_1',
       mode: 'test',
       request_id: created.orderId,
+      product: 'prod_lifetime',
+      status: 'completed',
       order: {
         id: 'ord_1',
+        product: 'prod_lifetime',
+        type: 'onetime',
+        mode: 'test',
         currency: 'USD',
         amount: 1500,
         amount_due: 1650,
@@ -706,12 +707,36 @@ it('supports Creem MoR checkout, signed tax-inclusive webhook, lookup, local can
     },
   }
   await expect(hook(paidEvent, 'wrong')).rejects.toThrow()
-  await expect(hook({ ...paidEvent, object: { ...paidEvent.object, mode: 'prod' } })).rejects.toThrow()
+  await expect(
+    hook({ ...paidEvent, object: { ...paidEvent.object, mode: 'prod' } }),
+  ).rejects.toThrow()
   await expect(
     hook({ ...paidEvent, object: { ...paidEvent.object, discount: { id: 'disc' } } }),
   ).rejects.toThrow()
+  await expect(
+    hook({ ...paidEvent, object: { ...paidEvent.object, mode: undefined } }),
+  ).rejects.toThrow()
+  await expect(
+    hook({ ...paidEvent, object: { ...paidEvent.object, product: 'other' } }),
+  ).rejects.toThrow()
   await hook(paidEvent)
   await hook(paidEvent)
+  await expect(checkout(env, request, 'user', 'creem', input)).rejects.toThrow()
+  await expect(
+    hook({
+      eventType: 'refund.created',
+      object: {
+        status: 'succeeded',
+        transaction: {
+          id: 'tx_1',
+          mode: 'test',
+          currency: 'USD',
+          amount: 1500,
+          status: 'refunded',
+        },
+      },
+    }),
+  ).rejects.toThrow()
   expect((await readMembership(env, 'user')).plan).toBe('pro')
 
   // Partial refund keeps PRO active; full refund revokes it.
@@ -760,27 +785,37 @@ it('verifies Creem checkout status and settles late webhook after local cancel',
   })
   expect(channels(env).creem).toBe(true)
 
-  let checkoutState: 'open' | 'expired' | 'completed' = 'open'
-  let txRefunded = 0
+  let checkoutState: 'pending' | 'processing' | 'expired' | 'completed' = 'pending'
+  const txRefunded = 0
   let orderId = ''
   const network = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
     if (url === 'https://api.creem.io/v1/checkouts' && init?.method === 'POST') {
-      return Response.json({ id: 'ch_live', checkout_url: 'https://creem.io/pay/ch_live' })
+      return Response.json({
+        id: 'ch_live',
+        mode: 'prod',
+        product: 'prod_lifetime',
+        status: 'pending',
+        request_id: JSON.parse(String(init.body)).request_id,
+        checkout_url: 'https://creem.io/pay/ch_live',
+      })
     }
     if (url.includes('/v1/checkouts?checkout_id=ch_live')) {
       return Response.json({
         id: 'ch_live',
         mode: 'prod',
         request_id: orderId,
+        product: 'prod_lifetime',
         status: checkoutState,
         order: {
           id: 'ord_live',
+          product: 'prod_lifetime',
+          type: 'onetime',
           currency: 'USD',
           amount: 1500,
           amount_due: 1500,
           amount_paid: 1500,
-          status: 'paid',
+          status: checkoutState === 'completed' ? 'paid' : 'pending',
           transaction: 'tx_live',
         },
       })
@@ -805,17 +840,17 @@ it('verifies Creem checkout status and settles late webhook after local cancel',
   orderId = (await checkout(env, request, 'user', 'creem', input)).orderId
   expect((await verifyCheckout(env, 'user', 'creem', orderId)).status).toBe('pending')
 
+  checkoutState = 'processing'
+  expect((await verifyCheckout(env, 'user', 'creem', orderId, true)).status).toBe('awaiting-notice')
+  expect(sql.prepare('SELECT status FROM purchase_order').get()?.status).toBe('confirming')
+  await expect(checkout(env, request, 'user', 'creem', input)).rejects.toThrow()
   checkoutState = 'completed'
-  txRefunded = 1500
-  expect((await verifyCheckout(env, 'user', 'creem', orderId)).status).toBe('pending')
-
-  txRefunded = 0
   expect((await verifyCheckout(env, 'user', 'creem', orderId)).status).toBe('paid')
   expect((await readMembership(env, 'user')).plan).toBe('pro')
 
   // Cancel flow on a new order closes locally when unpaid, and late webhook still settles.
   sql.exec('DELETE FROM membership_grant; DELETE FROM purchase_order;')
-  checkoutState = 'open'
+  checkoutState = 'pending'
   const second = await checkout(env, request, 'user', 'creem', input)
   orderId = second.orderId
   expect((await verifyCheckout(env, 'user', 'creem', orderId, true)).status).toBe('canceled')
@@ -826,10 +861,14 @@ it('verifies Creem checkout status and settles late webhook after local cancel',
     eventType: 'checkout.completed',
     object: {
       id: 'ch_live',
+      status: 'completed',
+      product: 'prod_lifetime',
       mode: 'prod',
       request_id: orderId,
       order: {
         id: 'ord_late',
+        product: 'prod_lifetime',
+        type: 'onetime',
         currency: 'USD',
         amount: 1500,
         amount_due: 1500,
@@ -893,5 +932,109 @@ it('sends OTP emails with reply_to fallback and logs status on failure', async (
   expect(sent[1].reply_to).toBe('help@cearl.cc')
   expect(errorSpy).toHaveBeenCalledWith(JSON.stringify({ event: 'otp_mail_failed', status: 422 }))
   errorSpy.mockRestore()
+  sql.close()
+})
+
+it('binds Creem FX payments and refunds to the exact checkout, including out-of-order delivery', async () => {
+  const { env, request, sql } = fixture()
+  Object.assign(env, {
+    CREEM_API_KEY: 'creem_test_local',
+    CREEM_WEBHOOK_SECRET: 'hook',
+    CREEM_PRODUCT_ID: 'prod_1',
+  })
+  expect(channels({ ...env, PAYMENT_TEST_MODE: 'false' }).creem).toBe(false)
+  const order = {
+    id: 'ord',
+    mode: 'test',
+    product: 'prod_1',
+    type: 'onetime',
+    currency: 'USD',
+    amount: 1500,
+    amount_due: 1650,
+    amount_paid: 1650,
+    status: 'paid',
+    transaction: 'txn',
+    fx_currency: 'PLN',
+    fx_amount: 6000,
+    fx_amount_due: 6600,
+    fx_amount_paid: 6600,
+  }
+  const transaction = {
+    id: 'txn',
+    order: 'ord',
+    currency: 'PLN',
+    mode: 'test',
+    amount: 6000,
+    amount_paid: 6600,
+    status: 'paid',
+    refunded_amount: 0,
+  }
+  const binding = { id: 'ch', mode: 'test', product: 'prod_1', units: 1 }
+  let id = ''
+  let product = 'wrong'
+  const net = vi.fn(async (url: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      const body = JSON.parse(String(init.body))
+      id = body.request_id
+      expect(body.success_url).toBe('https://example.com/pricing/?checkout=' + id)
+      return Response.json({
+        ...binding,
+        request_id: id,
+        product,
+        status: 'pending',
+        checkout_url: 'https://test.creem.io/pay',
+        custom_price: 1500,
+      })
+    }
+    if (url.endsWith('checkout_id=ch'))
+      return Response.json({ ...binding, request_id: id, status: 'completed', order })
+    expect(url).toMatch(/transaction_id=txn$/)
+    return Response.json(transaction)
+  })
+  vi.stubGlobal('fetch', net)
+  const input = { locale: 'zh-CN', amount: 1500, currency: 'USD', mode: 'pc' }
+  await expect(checkout(env, request, 'user', 'creem', input)).rejects.toThrow()
+  expect(sql.prepare('SELECT checkout_url FROM purchase_order').get()?.checkout_url).toBeNull()
+  sql.exec('UPDATE purchase_order SET updated_at=1')
+  product = 'prod_1'
+  await checkout(env, request, 'user', 'creem', input)
+  const linked = { ...binding, request_id: id, status: 'completed' }
+  const notify = async (eventType: string, object: unknown) => {
+    const body = JSON.stringify({ eventType, object })
+    return settle(
+      env,
+      new Request(request.url, {
+        method: 'POST',
+        body,
+        headers: { 'creem-signature': createHmac('sha256', 'hook').update(body).digest('hex') },
+      }),
+      'creem',
+    )
+  }
+  const refund = (patch: object = {}) =>
+    notify('refund.created', {
+      mode: 'test',
+      order,
+      checkout: linked,
+      status: 'succeeded',
+      refund_currency: 'PLN',
+      transaction: { ...transaction, status: 'refunded', refunded_amount: 6600, ...patch },
+    })
+  await expect(refund({ currency: 'USD' })).rejects.toThrow()
+  await expect(refund({ amount_paid: null, refunded_amount: null })).rejects.toThrow()
+  await expect(refund({ order: 'wrong' })).rejects.toThrow()
+  await refund()
+  await notify('checkout.completed', { ...linked, order })
+  expect((await readMembership(env, 'user')).plan).toBe('free')
+  expect(sql.prepare('SELECT status FROM purchase_order').get()?.status).toBe('refunded')
+  sql.exec('DELETE FROM purchase_order')
+  await checkout(env, request, 'user', 'creem', input)
+  linked.request_id = id
+  expect((await verifyCheckout(env, 'user', 'creem', id)).status).toBe('paid')
+  await refund({ refunded_amount: 1650 })
+  expect((await readMembership(env, 'user')).plan).toBe('pro')
+  await refund()
+  await refund()
+  expect((await readMembership(env, 'user')).plan).toBe('free')
   sql.close()
 })

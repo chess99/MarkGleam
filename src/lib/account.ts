@@ -31,7 +31,7 @@ export interface AccountSnapshot {
     provider: Provider
     locale: Locale
     mode: 'pc' | 'h5'
-    expiresAt: number
+    expiresAt: number | null
     createdAt: number
   } | null
   user: AccountUser | null
@@ -82,16 +82,13 @@ export const checkOrder = (order: NonNullable<AccountSnapshot['order']>, cancel 
 export const checkoutMode = () =>
   /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'h5' : 'pc'
 
-export const startCheckout = (provider: Provider, locale: Locale) => {
-  const { amount, currency } = offer(locale)
+export const startCheckout = (locale: Locale) => {
+  const { amount, currency } = offer()
   const mode = checkoutMode()
-  return jsonFetch<{ orderId: string; url?: string; qr?: string }>(
-    `/api/payments/${provider}/session`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ amount, currency, locale, mode }),
-    },
-  )
+  return jsonFetch<{ orderId: string; url: string }>('/api/payments/creem/session', {
+    method: 'POST',
+    body: JSON.stringify({ amount, currency, locale, mode }),
+  })
 }
 
 export const startSocialSignIn = async (provider: AuthProvider) => {

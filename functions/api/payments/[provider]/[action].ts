@@ -1,6 +1,6 @@
 import { getServerSession } from '../../../../worker/auth'
 import type { PagesContext } from '../../../../worker/env'
-import { channels, checkout, settle, verifyCheckout } from '../../../../worker/payments'
+import { configuredHandlers, checkout, settle, verifyCheckout } from '../../../../worker/payments'
 import { ensure, object } from '../../../../worker/tenon/http'
 
 export async function onRequestPost({ env, request, params }: PagesContext) {
@@ -14,7 +14,8 @@ export async function onRequestPost({ env, request, params }: PagesContext) {
       'channel',
       404,
     )
-    ensure(channels(env)[provider], 'unavailable', 503)
+    ensure(action !== 'session' || provider === 'creem', 'channel', 404)
+    ensure(configuredHandlers(env)[provider], 'unavailable', 503)
     if (action === 'webhook') {
       await settle(env, request, provider)
       return provider === 'alipay' ? new Response('success') : new Response(null, { status: 204 })

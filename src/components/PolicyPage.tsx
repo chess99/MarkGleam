@@ -19,6 +19,7 @@ export function PolicyLinks({ locale }: { locale: Locale }) {
         </a>
       ))}
       <a href={'mailto:' + policy.email}>{policy.email}</a>
+      <a href="https://cearl.cc/">{localize(locale)('开发者', 'Built by', '開発者')} · Cearl</a>
     </nav>
   )
 }

@@ -11,7 +11,7 @@ const tinyPng = Buffer.from(
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/config', (route) => route.fulfill({
     json: {
-      payments: {stripe:true,alipay:true,wechat:true},
+      payments: {creem:true,stripe:false,alipay:false,wechat:false},
       authProviders: { google: true, github: true },
     },
   }))

@@ -929,3 +929,11 @@
 .preview-pane .pane-header:has(.end-preview) .preview-meta {
   display: none;
 }
+
+.merchant-note {
+  margin-top: 12px;
+  text-align: center;
+  color: var(--control-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}

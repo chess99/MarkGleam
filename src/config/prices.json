@@ -1,4 +1,3 @@
 {
-  "CNY": { "amount": 6900, "standard": 12900, "symbol": "¥" },
   "USD": { "amount": 1500, "standard": 2900, "symbol": "$" }
 }

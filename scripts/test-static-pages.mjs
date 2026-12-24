@@ -167,8 +167,8 @@ for (const page of manifest) {
     assert.equal(app.inLanguage, language, `${path}: schema language mismatch`)
     assert.deepEqual(app.featureList, page.schemaFeatures[locale], `${path}: schema features mismatch`)
     if (page.id === 'pricing') {
-      assert.deepEqual(app.offers.map((offer) => offer.price), locale === 'zh-CN' ? ['69'] : ['15'], `${path}: pricing offers mismatch`)
-      assert.equal(app.offers[0].priceCurrency, locale === 'zh-CN' ? 'CNY' : 'USD')
+      assert.deepEqual(app.offers.map((offer) => offer.price), ['15'], `${path}: pricing offers mismatch`)
+      assert.equal(app.offers[0].priceCurrency, 'USD')
     }
 
     const localReferences = [

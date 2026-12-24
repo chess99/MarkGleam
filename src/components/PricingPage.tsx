@@ -3,15 +3,9 @@ import { CreatorShowcase } from './CreatorShowcase'
 import { PolicyLinks } from './PolicyPage'
 import { ArrowLeft, Check, Sun, Moon, RefreshCw } from 'lucide-react'
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
-import { offer, pricingPath, type Provider } from '../config/pricing'
+import { offer, pricingPath } from '../config/pricing'
 import pricing from '../data/pricing.json'
-import {
-  formatMembershipDate,
-  startCheckout,
-  checkOrder,
-  checkoutMode,
-  RequestError,
-} from '../lib/account'
+import { formatMembershipDate, startCheckout, checkOrder, RequestError } from '../lib/account'
 import { trackEvent } from '../lib/analytics'
 import { localize } from '../lib/copy'
 import { useAppStore } from '../store'
@@ -28,7 +22,6 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
   const { config, user, membership, loading, failed, order, refresh } = useAccount()
   const [login, setLogin] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [qr, setQr] = useState<{ orderId: string; src: string }>()
   const [cancelId, setCancelId] = useState('')
   const [waiting, setWaiting] = useState('')
   const [paused, setPaused] = useState('')
@@ -73,17 +66,12 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
   )
   const lifetime = membership?.plan === 'pro' && !membership.expiresAt
   const pending =
-    order?.status === 'confirming' || (order?.status === 'pending' && order.expiresAt > now)
-  const { currency, price } = offer(locale)
-  const channels: Provider[] = currency === 'USD' ? ['creem', 'stripe'] : ['alipay', 'wechat']
-  const available = channels.filter(
-    (channel) => config.payments[channel] && (!pending || channel === order.provider),
-  )
+    order?.status === 'confirming' ||
+    (order?.status === 'pending' && (order.expiresAt == null || order.expiresAt > now))
+  const { currency, price } = offer()
   const returning = query.has('checkout') && !query.has('cancel')
   const watching = pending && user ? order.id : ''
   const paidAwaiting = pending && (waiting === order.id || order.status === 'confirming')
-  const differentDevice =
-    pending && order.provider !== 'stripe' && order.provider !== 'creem' && order.mode !== checkoutMode()
   const refreshButton = (
     <button className="asset-button" disabled={busy} onClick={() => void check()}>
       <RefreshCw size={14} />
@@ -95,22 +83,16 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
       className="change-order"
       disabled={busy}
       onClick={() => {
-        setQr(undefined)
         setCancelId(order.id)
       }}
     >
-      {l(
-        '取消订单或更换支付方式',
-        'Cancel order or switch payment method',
-        '注文のキャンセル・支払い方法の変更',
-      )}
+      {l('取消待付款订单', 'Cancel unpaid order', '未払いの注文をキャンセル')}
     </button>
   )
   useEffect(() => {
     if (
-      returning &&
       pending &&
-      query.get('checkout') === order.id &&
+      ((returning && query.get('checkout') === order.id) || order.provider === 'creem') &&
       checked.current !== order.id
     ) {
       checked.current = order.id
@@ -150,21 +132,13 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
     }, 4000)
     return () => window.clearInterval(timer)
   }, [watching, refresh, l, busy, paused])
-  const pay = async (provider: Provider) => {
+  const pay = async () => {
     setBusy(true)
     setError('')
     try {
-      trackEvent('begin_checkout', { provider, currency })
-      const session = await startCheckout(provider, locale)
-      if (session.url) {
-        window.location.assign(session.url)
-        return
-      }
-      if (session.qr) {
-        setQr({ src: session.qr, orderId: session.orderId })
-        setPaused('')
-        await refresh()
-      }
+      trackEvent('begin_checkout', { provider: 'creem', currency })
+      const session = await startCheckout(locale)
+      window.location.assign(session.url)
     } catch (e) {
       setError(
         l(
@@ -225,7 +199,7 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
                     '入金確認中です。支払い済みの場合は再度支払わないでください。',
                   )}{' '}
           {order.currency} {order.amount / 100}{' '}
-          {!paidAwaiting && (
+          {!paidAwaiting && order.expiresAt != null && (
             <>
               ·{' '}
               {new Date(order.expiresAt).toLocaleTimeString(locale, {
@@ -253,27 +227,20 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
         </p>
       ) : paidAwaiting ? (
         <a href={'mailto:' + policy.email}>{policy.email}</a>
-      ) : lifetime ? null : pending && order.currency !== currency ? (
-        <a href={pricingPath(order.locale || (order.currency === 'CNY' ? 'zh-CN' : 'en'))}>
-          {l('查看待支付订单', 'Resume pending order', '未払いの注文へ')}
-        </a>
-      ) : differentDevice ? (
+      ) : lifetime ? null : pending && order.provider !== 'creem' ? (
         <p>
           {l(
-            '这笔订单在另一种设备上创建。换到本机支付前，请先取消原订单。',
-            'To pay on this device, cancel the order started on your other device first.',
-            'この端末で支払うには別の端末で作成した注文を先にキャンセルしてください。',
+            '请先核对或取消原订单，再使用 Creem 付款。',
+            'Check or cancel your previous order before paying with Creem.',
+            '以前の注文を確認またはキャンセルしてから Creem でお支払いください。',
           )}
         </p>
-      ) : !available.length ? (
+      ) : !config.payments.creem ? (
         <p>
           {l(
-            '人民币支付暂不可用。',
-            'USD checkout is currently unavailable.',
-            '現在、米ドル決済は利用できません。',
-          )}{' '}
-          {currency === 'CNY' && (config.payments.creem || config.payments.stripe) && (
-            <a href="/en/pricing/">使用美元支付 · USD {offer('en').price}</a>
+            '暂时无法结账，请稍后再试。',
+            'Checkout is currently unavailable.',
+            '現在、決済は利用できません。',
           )}
         </p>
       ) : !user ? (
@@ -281,29 +248,14 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
           {l('登录后购买', 'Sign in to purchase', 'ログインして購入')}
         </button>
       ) : (
-        available.map((channel) => (
-          <button
-            key={channel}
-            disabled={busy}
-            className="primary-button"
-            onClick={() => pay(channel)}
-          >
-            {busy
-              ? '…'
-              : pending
-                ? l('继续付款', 'Resume checkout', '支払いを再開')
-                : channel === 'alipay'
-                  ? '支付宝'
-                  : channel === 'wechat'
-                    ? '微信支付'
-                    : available.length > 1 && channel === 'creem'
-                      ? 'Creem'
-                      : available.length > 1 && channel === 'stripe'
-                        ? 'Stripe'
-                        : l('购买', 'Pay', '購入')}{' '}
-            {!busy && price}
-          </button>
-        ))
+        <button disabled={busy} className="primary-button" onClick={pay}>
+          {busy
+            ? '…'
+            : pending
+              ? l('继续付款', 'Resume checkout', '支払いを再開')
+              : l('购买', 'Pay', '購入')}{' '}
+          {!busy && price}
+        </button>
       )}
       {pending && paused === order.id && (
         <small role="status">
@@ -332,9 +284,9 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
           <div className="payment-actions">
             <p>
               {l(
-                '如果已经付款，请返回并刷新状态。取消后请关闭旧收银台，勿再使用原链接或二维码。',
-                'If you already paid, go back and refresh the status. After cancellation, close the old checkout and discard its link or QR code.',
-                'お支払い済みの場合は戻って状態を更新してください。キャンセル後は元の決済画面を閉じ、リンクや QR コードを使用しないでください。',
+                '如果已经付款，请返回并刷新状态。取消只关闭本站订单，旧支付链接可能仍有效，请关闭收银台并弃用该链接。',
+                'If you already paid, go back and refresh. Canceling here may leave the payment link active. Close the old checkout and discard its link.',
+                'お支払い済みの場合は戻って更新してください。キャンセル後も元の決済リンクが有効な場合があります。決済画面を閉じ、リンクは使用しないでください。',
               )}
             </p>
             <button className="asset-button" disabled={busy} onClick={() => setCancelId('')}>
@@ -343,24 +295,6 @@ function Payment({ locale, home }: { locale: Locale; home: string }) {
             <button className="primary-button" disabled={busy} onClick={() => void check(true)}>
               {busy ? '…' : l('确认取消', 'Confirm cancellation', 'キャンセルを確定')}
             </button>
-          </div>
-        </Modal>
-      )}
-      {pending && qr?.orderId === order.id && (
-        <Modal title="微信扫码支付" closeLabel="关闭" compact onClose={() => setQr(undefined)}>
-          <div className="wechat-code">
-            {!paidAwaiting && <img width="245" height="245" src={qr.src} alt="微信支付二维码" />}
-            <strong>MarkGleam PRO · CNY {price}</strong>
-            <p role="status">
-              {paidAwaiting
-                ? '付款确认中，请勿重复付款。'
-                : paused === order.id
-                  ? '自动查询已暂停，付款后请刷新状态。'
-                  : '付款后会自动确认。'}
-            </p>
-            {refreshButton}
-            {changeButton}
-            {error && <small role="alert">{error}</small>}
           </div>
         </Modal>
       )}
@@ -381,7 +315,7 @@ export function PricingPage({
     persistLocale(locale)
   }, [persistLocale, locale])
   const home = locale === 'zh-CN' ? '/' : `/${locale}/`
-  const { currency, price, regular } = offer(locale)
+  const { currency, price, regular } = offer()
   const appearance = useAppStore((s) => s.appearance)
   const setAppearance = useAppStore((s) => s.setAppearance)
   const dark = appearance === 'dark'
@@ -452,6 +386,13 @@ export function PricingPage({
             {pro ? (
               <>
                 <Payment locale={locale} home={home} />
+                <small className="merchant-note">
+                  {l(
+                    '由 Creem 收款。税费和实际支付币种以结账页为准。',
+                    'Sold by Creem. Checkout shows applicable tax and the final payment currency.',
+                    '販売元は Creem です。税額と決済通貨は購入画面でご確認ください。',
+                  )}
+                </small>
                 <a
                   className="refund-note"
                   href={pricingPath(locale).replace('/pricing/', '/refund-policy/')}

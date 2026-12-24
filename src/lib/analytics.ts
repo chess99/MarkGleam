@@ -29,7 +29,8 @@ const appendAsyncScript = (src: string) => {
 
 const initializeAnalytics = () => {
   // 避免把支付机构附加的回跳参数或订单标识发送给分析服务。
-  if (initialized || isLocalPreview() || new URLSearchParams(location.search).has('checkout')) return
+  const query = new URLSearchParams(location.search)
+  if (initialized || isLocalPreview() || ['checkout','checkout_id','order_id','transaction_id','customer_id','signature'].some(key=>query.has(key)))return
   initialized = true
 
   window.dataLayer = window.dataLayer || []
