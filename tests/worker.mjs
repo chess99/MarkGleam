@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createHmac, randomUUID } from 'node:crypto'
+import { createHmac, randomUUID, generateKeyPairSync, sign } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -324,4 +324,119 @@ test('合并产物的静态站点、邮件验证、支付回查、签名回调�
   assert.equal(after.user, null)
   assert.equal(after.entitlement, 'free')
   assert.deepEqual(unexpected, [])
+})
+
+test('邀请制 Google 首登在原页提示补码，注册成功后不再需要邀请', async (t) => {
+  const email = 'first@example.invalid'
+  const invite = randomUUID(),
+    client = 'google-fixture',
+    kid = randomUUID()
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const jwk = { ...publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' }
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const token = () => {
+    const now = Math.floor(Date.now() / 1000)
+    const body =
+      encode({ alg: 'RS256', typ: 'JWT', kid }) +
+      '.' +
+      encode({
+        iss: 'https://accounts.google.com',
+        aud: client,
+        sub: 'owner',
+        email,
+        email_verified: true,
+        name: 'Preview owner',
+        iat: now,
+        exp: now + 300,
+      })
+    return body + '.' + sign('sha256', Buffer.from(body), privateKey).toString('base64url')
+  }
+  const mf = await openWorker({
+    bindings: {
+      APP_URL: origin,
+      ADMIN_EMAIL: email,
+      BETTER_AUTH_SECRET: randomUUID() + randomUUID(),
+      GOOGLE_CLIENT_ID: client,
+      GOOGLE_CLIENT_SECRET: randomUUID(),
+      TENON_SALES_PAUSED: 'true',
+      TENON_REGISTRATION: 'invite',
+      TENON_BOOTSTRAP_INVITE: invite,
+    },
+    outboundService: async (req) => {
+      if (req.url === 'https://oauth2.googleapis.com/token')
+        return Response.json({
+          access_token: 'fixture',
+          token_type: 'Bearer',
+          expires_in: 300,
+          id_token: token(),
+        })
+      if (req.url === 'https://www.googleapis.com/oauth2/v3/certs')
+        return Response.json({ keys: [jwk] })
+      return new Response(null, { status: 503 })
+    },
+  })
+  t.after(() => mf.dispose())
+  const db = await mf.getD1Database('DB')
+  await bootstrapD1(db, 'production')
+  const cookies = new Map()
+  const request = async (route, body) => {
+    const cookie = Array.from(cookies, ([k, v]) => k + '=' + v).join('; ')
+    const r = await mf.dispatchFetch(origin + '/api/' + route, {
+      method: body ? 'POST' : 'GET',
+      redirect: 'manual',
+      body: body && JSON.stringify(body),
+      headers: { origin, cookie, 'content-type': 'application/json' },
+    })
+    for (const set of r.headers.getSetCookie()) {
+      const entry = set.split(';')[0],
+        split = entry.indexOf('=')
+      const name = entry.slice(0, split),
+        value = entry.slice(split + 1)
+      if (value) cookies.set(name, value)
+      else cookies.delete(name)
+    }
+    return r
+  }
+  const login = async (cancel = false) => {
+    const start = await request(
+      'auth/oauth/google?lang=en&callbackUrl=' + encodeURIComponent('/en/?token=discard'),
+    )
+    assert.equal(start.status, 302)
+    const go = new URL(start.headers.get('location'))
+    assert.equal(go.origin, 'https://accounts.google.com')
+    assert.equal(go.searchParams.get('redirect_uri'), origin + '/api/identity/callback/google')
+    assert.ok(!go.href.includes(invite))
+    const q = new URLSearchParams({
+      state: go.searchParams.get('state'),
+      ...(cancel ? { error: 'access_denied' } : { code: 'test-code' }),
+    })
+    const finish = await request('identity/callback/google?' + q)
+    assert.equal(finish.status, 302)
+    return finish.headers.get('location')
+  }
+  const initial = await (await request('access')).json()
+  assert.equal(initial.registration, 'invite')
+  assert.equal(initial.salesPaused, true)
+  assert.ok(!JSON.stringify(initial).includes(invite))
+  assert.equal(await login(true), '/en/?authError=cancelled')
+  assert.equal(await login(), '/en/?authError=invitation_required')
+  assert.equal((await (await request('access')).json()).user, null)
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM users').first()).n, 0)
+  assert.equal((await request('auth/invitation', { invite: randomUUID() })).status, 403)
+  const enrolled = await request('auth/invitation', { invite })
+  assert.equal(enrolled.status, 200)
+  assert.ok(
+    enrolled.headers
+      .getSetCookie()
+      .some((c) => c.includes('tenon_enrollment=') && c.includes('HttpOnly')),
+  )
+  for (const i of [1, 2]) {
+    assert.equal(await login(), '/en/')
+    assert.ok(!Array.from(cookies.keys()).some((k) => k.includes('tenon_enrollment')))
+    const account = await (await request('access')).json()
+    assert.equal(account.user.email, email)
+    assert.equal(account.operator, true)
+    if (i === 1) assert.equal((await request('auth/logout', {})).status, 200)
+  }
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM users').first()).n, 1)
 })

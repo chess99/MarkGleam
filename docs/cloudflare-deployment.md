@@ -79,3 +79,17 @@ npx wrangler deploy --keep-vars --config saas/.output-worker/server/wrangler.jso
 ```
 
 发布后用匿名、普通用户和所有者分别核对访问范围。验证账户页、付款回跳、实际验证码送达和商户账务。确认完成后再开启收款。若遇异常，先停卖并保留回调和查单通道。记录 Worker 版本、配置、迁移历史和 D1 恢复点。代码回滚前先核对数据库兼容性，任何数据恢复都应先在独立库试验并核对新增订单与回执。
+
+## 5. 注册策略和登录排查
+
+| 环境 | 注册策略 | 收款 |
+| --- | --- | --- |
+| 本机沙盒 | 默认 `open`，可用临时库测试 `invite` | 仅模拟 |
+| 预发 `markgleam-preview` | `TENON_REGISTRATION=invite` | `TENON_SALES_PAUSED=true` |
+| 正式 `markgleam` | `TENON_REGISTRATION=open` 或不设置 | 按第 3 节独立验收后开启 |
+
+注册策略、管理员邮箱和开售开关彼此独立。预发只允许新用户凭邀请创建账户。已有账户无需再次填写。空库引导码只适用于与 `ADMIN_EMAIL` 匹配的邮箱，首个账户开通后失效。后续测试人员使用管理员签发的独立邀请码。正式站使用独立 D1 和凭据，不复制预发的引导码。不要把邀请码写在链接、截图或日志中。
+
+编辑器通过 `/api/access` 的 `registration` 判断是否展示邀请码输入框。首次使用 Google 或 GitHub 时先填写邀请码再点授权。应用向 `POST /api/auth/invitation` 提交邀请码，校验成功后由本站 HttpOnly Cookie 暂存 10 分钟，账户创建时再核对一次。邮箱验证码登录可在原验证码有效期内补填邀请。
+
+管理员排查时先确认当前域名的 `/api/access` 中 `user`、`registration`、`oauth` 和 `salesPaused`。遇到授权取消可重新发起，提示缺少邀请时核对当前邮箱与有效名额。若提示无法确认会话，检查站点 Cookie、OAuth 回调与 `APP_URL` 是否一致。跳转地址不携带登录凭据。预发单独部署，禁止使用正式环境的发布任务替代。

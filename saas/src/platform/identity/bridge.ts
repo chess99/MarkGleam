@@ -1,5 +1,5 @@
 import { identityDatabase } from './transaction.ts'
-import { appReturn, authReturn, loginFailure } from '../../auth-return.ts'
+import { appReturn, authReturn, loginFailure, type OAuthIssue } from '../../auth-return.ts'
 import { localized, isChinese } from '../../locale.ts'
 import { configuredOrigin } from '../../contracts/site-origin.ts'
 import { requestLanguage } from '../request-locale.ts'
@@ -63,6 +63,8 @@ async function service(store: RelationalDb, env: Settings, req: Request, input: 
   const key = await signingKey(store,env,req)
   const adapter = identityDatabase(store)
   const token = invitation(req,input.invite)
+  // 由本次请求的开户钩子记录拒绝原因。认证库会将不同失败统一转换为 OAuth 跳转。
+  let issue: OAuthIssue | undefined
   let provisional:string | undefined
   const auth = identityService({ database:adapter.database, transaction:adapter.transaction, dialect:store.kind === 'postgres' ? 'pg':'sqlite', origin, secret:key,
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? {clientId:env.GOOGLE_CLIENT_ID,clientSecret:env.GOOGLE_CLIENT_SECRET,oneTap:!!enabledOneTap(env)} : undefined,
@@ -70,14 +72,20 @@ async function service(store: RelationalDb, env: Settings, req: Request, input: 
     emailOtp,
     beforeUser: async (email,verified) => {
       const path = new URL(req.url).pathname
-      if ((path === '/api/auth/one-tap' || path.startsWith('/api/identity/callback/')) && !verified)
-        throw new APIError('FORBIDDEN',{message:'身份提供方未验证此邮箱'})
+      if ((path === '/api/auth/one-tap' || path.startsWith('/api/identity/callback/')) && !verified) {
+        issue = 'email_unverified'
+        throw new APIError('FORBIDDEN',{code:issue,message:'身份提供方未验证此邮箱'})
+      }
       try { await readOnly(adapter.current(), async repo => {
         check(!emailOtp?.userId, '登录权限已变更', 403)
         const existing = await repo.rows(sql`SELECT 1 FROM users WHERE email=${email}`)
         check(!existing.length,'账户已存在，请使用现有登录方式',409)
         await requireInvite(repo,env,token,email)
       }, {workspaces:[]}) } catch (error) {
+        if (error instanceof InviteDenied) {
+          issue = 'invitation_required'
+          throw new APIError('FORBIDDEN',{code:issue,message:error.message})
+        }
         if (error instanceof HttpError) throw new APIError(error.status===409?'CONFLICT':'FORBIDDEN',{message:error.message})
         throw error
       }
@@ -130,6 +138,7 @@ async function service(store: RelationalDb, env: Settings, req: Request, input: 
           record(s,u.id,'auth.login')
         },{workspaces:[]})
       } catch (error) {
+        if (error instanceof InviteDenied) issue = 'invitation_required'
         // D1 上只撤销本次新建、尚未开通且没有会话的身份。外键级联回收凭据。
         if (store.kind === 'd1' && error instanceof InviteDenied && provisional === id) {
           await access(store, async r => {
@@ -139,12 +148,12 @@ async function service(store: RelationalDb, env: Settings, req: Request, input: 
               r.writes.push({query:sql`DELETE FROM users WHERE ${orphan}`,expected:1})
           },{global:true})
         }
-        if (error instanceof HttpError) throw new APIError(error.status === 409 ? 'CONFLICT' : 'FORBIDDEN',{message:error.message})
+        if (error instanceof HttpError) throw new APIError(error.status === 409 ? 'CONFLICT' : 'FORBIDDEN',{code:issue,message:error.message})
         throw error
       }
     },
   })
-  return auth
+  return { auth, get issue() { return issue } }
 }
 
 function onlyCookies(response: Response) {
@@ -172,7 +181,7 @@ export async function sign(store: RelationalDb, env: Settings, req: Request, act
   const emailOtp = action==='otp/send' || action==='otp/verify'
     ? await emailChallenge(store,env,req,emailOf(input.email),action==='otp/send',input.invite)
     : undefined
-  const a = await service(store,env,req,input,emailOtp)
+  const { auth: a } = await service(store,env,req,input,emailOtp)
   let native: Request
   if (emailOtp) {
     const {email,prepared,blocked} = emailOtp
@@ -222,7 +231,8 @@ export async function sign(store: RelationalDb, env: Settings, req: Request, act
 }
 
 export async function social(store:RelationalDb, env:Settings, req:Request, provider:'google'|'github', callback=false) {
-  const a=await service(store,env,req)
+  const attempt = await service(store,env,req)
+  const a = attempt.auth
   if (callback) {
     const r=await a.handler(req)
     const h=onlyCookies(r)
@@ -236,11 +246,15 @@ export async function social(store:RelationalDb, env:Settings, req:Request, prov
     const lang = cookieValue(req, 'tenon_oauth_lang') ?? 'en'
     const retry = authReturn(local?.searchParams.get('callbackUrl'))
     const external = appReturn(success ? target : retry, lang)
-    h.set('location', external ? external + (success ? '' : '?authError=1') : success
+    const reason = attempt.issue ?? (new URL(req.url).searchParams.get('error') === 'access_denied' ? 'cancelled' : 'oauth')
+    h.set('location', external ? external + (success ? '' : '?authError=' + reason) : success
       ? localized(target!, isChinese(local!.pathname))
-      : loginFailure(lang === 'zh', retry))
+      : loginFailure(lang === 'zh', retry, reason))
+    h.set('cache-control', 'private, no-store')
+    h.set('referrer-policy', 'no-referrer')
     h.append('set-cookie',cookie(req,'tenon_oauth_lang','',0))
-    if(success) { clearInvite(req,h);clearIntake(req,h) }
+    if (success || reason === 'invitation_required') clearInvite(req,h)
+    if (success) clearIntake(req,h)
     return new Response(null,{status:302,headers:h})
   }
   const params = new URL(req.url).searchParams

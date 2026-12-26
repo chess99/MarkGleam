@@ -77,6 +77,15 @@ export function Auth() {
     <main aria-labelledby="auth-title" className="mx-auto my-[clamp(2rem,7vh,5.5rem)] grid w-[min(92%,28rem)] gap-5 rounded-card border border-border bg-card p-6 shadow-paper sm:p-9">
       <img src="/favicon.svg" alt="" width="40" height="42" />
       <h1 id="auth-title" className={titleStyle}>{title}</h1>
+      {inviteOnly && query.get('error') === 'invitation_required' && (
+        <Alert tone="danger">{t('首次注册需要有效邀请码。填写后请重新选择登录方式。','A valid invitation is required to create an account. Enter it, then choose a sign-in method again.')}</Alert>
+      )}
+      {login && query.get('error') === 'cancelled' && (
+        <Alert>{t('已取消授权。你可以重新登录或换一种方式。','Sign-in was cancelled. Try again or choose another method.')}</Alert>
+      )}
+      {login && query.get('error') === 'email_unverified' && (
+        <Alert tone="danger">{t('请先在登录服务商处验证邮箱，或使用邮箱验证码。','Verify your email with the provider or sign in with an email code.')}</Alert>
+      )}
       {path === '/sign-in' && query.get('error') === 'oauth' && (
         <Alert tone="danger">
           {t('第三方登录未完成。请重试，或用邮箱和密码登录。', 'Third-party sign-in didn’t complete. Try again or log in with your email and password.')}
@@ -181,7 +190,7 @@ export function Auth() {
       {(login || register) && !otpPending && <AuthSocial key={otp ? 'otp' : 'password'} callbackUrl={after.callbackUrl} register={register} invite={inviteOnly ? invite : ''} onSignedIn={signedIn}/> }
       {!verify && (
         <Link className="justify-self-center rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-accent-foreground hover:underline" to={login ? '/sign-up' : '/sign-in'} search={after}>
-          {login ? t('没有账户？免费注册', 'Create a free account') : t('已有账户？登录', 'Back to login')}
+          {login ? registration === 'invite' ? t('首次注册？使用邀请码', 'Create an account with an invitation') : t('没有账户？免费注册', 'Create a free account') : t('已有账户？登录', 'Back to login')}
         </Link>
       )}
     </main>

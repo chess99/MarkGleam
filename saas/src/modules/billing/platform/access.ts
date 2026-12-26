@@ -4,6 +4,7 @@ import { sessionDigest, sessionUser } from '../../../platform/auth.ts'
 import { permissions } from '../../../platform/roles.ts'
 import { read } from '../../../platform/db/select.ts'
 import { publicProviders } from '../../../platform/features.ts'
+import { policy } from '../../../platform/identity/control.ts'
 import { enabledEmailOtp } from '../../../platform/identity/otp.ts'
 import { check, context, oauthNames, sandbox } from '../../../platform/model.ts'
 import { requestSettings, settingsEnabled } from '../../../platform/settings.ts'
@@ -44,7 +45,7 @@ export async function accessRoute({path, req, store, env: deployment}: HttpConte
   const result: AccessSnapshot = {
     user: user && {id:user.id, email:user.email, name:user.name, avatarId:user.avatarId},
     operator:!!user && (user.role==='admin' || !!permissions(s,user)?.length),
-    oauth:oauthNames(env), emailOtp:enabledEmailOtp(env),
+    registration:policy(env), oauth:oauthNames(env), emailOtp:enabledEmailOtp(env),
     selfServiceDeletion:!!product.selfServiceDeletion,
     sandbox:sandboxMode, salesPaused:!!providers.salesPaused, checkouts,
     plan:plan ? {id, name:plan.name, price:plan.price, cnyPrice:plan.cnyPrice, credits:plan.credits} : null,

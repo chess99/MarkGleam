@@ -42,8 +42,11 @@ export function appReturn(target: string | undefined, lang: string) {
   return publicPath(path) ? path : undefined
 }
 
-export function loginFailure(zh: boolean, target?: string) {
-  const params = new URLSearchParams({ error: 'oauth' })
+// 回跳只携带本站定义的原因，不透传第三方响应、邮箱或邀请码。
+export type OAuthIssue = 'invitation_required' | 'email_unverified' | 'cancelled' | 'oauth'
+
+export function loginFailure(zh: boolean, target?: string, error: OAuthIssue = 'oauth') {
+  const params = new URLSearchParams({ error })
   if (target && target !== '/') params.set('callbackUrl', target)
-  return localized('/sign-in', zh) + '?' + params
+  return localized(error === 'invitation_required' ? '/sign-up' : '/sign-in', zh) + '?' + params
 }

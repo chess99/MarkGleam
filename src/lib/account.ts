@@ -51,9 +51,63 @@ export const sendCode = (email: string, locale: Locale) =>
   request<{ previewCode?: string; retryAfter?: number }>('auth/otp/send', { email }, { locale })
 
 export const signIn = (email: string, otp: string, locale: Locale, invite?: string) =>
-  request('auth/otp/verify', { email, otp, ...(invite && { invite }) }, { locale })
+  request<{ user: { id: string } }>(
+    'auth/otp/verify',
+    { email, otp, ...(invite && { invite }) },
+    { locale },
+  )
 
-export function startSocialSignIn(provider: AuthProvider, locale: Locale) {
+// 此标记只用来在跳回后复查会话，不保存邀请码、邮箱或任何登录凭据。
+const pendingSignIn = 'markgleam-social-start'
+export type SignInIssue =
+  | 'invitation_required'
+  | 'email_unverified'
+  | 'cancelled'
+  | 'oauth'
+  | 'session'
+
+export function socialReturn(): SignInIssue | undefined {
+  const reason = new URLSearchParams(location.search).get('authError')
+  if (reason === 'invitation_required' || reason === 'email_unverified' || reason === 'cancelled')
+    return reason
+  if (reason !== null) return 'oauth'
+  try {
+    const age = Date.now() - Number(sessionStorage.getItem(pendingSignIn))
+    if (age >= 0 && age < 10 * 60_000) return 'session'
+  } catch {
+    /* 浏览器可能禁用标签页存储。 */
+  }
+}
+
+export function clearSocialReturn() {
+  try {
+    sessionStorage.removeItem(pendingSignIn)
+  } catch {
+    /* 仍可通过服务端会话登录。 */
+  }
+  const url = new URL(location.href)
+  if (url.searchParams.has('authError')) {
+    url.searchParams.delete('authError')
+    history.replaceState(history.state, '', url)
+  }
+}
+
+export async function startSocialSignIn(
+  provider: AuthProvider,
+  locale: Locale,
+  invite?: string,
+  signal?: AbortSignal,
+) {
+  if (invite) {
+    const result = await request<{ ok: boolean }>('auth/invitation', { invite }, { locale, signal })
+    if (!result.ok) throw new RequestError(403)
+  }
+  if (signal?.aborted) return
+  try {
+    sessionStorage.setItem(pendingSignIn, String(Date.now()))
+  } catch {
+    /* 只影响回跳提示。 */
+  }
   trackEvent('auth_started', { provider })
   const callbackUrl = location.pathname
   const query = new URLSearchParams({ lang: language(locale), callbackUrl })

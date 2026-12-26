@@ -16,7 +16,7 @@ const expected = Object.values(schema).flatMap(table => {
 
 const sqliteIndexes = `SELECT t.name AS tbl, i.name AS idx, i."unique" AS uq, i.partial AS part,
     (SELECT group_concat(name, ',') FROM (SELECT name FROM pragma_index_info(i.name) ORDER BY seqno)) AS cols
-  FROM sqlite_schema t JOIN pragma_index_list(t.name) i WHERE t.type='table' AND i.origin='c'`
+  FROM (SELECT DISTINCT tbl AS name FROM expected) t JOIN pragma_index_list(t.name) i WHERE i.origin='c'`
 
 const pgIndexes = `SELECT t.relname AS tbl, i.relname AS idx, x.indisunique::int AS uq, (x.indpred IS NOT NULL)::int AS part,
     (SELECT string_agg(a.attname, ',' ORDER BY k.ord)

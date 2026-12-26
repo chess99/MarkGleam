@@ -4,6 +4,7 @@ import type { PublicSite } from '../../../contracts/site-presentation.ts'
 export type AccessSnapshot = {
   user: { id: string; name: string; email: string; avatarId?: string } | null
   operator: boolean
+  registration: 'open' | 'invite'
   oauth: string[]
   emailOtp: boolean
   selfServiceDeletion: boolean

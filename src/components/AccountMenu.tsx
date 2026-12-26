@@ -17,14 +17,16 @@ import { Modal } from './Modal'
 export function AccountMenu() {
   const locale = useAppStore((s) => s.locale)
   const l = localize(locale)
-  const { access, user, pro, loading, sessionChanged } = useAccount()
-  const [open, setOpen] = useState(() => new URLSearchParams(location.search).has('authError'))
+  const { access, user, pro, loading, failed, socialIssue, sessionChanged } = useAccount()
+  const [returnIssue, setReturnIssue] = useState(socialIssue)
+  const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [address, setAddress] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const close = () => {
     setOpen(false)
+    setReturnIssue(undefined)
     setConfirming(false)
     setAddress('')
     setError('')
@@ -62,7 +64,13 @@ export function AccountMenu() {
     pending: l('待付款', 'Pending', '未払い'),
   }
   const order = access?.order
-  const label = user ? user.name || user.email : l('登录', 'Sign in', 'ログイン')
+  const label = loading
+    ? l('正在确认账号', 'Checking account', 'アカウントを確認中')
+    : failed
+      ? l('重试连接', 'Reconnect', '再接続')
+      : user
+        ? user.name || user.email
+        : l('登录', 'Sign in', 'ログイン')
   const lifetime = access?.entitlement === 'lifetime'
   const expires = !lifetime && pro ? access?.membership?.expiresAt : undefined
   return (
@@ -80,11 +88,12 @@ export function AccountMenu() {
         ) : (
           <UserRound size={17} />
         )}
-        <span>{label}</span>
+        <span>{loading ? '…' : label}</span>
       </button>
-      {open &&
+      {(open || (returnIssue && !user)) &&
+        !loading &&
         (!user ? (
-          <LoginModal onClose={close} />
+          <LoginModal onClose={close} initialIssue={returnIssue} />
         ) : (
           <Modal
             title={l('账号与会员', 'Account & membership', 'アカウントと会員')}

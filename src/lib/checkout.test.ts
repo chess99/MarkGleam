@@ -14,6 +14,7 @@ const access: AccessSnapshot = {
   salesPaused: false,
   checkouts: ['creem'],
   membership: null,
+  registration: 'open',
   oauth: [],
   operator: false,
   emailOtp: true,
