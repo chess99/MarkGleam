@@ -1,6 +1,7 @@
 {
   "brand": "MarkGleam",
   "brandZh": "",
+  "showPoweredBy": true,
   "features": [
     "billing",
     "redeem"

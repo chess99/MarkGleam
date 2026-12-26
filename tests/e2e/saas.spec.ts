@@ -1,5 +1,25 @@
 import { randomUUID } from 'node:crypto'
 import { test, expect } from '@playwright/test'
+import product from '../../saas/src/product.json' with { type: 'json' }
+
+test('站点署名只在页面中显示，不进入作品', async ({ page }) => {
+  const link = page.getByRole('link', { name: 'Powered by TenonBox', exact: true })
+  for (const path of ['/', '/en/pricing/', '/ja/pricing/', '/zh/privacy']) {
+    await page.goto(path)
+    await expect(page.getByRole('main')).toBeVisible()
+    if (path === '/') {
+      await expect(page.getByTestId('export-surface')).toBeVisible()
+      await expect(page.getByTestId('export-surface')).not.toContainText('TenonBox')
+    }
+    if ('showPoweredBy' in product && product.showPoweredBy) {
+      await expect(link).toBeVisible()
+      await expect(link).toHaveAttribute('href', 'https://github.com/chess99/TenonBox')
+      await expect(link).toHaveAttribute('target', '_blank')
+    } else {
+      await expect(link).toHaveCount(0)
+    }
+  }
+})
 
 test('邮箱验证、沙盒买断、账户账单与编辑器跨页共享会话', async ({
   page,

@@ -6,6 +6,7 @@ import config from './product.json' with { type: 'json' }
 
 // 仅放入前后端都允许公开的配置。
 export type ProductConfig = { brand: string; brandZh: string; supportEmail?: string
+  showPoweredBy?: boolean
   /** 可选的单商品买断站。价格只用于首次初始化目录，后续以后台报价为准。 */
   lifetime?: { id: string; name: string; price: number; regular?: number; cnyPrice?: number; cnyRegular?: number }
   paymentChannels?: string[]
@@ -35,7 +36,7 @@ export function validateProduct(config: ProductConfig) {
   validateProjectDependencies(projectModules, allModules, config.features)
   if ([config.brand, config.brandZh].some(name => typeof name !== 'string' || name.length > 64 || /[\x00-\x1f\x7f<>]/.test(name)) || !config.brand.trim())
     throw Error('请填写品牌名称，品牌与中文别名各限 64 个字符，使用纯文本')
-  for (const field of ['emailOtp', 'selfServiceDeletion'] as const) {
+  for (const field of ['showPoweredBy', 'emailOtp', 'selfServiceDeletion'] as const) {
     if (config[field] !== undefined && typeof config[field] !== 'boolean') throw Error(field + ' 必须是布尔值')
   }
   if (config.supportEmail !== undefined && (typeof config.supportEmail !== 'string' || config.supportEmail.length > 254 ||

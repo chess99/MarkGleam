@@ -25,6 +25,7 @@ import {
   Sun,
   X,
 } from 'lucide-react'
+import { PoweredBy } from '../saas/src/ui/PoweredBy'
 import { AccountMenu } from './components/AccountMenu'
 import { homePath, pricingLocaleFor, pricingPath } from './config/pricing'
 import pricing from './data/pricing.json'
@@ -692,6 +693,7 @@ function App() {
           <span>
             {t(locale, 'lines')} <b>{stats.lines}</b>
           </span>
+          <PoweredBy className="powered-by" />
         </div>
         <div className="status-output">
           <ImageIcon size={14} />

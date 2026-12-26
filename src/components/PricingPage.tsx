@@ -1,5 +1,6 @@
 import { ArrowLeft, Check, Sun, Moon } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
+import { PoweredBy } from '../../saas/src/ui/PoweredBy'
 import { homePath, offer } from '../config/pricing'
 import pricing from '../data/pricing.json'
 import { accountPath } from '../lib/account'
@@ -117,6 +118,7 @@ export function PricingPage({
           {' · '}
           <a href={accountPath(locale, '/terms')}>{l('服务条款', 'Terms', '利用規約')}</a>
         </p>
+        <PoweredBy className="powered-by" />
       </section>
     </main>
   )

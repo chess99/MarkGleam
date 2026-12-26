@@ -676,6 +676,22 @@
 .account-link {
   text-align: center;
 }
+.statusbar .powered-by,
+.pricing-faq .powered-by {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--button-ink);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.statusbar .powered-by:hover,
+.pricing-faq .powered-by:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .account-panel .otp-form p, .payment-actions code, .order-detail code {
   overflow-wrap: anywhere;
   white-space: normal;
