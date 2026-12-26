@@ -189,9 +189,7 @@ test('offers purpose-specific social canvas presets', async ({ page }) => {
 
 test('exports Xiaohongshu long-form pages as fixed 1080 by 1440 PNG files', async ({
   page,
-  browserName,
 }, testInfo) => {
-  test.skip(browserName !== 'chromium', 'Raster dimensions are covered once')
   await page.goto('/xiaohongshu-long-article/')
 
   const columns = Array.from(
@@ -268,9 +266,7 @@ test('exports Xiaohongshu long-form pages as fixed 1080 by 1440 PNG files', asyn
 
 test('warns in the preview when custom content spacing cannot fit a fixed page', async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== 'chromium', 'Advanced layout measurement is covered once')
   await page.goto('/xiaohongshu-long-article/')
   await replaceMarkdown(page, '# Short article')
   await page.getByRole('tab', { name: '画布' }).click()
@@ -713,7 +709,8 @@ test('localizes dynamic recommendation actions and success toasts', async ({
 })
 
 test('returns a noindex 404 for unknown paths', async ({ page }) => {
-  await page.goto('/missing-tool/')
+  const missing = await page.goto('/missing-tool/')
+  expect(missing?.status()).toBe(404)
 
   await expect(page.getByRole('heading', { name: '这个页面不存在' })).toBeVisible()
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(

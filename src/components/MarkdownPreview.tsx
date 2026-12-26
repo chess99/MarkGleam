@@ -92,8 +92,7 @@ export function MarkdownPreview({
   const canvas = useAppStore((state) => state.canvas)
   const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
-  const { membership } = useAccount()
-  const pro = membership?.plan === 'pro'
+  const { pro } = useAccount()
   const fallback = !pro && isCreatorTheme(selectedTheme)
   const themeId = fallback ? 'paper' : selectedTheme
   const locale = useAppStore((state) => state.locale)

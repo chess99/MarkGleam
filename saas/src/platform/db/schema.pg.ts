@@ -1,0 +1,11 @@
+// 由 scripts/generate-schema.mjs 生成，请修改对应的 SQLite 定义。
+export * from './core.pg.ts'
+export * from './project.pg.ts'
+export * from '../../modules/affiliate/schema.pg.ts'
+export * from '../../modules/agents/schema.pg.ts'
+export * from '../../modules/ai/schema.pg.ts'
+export * from '../../modules/billing/schema.pg.ts'
+export * from '../../modules/redeem/schema.pg.ts'
+export * from '../../modules/content/schema.pg.ts'
+export * from '../../modules/showcase/schema.pg.ts'
+export * from '../../modules/support/schema.pg.ts'

@@ -6,12 +6,13 @@ export default defineConfig({
   plugins: [react()],
   build: {
     target: 'es2022',
+    assetsDir: 'editor-assets',
     sourcemap: false,
   },
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: true,
-    exclude: ['tests/e2e/**', 'node_modules/**', 'dist/**'],
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })

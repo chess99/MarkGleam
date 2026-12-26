@@ -1,4 +1,20 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /_serverFn/
+Disallow: /admin
+Disallow: /zh/admin
+Disallow: /settings
+Disallow: /zh/settings
+Disallow: /sign-in
+Disallow: /zh/sign-in
+Disallow: /sign-up
+Disallow: /zh/sign-up
+Disallow: /verify-email
+Disallow: /zh/verify-email
+Disallow: /forgot-password
+Disallow: /zh/forgot-password
+Disallow: /reset-password
+Disallow: /zh/reset-password
 
 Sitemap: https://markgleam.com/sitemap.xml

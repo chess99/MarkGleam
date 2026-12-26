@@ -205,7 +205,15 @@
 }
 .wechat-code {
   display: grid;
+  gap: 16px;
   justify-items: center;
+}
+.wechat-code img {
+  max-width: 100%;
+  height: auto;
+  background: white;
+  padding: 6px;
+  border-radius: 10px;
 }
 .pricing-faq {
   margin: 32px auto;
@@ -658,4 +666,57 @@
 .payment-actions code,
 .account-panel {
   overflow-wrap: anywhere;
+}
+
+.account-link, .pricing-faq a {
+  color: var(--success-ink);
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+.account-link {
+  text-align: center;
+}
+.account-panel .otp-form p, .payment-actions code, .order-detail code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.payment-actions .primary-button {
+  text-align: center;
+}
+.account-panel form p {
+  line-height: 1.6;
+  margin: 0;
+}
+
+.account-panel > strong, .account-panel > span {
+  overflow-wrap: anywhere;
+}
+.account-panel .order-detail {
+  display: grid;
+  gap: 4px;
+}
+.account-panel .order-detail code {
+  font-size: 12px;
+}
+.account-panel a, .login-modal-copy a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+.login-modal-copy .account-link {
+  justify-content: center;
+}
+.account-panel .danger {
+  color: var(--danger);
+}
+@media (max-width: 520px) {
+  .account-panel {
+    gap: 10px;
+  }
+  .account-panel a {
+    min-height: 36px;
+  }
+  .otp-form input {
+    font-size: 16px;
+  }
 }

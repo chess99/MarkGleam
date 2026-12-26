@@ -26,7 +26,7 @@ import {
   X,
 } from 'lucide-react'
 import { AccountMenu } from './components/AccountMenu'
-import { pricingPath } from './config/pricing'
+import { homePath, pricingLocaleFor, pricingPath } from './config/pricing'
 import pricing from './data/pricing.json'
 import { EditorPane } from './components/EditorPane'
 import { BrandMark } from './components/BrandMark'
@@ -84,17 +84,9 @@ const GitHubReadmeImporter = lazy(() =>
 )
 
 function App() {
-  const pricingLocale = useMemo(() => {
-    const path = window.location.pathname.replace(/\/+$/, '') || '/'
-    if (path === '/pricing') return 'zh-CN' as const
-    if (path === '/en/pricing') return 'en' as const
-    if (path === '/ja/pricing') return 'ja' as const
-    return null
-  }, [])
+  const pricingLocale = pricingLocaleFor(window.location.pathname)
   const resolvedPage = useMemo(
-    () => resolveToolPage(
-      pricingLocale === 'en' ? '/en/' : pricingLocale === 'ja' ? '/ja/' : pricingLocale ? '/' : window.location.pathname,
-    ),
+    () => resolveToolPage(pricingLocale ? homePath(pricingLocale) : window.location.pathname),
     [pricingLocale],
   )
   const storedLocale = useAppStore((state) => state.locale)
@@ -224,7 +216,7 @@ function App() {
       )
       document.querySelector('link[rel="canonical"]')?.setAttribute(
         'href',
-        `${PRODUCT.origin}${pricingLocale === 'en' ? '/en/pricing/' : pricingLocale === 'ja' ? '/ja/pricing/' : '/pricing/'}`,
+        PRODUCT.origin + pricingPath(pricingLocale),
       )
       return
     }
@@ -439,13 +431,7 @@ function App() {
         locale={locale}
         onLocaleChange={(nextLocale) => {
           setLocale(nextLocale)
-          window.location.assign(
-            nextLocale === 'en'
-              ? '/en/pricing/'
-              : nextLocale === 'ja'
-                ? '/ja/pricing/'
-                : '/pricing/',
-          )
+          window.location.assign(pricingPath(nextLocale))
         }}
       />
     )

@@ -6,12 +6,14 @@ import { t } from '../i18n'
 import { localize } from '../lib/copy'
 import { useAppStore } from '../store'
 import type { ThemeId } from '../types'
+import { useAccount } from './AccountProvider'
 import { Modal } from './Modal'
 
 export function ProDialog({ onClose, themeId }: { onClose: () => void; themeId?: ThemeId }) {
   const locale = useAppStore((s) => s.locale)
   const l = localize(locale)
-  const { currency, price } = offer(locale)
+  const { access } = useAccount()
+  const { currency, price } = offer(locale, access)
   const theme = themeId && getTheme(themeId)
   return (
     <Modal title="MarkGleam PRO" onClose={onClose} closeLabel={t(locale, 'close')} compact>
@@ -44,7 +46,8 @@ export function ProDialog({ onClose, themeId }: { onClose: () => void; themeId?:
           ))}
         </ul>
         <a className="primary-button" href={pricingPath(locale)}>
-          {l('查看永久版', 'Explore lifetime access', '買い切り版を見る')} · {currency} {price}
+          {l('查看永久版', 'Explore lifetime access', '買い切り版を見る')}
+          {access?.plan && !access.salesPaused ? ' · ' + currency + ' ' + price : ''}
         </a>
       </div>
     </Modal>

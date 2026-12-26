@@ -133,8 +133,7 @@ export function Inspector({
   const canvas = useAppStore((state) => state.canvas)
   const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
-  const { membership } = useAccount()
-  const pro = membership?.plan === 'pro'
+  const { pro } = useAccount()
   const themeId =
     !pro && isCreatorTheme(selectedTheme) ? 'paper' : selectedTheme
   const [locked, setLocked] = useState<ThemeId>()
@@ -165,7 +164,7 @@ export function Inspector({
       patchDiffers(exportConfig, toolRecommendation.export)),
   )
   const cleanExportEnabled =
-    membership?.plan === 'pro' && exportConfig.removeWatermark
+    pro && exportConfig.removeWatermark
 
   const undoAction = (token: number): ToastAction => ({
     label: t(locale, 'undo'),

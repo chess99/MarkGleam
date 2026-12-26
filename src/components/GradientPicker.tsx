@@ -10,8 +10,7 @@ export function GradientPicker() {
   const locale = useAppStore((s) => s.locale)
   const canvas = useAppStore((s) => s.canvas)
   const update = useAppStore((s) => s.updateCanvas)
-  const { membership } = useAccount()
-  const pro = membership?.plan === 'pro'
+  const { pro } = useAccount()
   const [locked, setLocked] = useState(false)
   const l = localize(locale)
   const selected = pro ? canvas.gradient : undefined

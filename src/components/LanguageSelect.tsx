@@ -66,7 +66,7 @@ export function LanguageSelect({ locale, onChange }: LanguageSelectProps) {
     currentLocale: Locale,
   ) => {
     const currentIndex = locales.indexOf(currentLocale)
-    let nextIndex = currentIndex
+    let nextIndex: number
 
     if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % locales.length
     else if (event.key === 'ArrowUp') {

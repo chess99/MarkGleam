@@ -1,14 +1,12 @@
-# MarkGleam 关键词落地页与产品能力 Roadmap
+# MarkGleam 公开页面与路由
 
-更新时间：2026-07-30
-
-状态：已实现，等待人工审查。27 个中英日静态页面、对应工具模式、SEO 合约测试和跨浏览器回归均已接入；发布前仍由站点所有者做最终文案与交互确认。
+工作台、九个工具和定价页各提供中英日版本，共 33 个静态页面。工具元数据在 [toolPages.json](../src/data/toolPages.json) 与 [日文词条](../src/data/toolPages.ja.json)，定价文案在 [pricing.json](../src/data/pricing.json)。定价路径和金额取自[商品配置](../saas/src/product.json)。
 
 ## 目标
 
-这一轮不按关键词批量复制页面。每个可索引 URL 都必须对应真实可用的工具状态、独立示例和清楚的限制说明。首页介绍统一工作台，`/markdown-to-image/` 承接 `markdown to image`、`markdown to png`、`md to image`、`markdown screenshot` 等高度重合的核心词。
+每个可索引 URL 都必须对应真实可用的工具状态、独立示例和清楚的限制说明。首页介绍统一工作台，`/markdown-to-image/` 承接 `markdown to image`、`markdown to png`、`md to image`、`markdown screenshot` 等高度重合的核心词。
 
-## 本轮范围
+## 页面范围
 
 ### SEO 与路由基础
 
@@ -24,6 +22,8 @@
 | `/` | 结构化内容视觉工作台 | Markdown、代码、Mermaid、LaTeX 等模式入口与统一工作台 |
 | `/markdown-to-image/` | Markdown 转图片 / PNG | 完整 Markdown 编辑、预览和多格式导出 |
 | `/markdown-long-image/` | Markdown 长图 | 长图画布、分片高度和 ZIP 导出预设 |
+| `/xiaohongshu-long-article/` | 小红书长文图片 | 按内容块拆分 1080 × 1440 固定页面，提供裁切预警和 ZIP 导出 |
+| `/pricing/` | 购买与订单恢复 | 显示当前语言的报价、渠道、付款状态和权益 |
 | `/markdown-to-pdf/` | Markdown 转 PDF | A4/Letter、方向、边距、页码、页眉页脚、分页预览说明 |
 | `/mermaid-to-image/` | Mermaid 转图片 | 直接粘贴 Mermaid 源码，不要求手动加 Markdown 围栏 |
 | `/formula-to-image/` | LaTeX / 公式转图片 | 直接粘贴公式，自动包装为 KaTeX 块 |
@@ -42,7 +42,7 @@
 ## 明确不做
 
 - 不创建只有标题不同的 PNG、JPG、WebP、SVG 页面；这些格式由首页统一承接。
-- 本轮不提供对外 HTTP API 或发布 npm CLI。当前项目是本地优先的纯前端工具，新增长期运行的渲染服务会引入内容上传、成本、限流和隐私边界；在没有部署与隐私方案前，不用空页面承接 `API/CLI` 关键词。
+- 渲染和导出在浏览器内完成。账户和交易 API 不接收用户文档。
 - 不抓取私有 GitHub 仓库，也不要求用户输入 Token。README URL 导入只处理公开资源。
 
 ## 文案标准
@@ -62,5 +62,3 @@
 - PDF 页码和页眉页脚不会压住正文。
 - 静态 HTML、sitemap、canonical 和 hreflang 与路由清单一致。
 - `npm run lint`、`npm test`、`npm run build`、关键 Playwright 用例通过。
-- 完成后由独立 Agent 做只读审查；修复审查问题后重新跑验证。
-- 只提交本轮文件，不 push。

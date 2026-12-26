@@ -1,0 +1,28 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "#tenon/runtime": [
+        "./src/platform/runtime.worker.server.ts"
+      ]
+    },
+    "types": [
+      "vite/client"
+    ]
+  },
+  "include": [
+    "src/cloudflare.d.ts",
+    "src/platform/worker-cron.ts",
+    "src/platform/runtime.worker.server.ts",
+    "src/server.tsx",
+    "src/router.tsx",
+    "src/routes"
+  ],
+  "exclude": [
+    "**/*.test.ts",
+    "**/*.spec.ts"
+  ]
+}

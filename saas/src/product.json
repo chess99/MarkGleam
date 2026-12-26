@@ -1,0 +1,43 @@
+{
+  "brand": "MarkGleam",
+  "brandZh": "",
+  "features": [
+    "billing",
+    "redeem"
+  ],
+  "lifetime": {
+    "id": "pro-lifetime",
+    "name": "MarkGleam PRO",
+    "price": 1500,
+    "regular": 2900,
+    "cnyPrice": 6900,
+    "cnyRegular": 12900
+  },
+  "paymentChannels": [
+    "stripe",
+    "alipay",
+    "wechat"
+  ],
+  "emailOtp": true,
+  "selfServiceDeletion": true,
+  "externalApp": {
+    "home": [
+      "/",
+      "/en/",
+      "/ja/"
+    ],
+    "pricing": [
+      "/pricing/",
+      "/en/pricing/",
+      "/ja/pricing/"
+    ],
+    "privacy": [
+      "/zh/privacy",
+      "/privacy"
+    ],
+    "terms": [
+      "/zh/terms",
+      "/terms"
+    ]
+  }
+}

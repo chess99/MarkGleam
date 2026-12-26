@@ -4,6 +4,7 @@ import { domToJpeg, domToPng, domToSvg, domToWebp } from 'modern-screenshot'
 import { PRODUCT, requiresExportSignature } from '../config/product'
 import type { ExportConfig, ExportFormat, ExportResult } from '../types'
 import { assetToBlob, getAsset } from './assets'
+import { downloadBlob } from './download'
 import { sanitizeFilename } from './css'
 import {
   calculatePageContentHeight,
@@ -63,15 +64,6 @@ const blobToDataUrl = (blob: Blob) =>
     reader.addEventListener('error', () => reject(reader.error))
     reader.readAsDataURL(blob)
   })
-
-export const downloadBlob = (blob: Blob, filename: string) => {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 const extensionFor = (format: ExportFormat) =>
   format === 'jpeg' ? 'jpg' : format === 'clipboard' ? 'png' : format

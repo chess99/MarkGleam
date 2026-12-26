@@ -1,0 +1,55 @@
+{
+  "marketing": {
+    "enabled": false,
+    "title": [
+      "使用指南",
+      "Guides"
+    ],
+    "summary": [
+      "本地排版与导出",
+      "Layout and export"
+    ],
+    "action": [
+      "返回编辑器",
+      "Open editor"
+    ],
+    "path": "/",
+    "cover": [
+      "排版",
+      "Layout"
+    ],
+    "art": "tide"
+  },
+  "cases": [
+    {
+      "title": [
+        "将文档导出为 PDF",
+        "Export a document to PDF"
+      ],
+      "cover": [
+        "文稿",
+        "Document"
+      ],
+      "art": "tide",
+      "goal": [
+        "在本地把一份 Markdown 文档排成 A4 页面。",
+        "Format a Markdown document for A4 paper locally."
+      ],
+      "steps": [
+        [
+          "在编辑器中粘贴文档。",
+          "Paste your document into the editor."
+        ],
+        [
+          "在导出面板选择 PDF，检查分页。",
+          "Choose PDF in Export and check page breaks."
+        ]
+      ],
+      "path": "/",
+      "action": [
+        "打开编辑器",
+        "Open editor"
+      ]
+    }
+  ]
+}

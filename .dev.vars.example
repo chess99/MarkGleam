@@ -1,11 +1,18 @@
-BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters
-BETTER_AUTH_URL=
+# 生产环境变量清单。npm run dev 使用本地沙盒，无需创建环境文件。
+# Workers 的公开变量和密钥分别由部署平台管理，详见 docs/cloudflare-deployment.md。
+TENON_SANDBOX=false
+APP_URL=https://markgleam.com
+ADMIN_EMAIL=
+BETTER_AUTH_SECRET=
+TENON_SALES_PAUSED=true
+
+EMAIL_FROM=
+RESEND_API_KEY=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 GITHUB_CLIENT_ID=
 GITHUB_CLIENT_SECRET=
-RESEND_API_KEY=
-MAIL_FROM=
+
 PAYMENT_TEST_MODE=true
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=

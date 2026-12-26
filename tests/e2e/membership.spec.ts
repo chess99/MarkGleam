@@ -2,24 +2,28 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 const user = { id: 'u1', name: 'Luna', email: 'luna@example.com' }
-async function mock(page: Page, plan: 'guest' | 'free' | 'pro' = 'guest') {
-  await page.route('**/api/config', (route) =>
-    route.fulfill({
-      json: {
-        authProviders: { google: true, github: true, email: true },
-        payments: { stripe: true, alipay: true, wechat: true },
-      },
-    }),
-  )
-  await page.route('**/api/me', (route) =>
-    route.fulfill({
-      json:
-        plan === 'guest'
-          ? { user: null, membership: null }
-          : { user, membership: { plan, expiresAt: null } },
-    }),
-  )
+const plan = { id: 'pro-lifetime', name: 'MarkGleam PRO', price: 1500, cnyPrice: 6900, credits: 0 }
+function snapshot(status: 'guest' | 'free' | 'pro', overrides: object = {}) {
+  return {
+    user: status === 'guest' ? null : user,
+    operator: false,
+    membership: null,
+    order: null,
+    entitlement: status === 'pro' ? 'lifetime' : 'free',
+    plan,
+    sandbox: false,
+    salesPaused: false,
+    selfServiceDeletion: true,
+    oauth: ['google', 'github'],
+    emailOtp: true,
+    checkouts: ['stripe', 'alipay', 'wechat'],
+    ...overrides,
+  }
 }
+async function mock(page: Page, status: 'guest' | 'free' | 'pro' = 'guest') {
+  await page.route('**/api/access', (route) => route.fulfill({ json: snapshot(status) }))
+}
+
 for (const [locale, amount, currency, home] of [
   ['', '¥69', 'CNY', '/'],
   ['/en', '$15', 'USD', '/en/'],
@@ -56,17 +60,25 @@ test('mobile header exposes PRO and pricing keeps dark appearance', async ({ pag
 })
 test('checkout uses server channel and never unlocks by URL', async ({ page }) => {
   await mock(page, 'free')
+  await page.route('**/api/actions/billing.checkout', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      planId: plan.id,
+      expectedPrice: 1500,
+      expectedCnyPrice: 6900,
+      expectedCredits: 0,
+    })
+    expect(await route.request().headerValue('idempotency-key')).toBeTruthy()
+    await route.fulfill({
+      json: { order: { id: 'site-order', planId: plan.id, status: 'pending' } },
+    })
+  })
   await page.route('**/api/payments/stripe/session', (route) =>
     route.fulfill({ status: 503, json: {} }),
   )
   await page.goto('/en/pricing/?checkout=fake')
   const request = page.waitForRequest('**/api/payments/stripe/session')
   await page.getByRole('button', { name: 'Pay $15' }).click()
-  expect((await request).postDataJSON()).toMatchObject({
-    amount: 1500,
-    currency: 'USD',
-    locale: 'en',
-  })
+  expect((await request).postDataJSON()).toEqual({ orderId: 'site-order', locale: 'en' })
   await expect(page.getByRole('alert')).toBeVisible()
   await expect(page.locator('.active-plan')).toHaveCount(0)
 })
@@ -96,13 +108,11 @@ test('creator style, brand, JSON round trip and clean export reset', async ({ pa
   expect(style.canvas.gradient).toBe(4)
   expect(style.markdown).toBeUndefined()
   expect(style.export.filename).toBeUndefined()
-  await page
-    .locator('.preset-manager input[type=file]')
-    .setInputFiles({
-      name: 'settings.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(json),
-    })
+  await page.locator('.preset-manager input[type=file]').setInputFiles({
+    name: 'settings.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(json),
+  })
   await expect(page.locator('.preset-entry')).toHaveCount(2)
   await page.keyboard.press('Escape')
   await page.locator('.theme-card').first().click()
@@ -134,25 +144,25 @@ test('PRO cover and custom signature render to PDF', async ({ page }) => {
 test('a returning customer waits for the account grant before entering PRO', async ({ page }) => {
   await mock(page, 'free')
   let verified = false
-  await page.route('**/api/me', (route) =>
+  await page.route('**/api/access', (route) =>
     route.fulfill({
-      json: {
-        user,
-        membership: { plan: verified ? 'pro' : 'free', expiresAt: null },
+      json: snapshot(verified ? 'pro' : 'free', {
         order: {
           id: 'bound',
+          planId: plan.id,
           status: verified ? 'paid' : 'pending',
-          provider: 'stripe',
+          paymentProvider: 'stripe',
           currency: 'USD',
           amount: 1500,
-          expiresAt: Date.now() + 60000,
+          createdAt: Date.now(),
         },
-      },
+      }),
     }),
   )
-  await page.route('**/api/payments/stripe/verify', (route) => {
+  await page.route('**/api/payments/status', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ orderId: 'bound' })
     verified = true
-    return route.fulfill({ json: { ok: true } })
+    return route.fulfill({ json: { status: 'paid' } })
   })
   await page.goto('/en/pricing/?checkout=bound')
   await expect(page.locator('.active-plan')).toContainText('PRO Lifetime is active')
@@ -166,13 +176,11 @@ test('a saved creator theme and signature fall back to free on logout', async ({
   await page.locator('.inspector-tabs button').nth(1).click()
   await page.locator('.signature-mode button').nth(2).click()
   await page.getByLabel('Display name').fill('Personal')
-  await page
-    .getByLabel('Avatar or logo')
-    .setInputFiles({
-      name: 'logo.png',
-      mimeType: 'image/png',
-      buffer: await page.locator('.brand-mark').screenshot(),
-    })
+  await page.getByLabel('Avatar or logo').setInputFiles({
+    name: 'logo.png',
+    mimeType: 'image/png',
+    buffer: await page.locator('.brand-mark').screenshot(),
+  })
   await expect(page.getByTestId('export-surface').locator('.signature-logo')).toBeVisible()
   await mock(page, 'guest')
   await page.reload()

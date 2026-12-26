@@ -14,11 +14,11 @@ export function PdfBrand() {
   const signature = useAppStore((s) => s.signature)
   const heading = useAppStore((s) => s.markdown.match(/^#{1,2}\s+(.+)$/m)?.[1])
   const update = useAppStore((s) => s.updateExport)
-  const { membership } = useAccount()
+  const { pro } = useAccount()
   const [locked, setLocked] = useState(false)
   const l = localize(locale)
   const title = l('品牌封面与页眉', 'Cover & header style', '表紙とヘッダー')
-  if (membership?.plan !== 'pro')
+  if (!pro)
     return (
       <>
         <button className="asset-button" onClick={() => setLocked(true)}>

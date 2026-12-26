@@ -27,7 +27,7 @@ const toolManifest = baseManifest.map((page) => {
     schemaFeatures: { ...page.schemaFeatures, ja: japanese.schemaFeatures },
   }
 })
-import { pricingPage } from './pricing.mjs'
+import { pricingPage, priceFor } from './pricing.mjs'
 const manifest = [...toolManifest, pricingPage]
 const locales = ['zh-CN', 'en', 'ja']
 const localeConfig = {
@@ -166,14 +166,14 @@ for (const page of manifest) {
     assert.equal(app.inLanguage, language, `${path}: schema language mismatch`)
     assert.deepEqual(app.featureList, page.schemaFeatures[locale], `${path}: schema features mismatch`)
     if (page.id === 'pricing') {
-      assert.deepEqual(app.offers.map((offer) => offer.price), locale === 'zh-CN' ? ['69'] : ['15'], `${path}: pricing offers mismatch`)
+      assert.deepEqual(app.offers.map((offer) => offer.price), [String(priceFor(locale).amount / 100)], `${path}: pricing offers mismatch`)
       assert.equal(app.offers[0].priceCurrency, locale === 'zh-CN' ? 'CNY' : 'USD')
     }
 
     const localReferences = [
       ...html.matchAll(/\b(?:src|href)="(\/[^"?#]*)(?:[?#][^"]*)?"/g),
     ].map((match) => match[1])
-    assert.ok(localReferences.some((reference) => reference.startsWith('/assets/')), `${path}: assets are not root absolute`)
+    assert.ok(localReferences.some((reference) => reference.startsWith('/editor-assets/')), `${path}: assets are not root absolute`)
     for (const reference of localReferences) {
       const referencedFile = reference.endsWith('/')
         ? outputFile(reference)

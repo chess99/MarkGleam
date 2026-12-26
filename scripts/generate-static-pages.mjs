@@ -315,7 +315,6 @@ ${sitemapEntries.join('\n')}
 </urlset>
 `
 
-await writeFile(join(projectRoot, 'public/sitemap.xml'), sitemap, 'utf8')
 await writeFile(join(distRoot, 'sitemap.xml'), sitemap, 'utf8')
 
 console.log(`Generated ${sitemapEntries.length} static SEO pages and sitemap entries.`)

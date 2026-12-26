@@ -3,7 +3,8 @@ import { CleanExportControl } from './CleanExportControl'
 import JSZip from 'jszip'
 import { FileArchive, FilePlus2, LoaderCircle, Play, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { downloadBlob, generateImageArtifact } from '../lib/export'
+import { downloadBlob } from '../lib/download'
+import { generateImageArtifact } from '../lib/export'
 import { sanitizeFilename } from '../lib/css'
 import { useAppStore } from '../store'
 import type { Locale } from '../types'
@@ -111,7 +112,7 @@ export function BatchPane({
   onToast: (message: string, kind?: 'success' | 'error') => void
 }) {
   const labels = batchCopy[locale]
-  const { loading } = useAccount()
+  const { loading, pro } = useAccount()
   const exportConfig = useAppStore((state) => state.export)
   const [items, setItems] = useState<BatchItem[]>([])
   const [renderSource, setRenderSource] = useState('')
@@ -187,7 +188,7 @@ export function BatchPane({
         const base = sanitizeFilename(item.file.name.replace(/\.[^.]+$/, ''))
         const artifact = await generateImageArtifact(
           surface,
-          { ...exportConfig, filename: base, format: 'png' },
+          { ...exportConfig, removeWatermark: pro && exportConfig.removeWatermark, filename: base, format: 'png' },
           'png',
         )
         const filename = uniqueName(artifact.filename, usedNames)

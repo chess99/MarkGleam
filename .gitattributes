@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.webp binary
+saas/src/modules/*/schema.pg.ts linguist-generated=true
+saas/src/platform/db/*.pg.ts linguist-generated=true
+saas/src/platform/identity/pg.ts linguist-generated=true
+saas/migrations/0001_markgleam.sql linguist-generated=true

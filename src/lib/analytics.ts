@@ -29,7 +29,9 @@ const appendAsyncScript = (src: string) => {
 
 const initializeAnalytics = () => {
   // 避免把支付机构附加的回跳参数或订单标识发送给分析服务。
-  if (initialized || isLocalPreview() || new URLSearchParams(location.search).has('checkout')) return
+  if (initialized || isLocalPreview() || location.hostname !== 'markgleam.com' ||
+      new URLSearchParams(location.search).has('checkout') ||
+      (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return
   initialized = true
 
   window.dataLayer = window.dataLayer || []
