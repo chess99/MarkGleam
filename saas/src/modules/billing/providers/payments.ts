@@ -204,6 +204,7 @@ export async function webhook(provider: string, req: Request, raw: string, env: 
       if (order.checkout?.refund && order.status === 'paid') {
         ensure(merchantRefundEffects(order), '请先恢复订单原有的权益模块，再核对退款', 409)
         order.checkout.refund.state = 'succeeded'
+        delete order.checkout.refund.reply
         order.checkout.refund.checkedAt = ctx.now
         order.checkout.refund.observedRefund = true
         order.checkout.refund.revision++

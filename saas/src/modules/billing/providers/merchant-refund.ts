@@ -1,9 +1,10 @@
 import { checkTransaction } from './creem-amounts.ts'
+import { creemRefundReply, type CreemRefundSubmission, type CreemRefundTransaction } from './creem-refund.ts'
 import { checkDomestic, domesticAccount, domesticChannel, domesticRefundKey, submitDomestic, type DomesticChannel } from './domestic-refunds.ts'
 import { applyRefund, refundInput, refundStatus, type RefundAction } from './refund.ts'
 import type { Context, DomainState } from '../../../domain/model.ts'
 import type { RefundPeriod, StripeRefundRecord } from '../domain/model.ts'
-import { ensure, first, object, post, string } from '../../../providers/http.ts'
+import { ensure, first, object, postResponse, string } from '../../../providers/http.ts'
 import { paypalCents, paypalClient } from './paypal.ts'
 import type { Mutate, ProviderEnv } from '../../../providers/types.ts'
 
@@ -19,10 +20,13 @@ function creemApi(env: ProviderEnv) {
       ensure(r.ok,'未能读取 Creem 交易')
       return object(await r.json())
     },
-    refund:(id:string) => post(base+'refunds',headers,{transaction_id:id}),
+    async refund(tx: CreemRefundTransaction) {
+      const response = await postResponse(base+'refunds', headers, {transaction_id: tx.id})
+      return creemRefundReply(response, tx)
+    },
   }
 }
-type Evidence = { state:State; account:string; gross:number;proofId?:string }
+type Evidence = { state:State; account:string; gross:number; proofId?:string; transaction?:CreemRefundTransaction }
 async function check(env:ProviderEnv, provider:Channel, orderId:string, session:string, txId:string, baseAmount:number, recurring?:{subscription:string; source:string}):Promise<Evidence> {
   if(domesticChannel(provider))return checkDomestic(env,provider,session,txId,baseAmount)
   if (provider === 'paypal') {
@@ -58,7 +62,7 @@ async function check(env:ProviderEnv, provider:Channel, orderId:string, session:
   const state= t.status==='refunded' && credit===paid ? 'succeeded' :
     t.status==='partialRefund' && Number.isSafeInteger(credit) && Number(credit)>0 && Number(credit)<paid ? 'partial' :
     t.status==='paid' && (credit===0 || credit===null) ? 'none' : 'review'
-  return { state, gross, account:mode+':'+session }
+  return { state, gross, account:mode+':'+session, transaction:{ id:txId, paid, currency:string(t.currency) } }
 }
 
 async function process(env:ProviderEnv, mutate:Mutate, provider:Channel, id:string, action:RefundAction, period:RefundPeriod):Promise<ReturnType<typeof refundStatus>> {
@@ -76,7 +80,7 @@ async function process(env:ProviderEnv, mutate:Mutate, provider:Channel, id:stri
     return { result:refundStatus(o, c.now), session:(domesticChannel(provider)?binding.key:binding.sessionId!), ref, amount:o.amount, recurring:binding.creemSubscription && binding.sourceOrderId ? {subscription:binding.creemSubscription,source:binding.sourceOrderId}:undefined, rev:binding.refund?.revision??0 }
   },target)
   if(action==='record') return start.result
-  const e=await check(env,provider,id,start.session,start.ref,start.amount,start.recurring)
+  const {transaction, ...e}=await check(env,provider,id,start.session,start.ref,start.amount,start.recurring)
   const decision=await mutate((s,c)=>{
     const {o,binding,ref}=guard(s,c), prior=binding.refund
     match(start.session===(domesticChannel(provider)?binding.key:binding.sessionId) && start.ref===ref && start.amount===o.amount &&
@@ -87,16 +91,35 @@ async function process(env:ProviderEnv, mutate:Mutate, provider:Channel, id:stri
     return { result: refundStatus(o, c.now), key }
   },{...target,refundAudit:action})
   if(!decision.key) return decision.result
-  // 请求已持久化。无论 POST 结果如何，只有独立查单能确认最终状态。
+  // 请求已持久化。超时、断连等异常无法证明渠道未受理。
+  let submission: CreemRefundSubmission | undefined
   try {
     if(domesticChannel(provider))await submitDomestic(env,provider,start.session,start.ref,e.gross,decision.key)
     else if(provider==='paypal'){
       const pp=await paypalClient(env)
       await pp.send('/v2/payments/captures/'+encodeURIComponent(start.ref)+'/refund',
         {amount:{currency_code:'USD',value:(e.gross/100).toFixed(2)}},{'PayPal-Request-Id':decision.key})
-    } else await creemApi(env).refund(start.ref)
+    } else if (transaction) submission = await creemApi(env).refund(transaction)
   } catch { /* 等待独立查询。 */ }
-  try { return await process(env,mutate,provider,id,'check',period) } catch { return decision.result }
+  // 先保存回执，即使下一次查单失败也能解释本次提交。并发查单或通知已发现退款时以其为准。
+  let result = decision.result
+  if (submission) {
+    const { state, reply } = submission
+    result = await mutate((s,c) => {
+      const { o, binding, ref } = guard(s,c), record = binding.refund
+      match(binding.sessionId === start.session && ref === start.ref && o.amount === start.amount &&
+        record?.request && record.request.key === decision.key && record.request.actor === c.user!.id &&
+        record.charge === ref && record.account === e.account && record.gross === e.gross)
+      if (o.status === 'paid' && record.state === 'unknown' && !record.observedRefund) {
+        record.state = state
+        record.reply = reply
+        record.revision++
+      }
+      return refundStatus(o, c.now)
+    }, { ...target, refundAudit: 'record' })
+    if (result.local === 'refunded') return result
+  }
+  try { return await process(env,mutate,provider,id,'check',period) } catch { return result }
 }
 export function merchantRefund(env:ProviderEnv,mutate:Mutate,provider:Channel,input:Record<string,unknown>) {
   const { orderId, action, period } = refundInput(input)

@@ -35,7 +35,7 @@ export function refundStatus(order: Order, now: number) {
     currency: order.currency ?? 'USD', recurring: order.interval !== 'once', effectsAvailable: merchantRefundEffects(order),
     state: record?.state ?? 'unverified', checkedAt: record?.checkedAt, submittedAt: record?.request?.at,
     period: record?.request?.period, charge: record?.charge, refundId: record?.refundId,
-    effects: record?.effects, retryable: retryable(order, record, now) }
+    reply: record?.reply, effects: record?.effects, retryable: retryable(order, record, now) }
 }
 
 type Evidence = Pick<StripeRefundRecord, 'account' | 'charge' | 'state' | 'refundId'> & { gross: number }
@@ -50,8 +50,9 @@ export function applyRefund(s: DomainState, ctx: Context, order: Order, evidence
   }
   if (evidence.state === 'none') {
     if (prior?.observedRefund) record.state = 'review'
-    else if (prior?.request) record.state = 'unknown'
-  }
+    // 交易暂未出现退款不能抹掉已收到的拒绝或处理中回执。
+    else if (prior?.request) record.state = prior.reply ? prior.state : 'unknown'
+  } else delete record.reply
   if (order.reference?.startsWith('stripe:')) order.stripeRefund = record
   else order.checkout!.refund = record
   if (order.status !== 'paid' || !merchantRefundEffects(order)) return

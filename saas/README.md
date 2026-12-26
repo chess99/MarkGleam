@@ -1,6 +1,6 @@
 # 账户、订单与管理后台
 
-本目录以 [TenonBox v0.5.0](https://github.com/chess99/TenonBox/releases/tag/v0.5.0) 的应用源码为基线，已核对至 [4fd8ccf](https://github.com/chess99/TenonBox/commit/4fd8ccfa4d54fcdcfe77538ba1112d881df6033e)。上游代码随站点一起维护，首跑无需访问上游仓库。依赖由根目录 npm workspace 安装。
+本目录以 [TenonBox v0.5.0](https://github.com/chess99/TenonBox/releases/tag/v0.5.0) 的应用源码为基线，已核对至上游提交 `0d918a7`，包含邀请制登录提示和 Creem 退款回执处理。上游代码随站点一起维护，首跑无需访问上游仓库。依赖由根目录 npm workspace 安装。
 
 ## 站点边界
 

@@ -12,9 +12,13 @@ const origin = 'https://markgleam.example.invalid'
 const planId = product.lifetime.id
 const amount = product.lifetime.price
 
-test('合并产物的静态站点、邮件验证、支付回查、签名回调、重启与退款', async (t) => {
+test('合并产物的静态站点、邮件验证、支付回查、签名回调、重启与退款', (t) => verifyPurchase(t, false))
+test('Creem 余额不足时保留 PRO，重启后可复核，后续全退通知只撤回买断权益', (t) => verifyPurchase(t, true))
+
+async function verifyPurchase(t, rejected) {
   const data = await mkdtemp(join(tmpdir(), 'markgleam-worker-'))
   const secret = randomUUID()
+  const traceId = randomUUID()
   const operator = 'owner@example.invalid'
   const calls = []
   const messages = new Map()
@@ -105,9 +109,15 @@ test('合并产物的静态站点、邮件验证、支付回查、签名回调�
       if (path === 'POST /v1/refunds') {
         assert.deepEqual(await req.json(), { transaction_id: 'tx_test' })
         refunds++
+        if (rejected) {
+          return Response.json({
+            trace_id: traceId, status: 400, error: 'Bad Request',
+            message: ['Insufficient balance for this refund', 'private@example.invalid'],
+          }, { status: 400 })
+        }
         transaction.status = 'refunded'
         transaction.refunded_amount = 6600
-        return Response.json({ status: 'succeeded', id: 'ref_test' })
+        return Response.json({ status: 'succeeded', transaction_id: transaction.id, amount: 6600, currency: 'PLN' })
       }
     }
     unexpected.push(path)
@@ -309,11 +319,37 @@ test('合并产物的静态站点、邮件验证、支付回查、签名回调�
     refund_currency: 'PLN',
   })
   assert.equal((await buyer('access')).entitlement, 'lifetime')
-  await admin('payments/creem/refund', refund)
+  const submitted = await admin('payments/creem/refund', refund)
+  const readRefund = (action) => admin('payments/creem/refund', { orderId, action })
+  if (rejected) {
+    assert.equal(submitted.state, 'failed')
+    assert.equal(submitted.local, 'paid')
+    assert.equal(submitted.retryable, false)
+    assert.deepEqual(submitted.reply, { reason: 'insufficient_balance', httpStatus: 400, traceId })
+    const active = await buyer('access')
+    assert.equal(active.entitlement, 'lifetime')
+    assert.doesNotMatch(JSON.stringify(active), /insufficient_balance|private@example|traceId/)
+    await buyer('payments/creem/refund', { orderId, action: 'record' }, 403)
+    await mf.dispose()
+    await open(true)
+    assert.deepEqual((await readRefund('record')).reply, submitted.reply)
+    assert.deepEqual((await readRefund('check')).reply, submitted.reply)
+  } else {
+    assert.equal(submitted.state, 'succeeded')
+  }
   await admin('payments/creem/refund', refund)
   assert.equal(refunds, 1)
+  if (rejected) {
+    // 模拟商户在余额可用后从 Creem 后台完成全退。
+    transaction.status = 'refunded'
+    transaction.refunded_amount = 6600
+  }
   await notice()
   await notice()
+  const confirmed = await readRefund('record')
+  assert.equal(confirmed.state, 'succeeded')
+  assert.equal(confirmed.reply, undefined)
+  assert.equal(refunds, 1)
   await hook('checkout.completed', receipt())
   const fallback = await buyer('access')
   assert.equal(fallback.order.status, 'refunded')
@@ -324,7 +360,7 @@ test('合并产物的静态站点、邮件验证、支付回查、签名回调�
   assert.equal(after.user, null)
   assert.equal(after.entitlement, 'free')
   assert.deepEqual(unexpected, [])
-})
+}
 
 test('邀请制 Google 首登在原页提示补码，注册成功后不再需要邀请', async (t) => {
   const email = 'first@example.invalid'

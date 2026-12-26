@@ -62,6 +62,8 @@ OAuth 在服务商后台登记完整 HTTPS 回调地址。验证码五分钟有�
 5. 在后台查单并全额退款，确认对应订单撤权，其他赠送、试用、兑换的有效期不受影响。部分退款保留权益。核销依据是订单换汇快照和交易币种的含税实付金额。退款请求超时时先查原交易，切勿重复发起退款。
 6. 依照[退款政策](https://markgleam.com/refund-policy/)受理首次购买后 14 天内的全额退款申请。客服通过工单及 `support@markgleam.com` 接收订单号或付款凭证，避免收集卡号、密码、验证码或文稿。拒付和争议在商户后台处理。
 
+若订单详情提示 Creem 可用余额不足，本单 PRO 继续有效。待结算金额释放后，先核对[可用余额](https://www.creem.io/dashboard/balances)和[原交易](https://www.creem.io/dashboard/payments)，确认没有已完成或在途退款且余额充足，再在 Creem 后台办理。本站不会自动重发退款。回到订单详情点击「向 Creem 核对」，或等待签名通知确认全退。结果未知时先核对原交易，必要时向 Creem 支持提供详情中显示的追踪号。
+
 启用收款前可在具备生产配置的受控终端执行 `npm run doctor -- --production`。该命令只核对配置，不连接真实商户。切换生产时同时更换商户密钥、商品映射和通知地址，确认 `PAYMENT_TEST_MODE=false` 后再设置 `TENON_SALES_PAUSED=false`。
 
 ## 4. 发布和回滚

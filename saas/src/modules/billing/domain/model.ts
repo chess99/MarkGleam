@@ -11,6 +11,11 @@ export type Plan = {
 }
 
 export type RefundPeriod = "keep" | "withdraw"
+export type RefundReply = {
+  reason?: "insufficient_balance" | "access_denied" | "not_found" | "rejected" | "requires_action" | "confirming" | "canceled"
+  httpStatus: number
+  traceId?: string
+}
 export type StripeRefundRecord = {
   revision: number
   account: string
@@ -18,6 +23,7 @@ export type StripeRefundRecord = {
   checkedAt: number
   observedRefund?: boolean
   state: "none" | "unknown" | "pending" | "partial" | "failed" | "review" | "succeeded"
+  reply?: RefundReply
   refundId?: string
   request?: { key: string; actor: string; at: number; lastAttemptAt?: number; period: RefundPeriod }
   effects?: { credits: number; period: RefundPeriod | "none"; commission: number; frozenCommission?: boolean; futureOffset?: number; rejectedWithdrawals: number; showcase: boolean }

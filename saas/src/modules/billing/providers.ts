@@ -20,7 +20,7 @@ export const prepare: ProviderModule['prepare'] = async (q, userId, target) => {
     const channel = order?.reference?.split(':', 1)[0] ?? 'unknown'
     const proof = order?.stripeRefund ?? order?.checkout?.refund
     record(s, actor, channel + '.refund.' + target.refundAudit, undefined,
-      { orderId:order?.id, local:order?.status, channel:proof?.state, requested:!!proof?.request })
+      { orderId:order?.id, local:order?.status, channel:proof?.state, requested:!!proof?.request, reason:proof?.reply?.reason })
   }
 }
 
