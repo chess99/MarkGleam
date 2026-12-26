@@ -1,255 +1,225 @@
 import { localize } from '../lib/copy'
-import { pricingPath, offer } from '../config/pricing'
-import { LogOut, UserRound } from 'lucide-react'
+import { amountLabel, pricingPath } from '../config/pricing'
+import { LogOut, Trash2, UserRound } from 'lucide-react'
 import { useState } from 'react'
-import { deleteAccount, formatMembershipDate, signOut } from '../lib/account'
+import {
+  accountPath,
+  deleteAccount,
+  formatMembershipDate,
+  RequestError,
+  signOut,
+} from '../lib/account'
 import { useAppStore } from '../store'
 import { useAccount } from './AccountProvider'
 import { LoginModal } from './LoginModal'
 import { Modal } from './Modal'
 
 export function AccountMenu() {
-  const locale = useAppStore((state) => state.locale)
-  const { user, membership, refresh, order, operator, checkout, notice, loading } = useAccount()
-  const [open, setOpen] = useState(false)
+  const locale = useAppStore((s) => s.locale)
+  const l = localize(locale)
+  const { access, user, pro, loading, sessionChanged } = useAccount()
+  const [open, setOpen] = useState(() => new URLSearchParams(location.search).has('authError'))
   const [confirming, setConfirming] = useState(false)
-  const [email, setEmail] = useState('')
-  const [deleting, setDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState(false)
+  const [address, setAddress] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const close = () => {
     setOpen(false)
     setConfirming(false)
-    setEmail('')
-    setDeleteError(false)
+    setAddress('')
+    setError('')
   }
-  const [loginOpen, setLoginOpen] = useState(() =>
-    new URLSearchParams(location.search).has('authError'),
-  )
-  const zh = locale === 'zh-CN'
-  const ja = locale === 'ja'
-  const label = user ? user.name || user.email : zh ? '登录' : ja ? 'ログイン' : 'Sign in'
-  const l = localize(locale)
-
-  if (!user)
-    return (
-      <>
-        <button
-          className="account-trigger"
-          aria-label={label}
-          aria-busy={loading}
-          disabled={loading}
-          type="button"
-          onClick={() => setLoginOpen(true)}
-        >
-          <UserRound size={17} />
-          <span>{label}</span>
-        </button>
-        {loginOpen && <LoginModal onClose={() => setLoginOpen(false)} />}
-      </>
-    )
-
-  const handleSignOut = async () => {
+  const end = async (remove: boolean) => {
+    setBusy(true)
+    setError('')
     try {
-      await signOut()
-      await refresh()
-      setOpen(false)
-    } catch {
-      window.alert(
-        zh
-          ? '退出失败，请稍后重试。'
-          : ja
-            ? 'ログアウトできませんでした。もう一度お試しください。'
-            : 'Sign out failed. Please try again.',
-      )
-    }
-  }
-  const matched = email.trim().toLowerCase() === user.email.toLowerCase()
-  const handleDelete = async () => {
-    if (!matched || deleting) return
-    setDeleting(true)
-    setDeleteError(false)
-    try {
-      await deleteAccount(email)
+      if (remove) await deleteAccount(address.trim())
+      else await signOut()
       close()
-      await refresh()
-    } catch {
-      setDeleteError(true)
+      await sessionChanged()
+    } catch (err) {
+      setError(
+        err instanceof RequestError && err.status === 409
+          ? l(
+              '请先处理待付订单或提现。',
+              'Resolve pending orders or payouts first.',
+              '未決済の注文や出金をご確認ください。',
+            )
+          : l(
+              '请重新登录并在 15 分钟内重试。',
+              'Sign in again and retry within 15 minutes.',
+              '再度ログインして15分以内にお試しください。',
+            ),
+      )
     } finally {
-      setDeleting(false)
+      setBusy(false)
     }
   }
-  const pending = order?.status === 'pending'
-  const prefix = zh ? '/zh' : ''
+  const status = {
+    paid: l('已付款', 'Paid', '支払い済み'),
+    refunded: l('已退款', 'Refunded', '返金済み'),
+    canceled: l('已取消', 'Canceled', 'キャンセル済み'),
+    pending: l('待付款', 'Pending', '未払い'),
+  }
+  const order = access?.order
+  const label = user ? user.name || user.email : l('登录', 'Sign in', 'ログイン')
+  const lifetime = access?.entitlement === 'lifetime'
+  const expires = !lifetime && pro ? access?.membership?.expiresAt : undefined
   return (
     <>
       <button
         className="account-trigger"
         aria-label={label}
+        aria-busy={loading}
+        disabled={loading}
         type="button"
         onClick={() => setOpen(true)}
       >
-        {user.avatarId ? (
+        {user?.avatarId ? (
           <img src={'/api/account/avatar/' + user.avatarId} alt="" />
         ) : (
           <UserRound size={17} />
         )}
-        <span>{label || user.email}</span>
+        <span>{label}</span>
       </button>
-      {open && (
-        <Modal
-          title={zh ? '账号与会员' : ja ? 'アカウントと会員' : 'Account & membership'}
-          onClose={close}
-          closeLabel={zh ? '关闭' : ja ? '閉じる' : 'Close'}
-          compact
-        >
-          <div className="account-panel">
-            {user.name && <strong>{user.name}</strong>}
-            <span>{user.email}</span>
-            <div className="account-membership">
-              <b>
-                {membership?.plan === 'pro'
-                  ? membership.expiresAt
-                    ? 'PRO'
-                    : zh
-                      ? 'PRO 永久版'
-                      : ja
-                        ? 'PRO 買い切り版'
-                        : 'PRO Lifetime'
-                  : zh
-                    ? '免费版'
-                    : ja
-                      ? '無料'
-                      : 'Free'}
-              </b>
-              {membership?.expiresAt ? (
-                <span>
-                  {zh ? '有效期至' : ja ? '有効期限' : 'Valid until'}{' '}
-                  {formatMembershipDate(membership.expiresAt, locale)}
-                </span>
-              ) : null}
-            </div>
-            {order && (
-              <div className="order-detail">
-                <strong>
-                  {zh ? '最近的订单' : ja ? '直近の注文' : 'Latest order'} · {order.currency}{' '}
-                  {offer(order.amount).price}
-                </strong>
-                <span>
-                  {order.paymentProvider ??
-                    (checkout === 'sandbox'
-                      ? l('本机沙盒', 'Sandbox', 'サンドボックス')
-                      : 'Creem')}{' '}
-                  · {formatMembershipDate(order.createdAt, locale)}
-                </span>
-                <span>
-                  {order.status === 'paid'
-                    ? l('已付款', 'Paid', '支払い済み')
-                    : order.status === 'refunded'
-                      ? l('已退款', 'Refunded', '返金済み')
-                      : order.paymentProcessing
-                        ? l('付款核对中', 'Confirming payment', '決済確認中')
-                        : order.status === 'canceled'
-                          ? l('已取消', 'Canceled', 'キャンセル済み')
-                          : l('待付款', 'Pending', '未払い')}
-                </span>
-                <code>{order.id}</code>
+      {open &&
+        (!user ? (
+          <LoginModal onClose={close} />
+        ) : (
+          <Modal
+            title={l('账号与会员', 'Account & membership', 'アカウントと会員')}
+            onClose={close}
+            closeLabel={l('关闭', 'Close', '閉じる')}
+            compact
+          >
+            <div className="account-panel">
+              {user.name && <strong>{user.name}</strong>}
+              <span>{user.email}</span>
+              <div className="account-membership">
+                <b>
+                  {lifetime
+                    ? l('PRO 永久版', 'PRO Lifetime', 'PRO 買い切り版')
+                    : pro
+                      ? 'PRO'
+                      : l('免费版', 'Free', '無料版')}
+                </b>
+                {expires && (
+                  <span>
+                    {l('有效期至', 'Valid until', '有効期限')}{' '}
+                    {formatMembershipDate(expires, locale)}
+                  </span>
+                )}
               </div>
-            )}
-            {notice && <p>{zh ? notice.zh : notice.en}</p>}
-            {ja && <small>アカウント管理ページは英語で表示されます。</small>}
-            <nav className="account-links">
-              <a href={prefix + '/billing'}>
-                {l('订单与兑换码', 'Orders & codes', '注文とコード')}
-              </a>
-              <a href={prefix + '/settings'}>{l('账号设置', 'Settings', 'アカウント設定')}</a>
-              <a href={prefix + '/support'}>{l('客服工单', 'Support', 'サポート')}</a>
-              <a href={prefix + '/inbox'}>{l('站内通知', 'Inbox', 'お知らせ')}</a>
-              <a href={prefix + '/rewards'}>{l('推广与佣金', 'Referrals', '紹介プログラム')}</a>
-              {operator && (
-                <a href={prefix + '/admin'}>{l('管理后台', 'Administration', '管理画面')}</a>
+              {order && (
+                <div className="order-detail">
+                  <strong>
+                    {order.paymentProcessing
+                      ? l('付款处理中', 'Payment processing', '処理中')
+                      : status[order.status]}{' '}
+                    · {order.currency} {amountLabel(order.amount)}
+                  </strong>
+                  <span>
+                    {order.paymentProvider && order.paymentProvider + ' · '}
+                    {formatMembershipDate(order.createdAt, locale)}
+                  </span>
+                  <code>{order.id}</code>
+                </div>
               )}
-            </nav>
-            <a href={pricingPath(locale)}>
-              {zh ? '查看定价与权益' : ja ? '価格と特典を見る' : 'View pricing and benefits'}
-            </a>
-            <button type="button" onClick={handleSignOut}>
-              <LogOut size={16} />
-              {zh ? '退出登录' : ja ? 'ログアウト' : 'Sign out'}
-            </button>
-            {!operator &&
-              (confirming ? (
-                <form
-                  className="otp-form delete-check"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    void handleDelete()
-                  }}
-                >
-                  <p>
-                    {l(
-                      '删除账号后将永久失去 PRO 权益，不会自动退款。文档仍保存在本机。为处理退款和对账，订单将解除账号关联后保留。',
-                      'Deletion permanently removes PRO and does not issue a refund. Local documents stay on this device. Order records are retained without the account link for refunds and reconciliation.',
-                      '削除すると PRO の権利は失われ、自動返金されません。文書は端末に残ります。返金と照合のため、アカウントとの紐付けを解除して注文記録を保持します。',
-                    )}
-                  </p>
-                  {pending ? (
-                    <a href={pricingPath(locale)}>
-                      {l(
-                        '请先确认付款状态或取消待付款订单',
-                        'Check or cancel the pending order first',
-                        '先に注文状況を確認するかキャンセルしてください',
-                      )}
-                    </a>
-                  ) : (
-                    <>
-                      <label>
-                        {l(
-                          '输入当前账号邮箱确认',
-                          'Type your account email to confirm',
-                          '確認のためメールアドレスを入力',
-                        )}
-                        <input
-                          required
-                          type="email"
-                          autoComplete="off"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                        />
-                      </label>
-                      <button type="submit" className="danger" disabled={!matched || deleting}>
-                        {l('永久删除账号', 'Permanently delete account', 'アカウントを完全に削除')}
-                      </button>
-                    </>
-                  )}
-                  {deleteError && (
-                    <small role="alert">
-                      {l(
-                        '请处理未完成的订单或提现，重新登录后在 15 分钟内重试。',
-                        'Resolve pending orders or payouts, then sign in again and retry within 15 minutes.',
-                        '未処理の注文や出金を確認し、再ログイン後15分以内にお試しください。',
-                      )}
-                    </small>
-                  )}
-                  <button
-                    type="button"
-                    disabled={deleting}
-                    onClick={() => {
-                      setEmail('')
-                      setDeleteError(false)
-                      setConfirming(false)
+              {!lifetime && (
+                <a href={pricingPath(locale)}>
+                  {l('查看定价与权益', 'View pricing and benefits', '価格と特典を見る')}
+                </a>
+              )}
+              {access?.site?.notice && (
+                <p>{locale === 'zh-CN' ? access.site.notice.zh : access.site.notice.en}</p>
+              )}
+              {locale === 'ja' && <small>アカウント管理ページは英語で表示されます。</small>}
+              <nav className="account-links">
+                <a href={accountPath(locale, '/settings')}>
+                  {l('账号设置', 'Account settings', 'アカウント設定')}
+                </a>
+                <a href={accountPath(locale, '/settings/payments')}>
+                  {l('订单记录', 'Payment history', '注文履歴')}
+                </a>
+                <a href={accountPath(locale, '/settings/redeem')}>
+                  {l('兑换会员', 'Redeem a code', 'コードを使う')}
+                </a>
+                <a href={accountPath(locale, '/settings/tickets')}>
+                  {l('客服工单', 'Support', 'サポート')}
+                </a>
+                <a href={accountPath(locale, '/settings/inbox')}>
+                  {l('站内通知', 'Inbox', 'お知らせ')}
+                </a>
+                <a href={accountPath(locale, '/settings/affiliates')}>
+                  {l('推广与佣金', 'Referrals', '紹介プログラム')}
+                </a>
+                {access?.operator && (
+                  <a href={accountPath(locale, '/admin')}>{l('管理后台', 'Admin', '管理画面')}</a>
+                )}
+              </nav>
+              <button type="button" disabled={busy} onClick={() => void end(false)}>
+                <LogOut size={16} />
+                {l('退出登录', 'Sign out', 'ログアウト')}
+              </button>
+              {access?.selfServiceDeletion &&
+                !access.operator &&
+                (confirming ? (
+                  <form
+                    method="post"
+                    className="otp-form"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      void end(true)
                     }}
                   >
-                    {l('保留账号', 'Keep account', 'アカウントを残す')}
+                    <p>
+                      {l(
+                        '删除后将失去账号和会员权益，无法恢复。本机文档保留，订单不会自动退款。',
+                        'Your account and PRO access will be lost permanently. Local files stay on this device. Deletion does not issue a refund.',
+                        'アカウントと会員特典は復元できません。端末の文書は残り、自動返金は行われません。',
+                      )}
+                    </p>
+                    <label>
+                      {l(
+                        '输入账号邮箱确认',
+                        'Enter your account email to confirm',
+                        'メールアドレスを入力して確認',
+                      )}
+                      <input
+                        type="email"
+                        required
+                        value={address}
+                        onChange={(event) => setAddress(event.target.value)}
+                      />
+                    </label>
+                    <button
+                      className="danger"
+                      disabled={busy || address.trim().toLowerCase() !== user.email}
+                    >
+                      {l('永久删除账号', 'Permanently delete account', 'アカウントを完全に削除')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setConfirming(false)
+                        setAddress('')
+                        setError('')
+                      }}
+                    >
+                      {l('取消', 'Cancel', 'キャンセル')}
+                    </button>
+                  </form>
+                ) : (
+                  <button type="button" className="danger" onClick={() => setConfirming(true)}>
+                    <Trash2 size={16} />
+                    {l('删除账号', 'Delete account', 'アカウントを削除')}
                   </button>
-                </form>
-              ) : (
-                <button type="button" className="danger" onClick={() => setConfirming(true)}>
-                  {l('删除账号', 'Delete account', 'アカウントを削除')}
-                </button>
-              ))}
-          </div>
-        </Modal>
-      )}
+                ))}
+              {error && <small role="alert">{error}</small>}
+            </div>
+          </Modal>
+        ))}
     </>
   )
 }

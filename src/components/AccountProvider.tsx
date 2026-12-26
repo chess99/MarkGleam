@@ -1,4 +1,3 @@
-import { endStylePreview } from '../lib/stylePreview'
 import {
   createContext,
   useCallback,
@@ -8,75 +7,108 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { fetchAccount, type AccountSnapshot } from '../lib/account'
+import { endStylePreview } from '../lib/stylePreview'
+import { fetchAccount, type AccessSnapshot } from '../lib/account'
 
-interface AccountContextValue extends AccountSnapshot {
+interface AccountContextValue {
+  access: AccessSnapshot | null
+  user: AccessSnapshot['user']
+  pro: boolean
   loading: boolean
   failed: boolean
   refresh: () => Promise<void>
+  sessionChanged: () => Promise<void>
 }
 
-const empty: AccountSnapshot = {
-  user: null,
-  membership: null,
-  operator: false,
-  plan: null,
-  checkout: null,
-  order: null,
-  authProviders: { google: false, github: false, email: false },
-}
 const AccountContext = createContext<AccountContextValue | null>(null)
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [account, setAccount] = useState<AccountSnapshot>(empty)
+  const [access, setAccess] = useState<AccessSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
-  const sequence = useRef(0)
+  const current = useRef<AbortController | null>(null)
+  const changes = useRef<BroadcastChannel | null>(null)
+
   const refresh = useCallback(async () => {
-    const current = ++sequence.current
+    current.current?.abort()
+    const controller = new AbortController()
+    current.current = controller
     try {
-      const next = await fetchAccount()
-      if (sequence.current === current) {
-        if (next.membership?.plan === 'pro') endStylePreview()
-        setAccount(next)
+      const snapshot = await fetchAccount(controller.signal)
+      if (!controller.signal.aborted) {
+        const temporary = snapshot.entitlement === 'trial' || snapshot.entitlement === 'member'
+        const expired = temporary && (snapshot.membership?.expiresAt ?? 0) <= Date.now()
+        if (snapshot.user && !expired && snapshot.entitlement !== 'free') endStylePreview()
+        setAccess(expired ? { ...snapshot, entitlement: 'free', membership: null } : snapshot)
         setFailed(false)
       }
     } catch (error) {
-      if (sequence.current === current) {
-        setFailed(true)
-        setAccount(empty)
-      }
+      if (controller.signal.aborted) return
+      setFailed(true)
+      setAccess(null)
       throw error
     } finally {
-      if (sequence.current === current) setLoading(false)
+      if (!controller.signal.aborted) {
+        current.current = null
+        setLoading(false)
+      }
     }
   }, [])
+
+  const sessionChanged = useCallback(() => {
+    changes.current?.postMessage('refresh')
+    return refresh()
+  }, [refresh])
+
   useEffect(() => {
     const reload = () => {
       void refresh().catch(() => {})
     }
-    const restore = (event: PageTransitionEvent) => {
+    const show = (event: PageTransitionEvent) => {
       if (event.persisted) reload()
     }
-    void Promise.resolve().then(reload)
+    if ('BroadcastChannel' in window) {
+      changes.current = new BroadcastChannel('markgleam-session')
+      changes.current.onmessage = reload
+    }
+    reload()
     window.addEventListener('focus', reload)
-    window.addEventListener('pageshow', restore)
+    window.addEventListener('pageshow', show)
     return () => {
+      current.current?.abort()
+      changes.current?.close()
       window.removeEventListener('focus', reload)
-      window.removeEventListener('pageshow', restore)
+      window.removeEventListener('pageshow', show)
     }
   }, [refresh])
-  const expiry = account.membership?.expiresAt
+
+  const temporary = access?.entitlement === 'member' || access?.entitlement === 'trial'
+  const expiry = temporary ? access.membership?.expiresAt : undefined
   useEffect(() => {
     if (!expiry) return
-    const timer = window.setTimeout(
-      () => void refresh().catch(() => {}),
-      Math.min(2147483647, Math.max(1000, expiry - Date.now() + 100)),
-    )
+    let timer: number
+    const check = () => {
+      const remaining = expiry - Date.now()
+      if (remaining > 0) {
+        timer = window.setTimeout(check, Math.min(2147483647, remaining))
+      } else {
+        setAccess((previous) =>
+          previous?.membership?.expiresAt === expiry && previous.entitlement !== 'lifetime'
+            ? { ...previous, entitlement: 'free', membership: null }
+            : previous,
+        )
+        void refresh().catch(() => {})
+      }
+    }
+    timer = window.setTimeout(check, 0)
     return () => window.clearTimeout(timer)
-  }, [expiry, refresh, account])
+  }, [expiry, refresh])
+
+  const pro = !!access?.user && (access.entitlement === 'lifetime' || !!expiry)
   return (
-    <AccountContext.Provider value={{ ...account, loading, failed, refresh }}>
+    <AccountContext.Provider
+      value={{ access, user: access?.user ?? null, pro, loading, failed, refresh, sessionChanged }}
+    >
       {children}
     </AccountContext.Provider>
   )

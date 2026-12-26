@@ -132,7 +132,7 @@ const messages = {
       '在编辑、预览和设置之间切换即可完成创作；预览就是最终导出效果。.md 文件和图片可直接导入，内容只保存在当前浏览器。',
     privacyTitle: '隐私说明',
     privacyBody:
-      'Markdown、图片、字体与导出过程都保留在当前浏览器中。远程图片可能由浏览器直接向原地址请求；登录后，服务器仅保存账号、会员权益及订单记录，不会接收你的文档。你可以从账号菜单退出或永久删除账号。',
+      '文档、图片、字体和导出文件留在当前浏览器。加载远程图片和公开 README 时会联系来源站点。服务器处理登录、订单、会员权益及必要的安全和统计记录。',
     shortcutsTitle: '快捷键',
     shortcutsBody: 'Ctrl/⌘ + S：打开导出；Ctrl/⌘ + O：导入文件；Ctrl/⌘ + /：打开帮助。',
     auto: '长图',
@@ -281,7 +281,7 @@ const messages = {
       'Move between Edit, Preview, and Settings to create your visual. Preview matches the final export. You can import .md files and images, and your content stays in this browser.',
     privacyTitle: 'Privacy',
     privacyBody:
-      'Markdown, images, fonts and exports stay in this browser. Remote images may be requested directly by your browser. After sign-in, the server stores only account, membership, and order records. You can sign out or permanently delete your account from the account menu.',
+      'Documents, images, fonts and exports stay in this browser. Remote images and public READMEs contact their source sites. The server processes sign-in, orders, membership, security and usage records.',
     shortcutsTitle: 'Keyboard shortcuts',
     shortcutsBody: 'Ctrl/⌘ + S: open export; Ctrl/⌘ + O: import a file; Ctrl/⌘ + /: open help.',
     auto: 'Long image',
@@ -430,7 +430,7 @@ const messages = {
       '編集、プレビュー、設定を切り替えてビジュアルを作成できます。プレビューが最終の書き出し結果です。.md ファイルと画像を読み込め、内容はこのブラウザ内に保存されます。',
     privacyTitle: 'プライバシー',
     privacyBody:
-      'Markdown、画像、フォント、書き出し処理はこのブラウザ内に保持されます。リモート画像はブラウザから配信元へ直接取得される場合があります。ログイン後、サーバーに保存するのはアカウント、会員特典、注文履歴だけで、文書は保存しません。アカウントメニューからログアウトまたは完全削除できます。',
+      '文書や画像、フォント、書き出したファイルはこのブラウザに保存されます。外部画像や公開 README は配信元にアクセスします。サーバーではログイン、注文、会員特典、セキュリティと利用状況に必要な記録を扱います。',
     shortcutsTitle: 'キーボードショートカット',
     shortcutsBody: 'Ctrl/⌘ + S：書き出しを開く、Ctrl/⌘ + O：ファイルを読み込む、Ctrl/⌘ + /：ヘルプを開く。',
     auto: '縦長画像',

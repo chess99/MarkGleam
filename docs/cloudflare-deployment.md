@@ -1,111 +1,81 @@
-# MarkGleam 部署与上线验收
+# MarkGleam 部署指南
 
-MarkGleam 由一个 Cloudflare Worker、静态资源和一套 D1 提供服务。编辑器、工具页和三语政策页使用项目根目录的 Vite 构建。账户、后台、OAuth、邮件、订单、会员、工单和推广使用 [TenonBox 实例](../platform/src/product.json)。两部分共享域名和 Cookie。文稿、导出素材和预设仍保存在浏览器。
+一个 Worker 同时提供编辑器、用户账户、管理后台和 API。构建生成 42 个中英日公开页面。首页和定价页由 Worker 处理邀请归因，定价页还会用当前目录更新无脚本报价与结构化数据。账户、后台和 API 交给 TanStack Start。生产数据库使用独立的 Cloudflare D1。公开地址为 `https://markgleam.com`，应用占用域名根目录。
 
-## 1. 在本机走完一笔订单
+## 1. 本机验证
 
-在仓库根目录使用 Node.js 22.22+（22 LTS）或 24.12+。
-
-```sh
-npm run setup
-npm run dev
-```
-
-打开 [编辑器](http://127.0.0.1:5173/) 或 [中文后台](http://127.0.0.1:5173/zh/admin)。首次启动会构建 TenonBox 服务。编辑器支持热更新，修改平台代码或产品配置后使用 `npm run dev -- --rebuild`。开发库位于 `platform/.data/dev`。关闭服务后再换端口或运行完整验收。
-
-1. 在编辑器点登录，填写测试邮箱。本机沙盒在弹窗内显示一次性验证码。空库的首位用户自动成为沙盒管理员。
-2. 从账户菜单进入管理后台，在「商品」中查看 PRO。初始价 USD 15，常规参考价 USD 29。修改目录美元价格后刷新定价页，不需要重新构建。已创建的订单保留原报价。
-3. 用另一个浏览器上下文注册买家，分别访问 `/pricing/`、`/en/pricing/`、`/ja/pricing/`，确认报价一致。选择模拟购买并返回编辑器验证 PRO 导出、品牌署名和预设。
-4. 在管理员「订单」中找到买家订单，确认退款。回到买家页面刷新，检查永久版失效。再通过「用户」赠送限时 PRO，创建会员兑换码并在买家的「订单与兑换码」中领取。检查有效期叠加和单笔撤销。
-5. 买家从「客服工单」提问，管理员在「工单」中回复。在「用户」搜索完整邮箱，可查看会员状态、订单和时间线。停用用户后，原会话应失效。推广与佣金、角色、审批、审计、站点设置、服务和通知投递在相应后台菜单。
-
-本机沙盒禁止联系真实商户。生产环境的管理员由已验证的 `ADMIN_EMAIL` 指定，不采用首位用户规则。
-
-## 2. 打包与自动验收
+用根锁文件执行 `npm ci`。本机开发执行 `npm run dev`，编辑器与账户在 `http://127.0.0.1:5173` 共用登录会话。首次运行不需要环境文件。沙盒使用 `saas/.data/sandbox` 下的 SQLite，第一位用户有管理权，登录弹窗显示本机验证码，支付按钮执行模拟入账。
 
 ```sh
-npm run platform:verify
-npm run typecheck:platform
-npm run lint
-npm test
-npm run test:platform
-npm run test:merchant
-npm run build
-npm run deploy:dry
-npx playwright install chromium
-npm run test:e2e -- --project=chromium
-npm run test:integration
+npm run doctor
+npm run worker:dry-run
+npm run test:worker
+npm run worker:dev
 ```
 
-- `test:platform` 使用 TenonBox 标准商品和多渠道样本，按已启用模块运行。产品本身的配置由 `test:merchant` 和 `test:integration` 验证。
-- `test:merchant` 使用实际商品配置、临时 D1 和正式模式业务规则，替换 Resend 和 Creem 的网络响应，覆盖验证码、渠道限制、跨币种全退和通知乱序。
-- `test:integration` 在独立本机 Worker 和 D1 中跑管理员与买家两个浏览器会话。可用 `MARKGLEAM_NODE_TEST=1 npm run test:integration` 另验 Node 开发服务。已安装本机 Chrome 时可设 `PLAYWRIGHT_CHANNEL=chrome`。
-- `npm run build` 校验静态页，生成平台 Worker，再装配为 `platform/.output-worker/server/wrangler.json`。只部署此配置。单独上传 `dist/` 会缺少账户 API 和运营后台。
-- `npm run preview` 在本机用完整 Worker 和沙盒 D1 预演。不要在可被公网访问的环境开启 `TENON_SANDBOX`。
+本地 Worker 创建独立的 D1 沙盒。不要在这个沙盒里应用生产迁移。要验证生产 SQL，请使用一次性的本地目录，例如在项目根目录执行以下命令。
 
-## 3. 生产资源与绑定
+```sh
+npx wrangler d1 migrations apply DB --local --persist-to .data/migration-test --config saas/.output-worker/server/wrangler.json
+npx wrangler d1 migrations list DB --local --persist-to .data/migration-test --config saas/.output-worker/server/wrangler.json
+```
 
-1. 在 Cloudflare 创建全新的 D1，名称 `markgleam`，绑定名 `DB`。将数据库 UUID 作为构建环境变量 `MARKGLEAM_D1_ID`。首次连接时由 TenonBox 的 D1 初始化和迁移程序创建数据结构，拒绝混用沙盒与正式库。无需运行旧站 SQL。后续升级前使用 D1 Time Travel 或导出保留恢复点。
-2. 部署目标为 `markgleam` Worker。构建时自动保留 `ASSETS` 和每分钟一次的定时任务。工单附件、头像需要额外的私有 R2 桶时，在部署配置中加入 `TICKET_FILES`，禁止公开访问。详见 [TenonBox 部署指南](../platform/docs/deployment.md)。
-3. 准备独立的预发布域名、D1 和商户测试凭据。预发布与生产各自使用独立 Worker 名、部署配置和认证回调。下文的默认发布命令指向生产 Worker。
-4. 在 Cloudflare 控制台管理运行时变量与 Secrets。首次创建 Worker 时先通过受限测试入口完成配置。在验证通过前保留原静态站的域名指向。
+已应用的版本会由 Wrangler 跳过。[测试清单](release-quality-audit.md)说明了如何验证签名通知、订单归属、退款和三种浏览器。
 
-| 变量 | 用途 |
+本机用两个浏览器上下文分别登录。管理员在 [商品](http://127.0.0.1:5173/zh/admin/catalog) 修改售价，买家刷新定价页后模拟购买。管理员从 [订单](http://127.0.0.1:5173/zh/admin/orders) 退款，买家在 [订单记录](http://127.0.0.1:5173/zh/settings/payments) 复查。首次登录前，先确认当前站点是本机沙盒。线上不会向浏览器返回验证码，也不会把首位注册用户自动设为管理员。
+
+## 2. 新建生产资源
+
+- 创建名为 `markgleam-saas` 的空白 D1。在空库上执行 [初始迁移](../saas/migrations/0001_markgleam.sql)。生产请求只核验数据库结构。首次部署无需导入旧数据。
+- 使用 [saas/wrangler.jsonc](../saas/wrangler.jsonc) 中的 Worker 名、DB 绑定、兼容日期和每分钟 Cron。数据库编号为全零占位。构建时传入生产环境的 `MARKGLEAM_D1_ID`，生成配置位于 `saas/.output-worker/server/wrangler.json`。每次构建都会覆盖生成配置。
+- 为 Worker 设置公开变量和 Secrets。名称见[配置清单](../.dev.vars.example)。确保 `TENON_SANDBOX=false`，初次上线建议设置 `TENON_SALES_PAUSED=true`。任何密钥都应独立生成并保存在平台托管的 Secrets 中。
+- 先在预发布环境验证，再把公开域名关联到生产 Worker。核对同域名下是否有其他 Pages、Worker 路由或重定向规则。不要让 CDN 缓存 `/api/*`、`/_serverFn/*`、登录、账户、后台及含身份或 Cookie 的响应。
+
+| 设置 | 用途 |
 | --- | --- |
-| `APP_URL` | 正式站填写 `https://markgleam.com`，不带路径。如额外设置 `BETTER_AUTH_URL`，两者须同源 |
-| `BETTER_AUTH_SECRET` | 独立生成的高熵密钥，至少 32 字符。更换后旧会话失效 |
-| `ADMIN_EMAIL` | 实际由运营者控制的邮箱，首次验证登录后进入后台 |
-| `TENON_SANDBOX` | 正式与预发布均关闭或留空 |
-| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | Google OAuth Web 客户端 |
-| `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | GitHub OAuth App |
-| `RESEND_API_KEY`、`EMAIL_FROM`、`EMAIL_REPLY_TO` | 发信密钥、`MarkGleam <noreply@markgleam.com>`、`support@markgleam.com` |
-| `CREEM_API_KEY`、`CREEM_WEBHOOK_SECRET` | 同一商户环境的 API 密钥与通知签名密钥 |
-| `CREEM_PRODUCTS` | JSON 字符串 `{"pro-lifetime":"prod_实际商品编号"}`。保持本地商品编号不变 |
-| `PAYMENT_TEST_MODE` | 商户测试用 `true`，正式用 `false`。切换时连同密钥、商品和通知配置一起核对 |
+| `APP_URL` | HTTPS 站点根地址，正式站使用 `https://markgleam.com`。如同时配置 `BETTER_AUTH_URL`，两者必须同源 |
+| `BETTER_AUTH_SECRET` | 独立随机的长期认证密钥，至少 32 个字符。预发布、生产分别保管 |
+| `ADMIN_EMAIL` | 首位生产所有者的邮箱，验证邮箱后才有管理权。登录后台前检查邮箱投递。后台凭据管理还要求账户密码 |
+| `EMAIL_FROM`、`RESEND_API_KEY` | 使用已验证发件域名发送验证码、验证链接和重置邮件。也可选择 Cloudflare Email 绑定。邮箱验证码默认开启，发信不可用时隐藏 |
+| `EMAIL_REPLY_TO` | 默认使用 `support@markgleam.com`。Resend 发信人使用 `MarkGleam <noreply@markgleam.com>` |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | Google 登录，回调 `/api/identity/callback/google` |
+| `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | GitHub 登录，回调 `/api/identity/callback/github` |
+| `TENON_SALES_PAUSED` | 停止新订单，继续显示原权益并处理已发起的交易和退款 |
+| `PAYMENT_TEST_MODE` | Creem 测试环境为 `true`，正式收款为 `false`。两套环境分别使用独立的数据库、商品、密钥和回调地址 |
+| `CREEM_API_KEY`、`CREEM_WEBHOOK_SECRET` | 存入 Worker Secrets，二者须来自同一商户环境 |
+| `CREEM_PRODUCTS` | JSON 字符串，例如 `{"pro-lifetime":"prod_实际编号"}`，商品编号须与当前环境对应 |
+| `TENON_SETTINGS_ENABLED`、`TENON_SETTINGS_KEY` | 可选的后台凭据管理。密钥是 32 字节独立随机数的 64 位十六进制表示。备份密钥后再开启 |
+| `TENON_CLOUDFLARE_ADMIN` | 可选的后台资源授权面板。直接使用 D1、Workers 或部署变量无需开启 |
 
-涉及密钥的值只保存到 Cloudflare Secrets。第三方凭据未配置时相应功能关闭。可选的后台凭据管理见 [配置金库](../platform/docs/settings.md)，站点所有者需有本地密码并完成邮箱验证。
+OAuth 在服务商后台登记完整 HTTPS 回调地址。验证码五分钟有效，重发有冷却，验证成功立即失效。按源地址限制 `/api/auth/otp/send`、`/api/auth/otp/verify` 的异常流量。需要设置首个密码时，用经过验证的邮箱完成找回流程。
 
-## 4. 登录与邮件
+在 Resend 验证根域名 `markgleam.com`，检查 SPF、DKIM、DMARC 和收件 MX。为 `support@markgleam.com` 配置收信、回复与 `email.received` 提醒，检查当前收发配额。分别验证 Gmail、QQ、163 的验证码收取与回复地址。可选私有工单附件与头像存储使用独立 R2 桶，绑定名为 `TICKET_FILES`。启用前将绑定写入 Worker 配置并检查访问权限，不公开桶。
 
-Google 和 GitHub 分别登记下列授权回调，测试域名使用独立应用。
+## 3. 价格、结账与售后
 
-```text
-https://markgleam.com/api/identity/callback/google
-https://markgleam.com/api/identity/callback/github
-```
+[产品配置](../saas/src/product.json) 指定买断商品 `pro-lifetime`，三个语言版本共用 USD 15 首发价、USD 29 参考价。价格单位为美分。初始化后，在后台「商品」中改价或下架，已有待付单按原金额续付。不要修改本地商品编号。促销码在定价页先核价再下单，会员兑换码在「账户 → 兑换码」领取。
 
-浏览器从 `/api/auth/oauth/google` 和 `/api/auth/oauth/github` 启动授权。确认登录前后的语言和页面一致。账户、工单与管理页面提供中英文，日文编辑器链接到英文账户页。
+1. 在 Creem 建立一次性 USD 商品，启用动态价格，关闭商户端额外折扣。仅 Creem 可创建正式收银台。不要配置 `CNY_PRICES` 或直连收款凭据。
+2. Webhook 地址为 `https://markgleam.com/api/payments/creem/webhook`，订阅 `checkout.completed` 和 `refund.created`，原样转发请求正文与 `creem-signature`。在预发布地址使用独立测试商户配置。先核对发信、授权和回调，再在预发布站开放测试下单。
+3. 在中文、英文、日文定价页测试购买。核对商品、美元报价、已验证邮箱、税费、最终扣款币种和回跳语言。回跳参数只用于定位，权益取自 `/api/access`。在地址栏追加 `checkout` 不能开通 PRO。
+4. 未绑定收银台的待付单可在本站取消。已绑定的 Creem 会话须查证过期后才释放，付款处理中只能查单。暂停销售时仍需保留原商户凭据，接收在途收款、退款并允许复查。
+5. 在后台查单并全额退款，确认对应订单撤权，其他赠送、试用、兑换的有效期不受影响。部分退款保留权益。核销依据是订单换汇快照和交易币种的含税实付金额。退款请求超时时先查原交易，切勿重复发起退款。
+6. 依照[退款政策](https://markgleam.com/refund-policy/)受理首次购买后 14 天内的全额退款申请。客服通过工单及 `support@markgleam.com` 接收订单号或付款凭证，避免收集卡号、密码、验证码或文稿。拒付和争议在商户后台处理。
 
-Resend 绑定 `markgleam.com` 根域名，核对 SPF、DKIM、DMARC 和收信 MX。客服邮箱用于回复、退款及隐私请求，开启收件提醒，检查 `email.received` 和账户实时配额。用 Gmail、QQ、163 分别测试验证码收发及回复地址。
+启用收款前可在具备生产配置的受控终端执行 `npm run doctor -- --production`。该命令只核对配置，不连接真实商户。切换生产时同时更换商户密钥、商品映射和通知地址，确认 `PAYMENT_TEST_MODE=false` 后再设置 `TENON_SALES_PAUSED=false`。
 
-验证码发送和验证使用 `/api/auth/otp/send`、`/api/auth/otp/verify`。同一邮箱冷却 55 秒，六位码五分钟有效，最多尝试三次。生产响应不得包含 `previewCode`。检查发信失败日志 `otp_mail_failed`。自助删号要求本人在最近 15 分钟内登录并确认邮箱，待付订单、未结提现和管理权限须先处理。
+## 4. 发布和回滚
 
-## 5. Creem 与售后
+[GitHub Actions](../.github/workflows/verify.yml) 在推送和拉取请求时只验证。生产发布需从 `main` 手动运行工作流并勾选 `deploy`。使用名为 `production` 的 GitHub Environment，配置变量 `MARKGLEAM_D1_ID` 和密钥 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`。API Token 只授予目标账户必要的 Worker 发布及 D1 迁移权限。发布前核对 Cloudflare 中已有的用户身份、邮件与收款配置。构建不会自动上传这些密钥。
 
-在 Creem 创建 USD 一次性商品，启用自定义价格，关闭商户端额外折扣。促销码由平台后台创建，按服务端核对的折后价格下单。Webhook 指向 `https://markgleam.com/api/payments/creem/webhook`，订阅 `checkout.completed` 和 `refund.created`。正式开启前应在测试商户完成以下验收。
-
-- 核对站内价、收银台商品、税费和预填邮箱。用户切换语言不改变商品币种。回跳不直接开通权益，站内订单与渠道查单或验签通知匹配后才开通。
-- 对同一账号重复点击购买，确认复用待付订单。处理中仅可查单。Creem 无远程关单能力，取消只关闭本地待付订单，需关闭原收银台并丢弃链接。迟到的已验证付款仍记账。
-- 在后台按订单号查询，核实原交易后发起全额退款。若响应中断，使用复查功能，避免再次向商户退款。按买家实付币种核对累计退款，全退撤销该笔永久权益，部分退款保留权益。早于付款送达的全退事件不能触发发权。独立赠送或兑换的有效期不受影响。
-- 买家通过工单或 `support@markgleam.com` 提供订单号或付款凭证。按站点公布的[退款政策](https://markgleam.com/refund-policy/)办理。不要索取银行卡、密码、验证码或文稿。拒付和争议由商户人工处理。
-
-## 6. 发布与回退
-
-[GitHub Actions](../.github/workflows/worker.yml) 在提交和拉取请求时只验证。生产发布需在 GitHub 的 production 环境配置变量 `MARKGLEAM_D1_ID` 及 Secrets `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`，再从 main 手动执行工作流并选择发布。运行时 Secrets 仍在 Cloudflare 维护。
-
-本地发布时，在已授权的终端设置相同变量，先运行 `npm run build` 和 `npm run deploy:dry`，确认目标、D1 与资源绑定后再执行 `npm run deploy`。若后续增加 R2 等绑定，请将绑定同时写进构建配置。仅在准备好正式切换时绑定 `markgleam.com`，将 www 规范化到裸域并检查三语页面、OAuth、回调、工单、后台与定时任务。
-
-首次切换如遇故障，先暂停新支付并保留通知入口，恢复原静态站路由。后续发布可回退到上一 Worker 版本。已有真实订单后，恢复数据库前须先核对回退点之后的商户交易。
-
-## 7. 升级模板
-
-从 MarkGleam 根目录使用同一台机器上的发行源。先在干净工作区查看计划与冲突，确认后再应用。保留 `platform/.tenonbox.json`，不要手改指纹。
+手动发布时，先设置 `MARKGLEAM_D1_ID` 和部署所需的授权，核对目标账户与绑定。已投入使用的数据库应先建立恢复点。以下最后两条命令修改远端环境。
 
 ```sh
-node ../TenonBox/cli/tenonbox.mjs upgrade plan --dir platform
-node ../TenonBox/cli/tenonbox.mjs upgrade apply --dir platform
-node ../TenonBox/cli/tenonbox.mjs upgrade verify --dir platform
-npm ci --prefix platform
+npm ci
+npm run build
+npx wrangler d1 migrations list DB --remote --config saas/.output-worker/server/wrangler.json
+npx wrangler d1 migrations apply DB --remote --config saas/.output-worker/server/wrangler.json
+npx wrangler deploy --keep-vars --config saas/.output-worker/server/wrangler.json
 ```
 
-产品专属测试放在 `platform/tests/markgleam.test.ts` 和 `tests/instance/`。通用能力优先在 TenonBox 修改、验证，再由 CLI 升级到本实例。升级后重跑第 2 节的检查。
+发布后用匿名、普通用户和所有者分别核对访问范围。验证账户页、付款回跳、实际验证码送达和商户账务。确认完成后再开启收款。若遇异常，先停卖并保留回调和查单通道。记录 Worker 版本、配置、迁移历史和 D1 恢复点。代码回滚前先核对数据库兼容性，任何数据恢复都应先在独立库试验并核对新增订单与回执。

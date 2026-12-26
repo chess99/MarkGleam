@@ -1,9 +1,11 @@
 import JSZip from 'jszip'
 import { jsPDF } from 'jspdf'
-import { domToJpeg, domToPng, domToSvg, domToWebp } from 'modern-screenshot'
+import { domToJpeg, domToPng, domToSvg, domToCanvas } from 'modern-screenshot'
 import { PRODUCT, requiresExportSignature } from '../config/product'
 import type { ExportConfig, ExportFormat, ExportResult } from '../types'
 import { assetToBlob, getAsset } from './assets'
+import { encodeWebp } from './webp'
+import { downloadBlob } from './download'
 import { sanitizeFilename } from './css'
 import {
   calculatePageContentHeight,
@@ -64,15 +66,6 @@ const blobToDataUrl = (blob: Blob) =>
     reader.readAsDataURL(blob)
   })
 
-export const downloadBlob = (blob: Blob, filename: string) => {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 const extensionFor = (format: ExportFormat) =>
   format === 'jpeg' ? 'jpg' : format === 'clipboard' ? 'png' : format
 
@@ -111,13 +104,12 @@ const renderImageBlob = async (
     png: () => domToPng(snapshot, screenshotOptions(snapshot, config)),
     jpeg: () =>
       domToJpeg(snapshot, screenshotOptions(snapshot, config, 'image/jpeg')),
-    webp: () =>
-      domToWebp(snapshot, screenshotOptions(snapshot, config, 'image/webp')),
     svg: () =>
       domToSvg(snapshot, screenshotOptions(snapshot, { ...config, scale: 1 })),
   }
-  const dataUrl = await renderers[format]()
-  const blob = await dataUrlToBlob(dataUrl)
+  const blob = format === 'webp'
+    ? await encodeWebp(await domToCanvas(snapshot, screenshotOptions(snapshot, config, 'image/webp')), config.quality)
+    : await dataUrlToBlob(await renderers[format]())
   if (blob.size < 128) throw new Error('Rendered image is unexpectedly empty')
   return blob
 }

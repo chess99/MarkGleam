@@ -9,8 +9,7 @@ export function GradientPicker() {
   const locale = useAppStore((s) => s.locale)
   const canvas = useAppStore((s) => s.canvas)
   const updateCanvas = useAppStore((s) => s.updateCanvas)
-  const { membership } = useAccount()
-  const pro = membership?.plan === 'pro'
+  const { pro } = useAccount()
   const trial = useStylePreview()
   const update = pro ? updateCanvas : useStylePreview.setState
   const settings = pro ? canvas : trial

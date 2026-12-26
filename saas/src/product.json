@@ -1,0 +1,17 @@
+{
+  "brand": "MarkGleam",
+  "brandZh": "",
+  "showPoweredBy": true,
+  "features": ["billing", "redeem", "support", "affiliate", "agents"],
+  "supportEmail": "support@markgleam.com",
+  "lifetime": { "id": "pro-lifetime", "name": "MarkGleam PRO", "price": 1500, "regular": 2900 },
+  "paymentChannels": ["creem"],
+  "emailOtp": true,
+  "selfServiceDeletion": true,
+  "externalApp": {
+    "home": ["/", "/en/", "/ja/"],
+    "pricing": ["/pricing/", "/en/pricing/", "/ja/pricing/"],
+    "privacy": ["/privacy/", "/en/privacy/", "/ja/privacy/"],
+    "terms": ["/terms/", "/en/terms/", "/ja/terms/"]
+  }
+}

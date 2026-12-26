@@ -1,5 +1,8 @@
+import product from '../../saas/src/product.json'
+
 export const PRODUCT = {
-  name: 'MarkGleam',
+  name: product.brand,
+  supportEmail: product.supportEmail,
   domain: 'markgleam.com',
   origin: 'https://markgleam.com',
   tagline: {

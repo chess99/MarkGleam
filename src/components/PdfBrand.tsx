@@ -14,11 +14,11 @@ export function PdfBrand() {
   const signature = useAppStore((s) => s.signature)
   const heading = useAppStore((s) => s.markdown.match(/^#{1,2}\s+(.+)$/m)?.[1])
   const update = useAppStore((s) => s.updateExport)
-  const { membership } = useAccount()
+  const { pro } = useAccount()
   const [locked, setLocked] = useState(false)
   const l = localize(locale)
   const title = l('品牌封面与页眉', 'Cover & header style', '表紙とヘッダー')
-  if (membership?.plan !== 'pro')
+  if (!pro)
     return (
       <>
         <button className="asset-button" onClick={() => setLocked(true)}>
@@ -43,15 +43,6 @@ export function PdfBrand() {
           <option value="band">{l('色带', 'Band', '帯')}</option>
         </select>
       </label>
-      {config.pdfHeaderStyle && config.pdfHeaderStyle !== 'line' && !config.pdfHeader.trim() && (
-        <small>
-          {l(
-            '填写下方页眉文字后，所选样式才会显示。',
-            'Enter header text below to show this style.',
-            '下のヘッダー欄に文字を入力するとスタイルが反映されます。',
-          )}
-        </small>
-      )}
       <label className="check-row">
         <input
           type="checkbox"

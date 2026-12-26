@@ -19,7 +19,8 @@ export function ProDialog({
 }) {
   const locale = useAppStore((s) => s.locale)
   const l = localize(locale)
-  const { plan } = useAccount()
+  const { access } = useAccount()
+  const plan = access?.plan
   const { currency, price } = offer(plan?.price)
   return (
     <Modal title="MarkGleam PRO" onClose={onClose} closeLabel={t(locale, 'close')} compact>

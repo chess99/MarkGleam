@@ -15,42 +15,30 @@
 - 所有内容和导出均在浏览器本地处理
 - 极简、摄影参数和印章三种品牌署名样式
 - PRO 永久版提供无水印导出、自定义头像与署名、8 套创作者主题、12 款可调渐变和保留样式 PDF 的封面与页眉设计
-- 可用自己的文稿临时预览 PRO 主题和渐变。退出预览会恢复原样式，普通导出和批量 ZIP 都可以继续免费使用
+- 可临时预览创作者主题和渐变，退出后恢复原样式。单张或批量导出可选择恢复免费样式。
 - 在「主题 → 我的预设」保存排版，点击名称即可应用。重复保存同名预设时可确认覆盖。JSON 文件包含当前启用的个人署名及画布素材，大小上限 32 MB，分享前请检查个人信息和字体授权。正文、文件名、自定义 CSS、PDF 页眉页脚和封面文案不随预设转移
 - 支持 Google、GitHub 和邮箱验证码登录。绑定账号后可以跨设备使用 PRO，作品与预设保存在当前浏览器
 
 ## 本地开发
 
-使用 Node.js 22.22+（22 LTS）或 24.12+。编辑器和 TenonBox 实例分别锁定依赖。
+使用 Node.js 22.22+ 或 24.12+ 和 npm。从根目录启动，编辑器与账户服务共用一个端口。
 
-```bash
-npm run setup
+```sh
+npm ci
 npm run dev
 ```
 
-本机访问 `http://127.0.0.1:5173/`。使用邮箱验证码创建账户，沙盒验证码显示在当前页面。第一个账户是本机管理员，可从账户菜单进入管理后台，也可直接访问 `/zh/admin`。用第二个浏览器会话验证普通用户购买与客服流程。改动平台源码后运行 `npm run dev -- --rebuild`。
+打开 [编辑器](http://127.0.0.1:5173/) 或 [定价页](http://127.0.0.1:5173/pricing/)。本地沙盒提供验证码和模拟支付，第一位注册用户可打开[管理后台](http://127.0.0.1:5173/zh/admin)。仅在回环地址使用开发服务器。构建与发布前检查见[验证清单](docs/release-quality-audit.md)。
 
-常用检查包括以下命令。
+## 代码导览
 
-```bash
-npm run lint
-npm test
-npm run typecheck:platform
-npm run test:platform
-npm run test:merchant
-npm run build
-npm run deploy:dry
-npm run test:e2e -- --project=chromium
-npm run test:integration
-```
+- 工作台、导出、语言与预设保留在 [src](src)。品牌和商品配置见 [product.json](saas/src/product.json)。工具目录、三语 SEO 和发布路径见[页面清单](docs/seo-product-roadmap.md)。
+- [saas](saas/README.md) 集成 TenonBox 0.5.0，提供身份、买断、退款、兑换、工单、推广、权限与后台。根目录使用一份 npm 锁文件。编辑器通过同源 HTTP 读取 [AccessSnapshot](saas/src/modules/billing/contracts/access.ts)，以服务端返回的权益决定界面功能。
+- [账户](src/components/AccountProvider.tsx) 负责首次加载、登录变化、过期和标签页同步。[结账](src/lib/checkout.ts) 在建单前核价，已发起的交易沿用原单号、币种和渠道。编辑器、定价、登录弹窗支持中英日，账户详情和管理后台支持中英文。
 
-首次运行端到端测试前，需要安装 Playwright 浏览器：
+三语定价页共用 [Creem 一次性美元商品](saas/src/product.json)，初始首发价 USD 15，参考价 USD 29。已建站点从后台调价。首次购买后 14 天内可申请全额退款。客服与隐私请求请联系 [support@markgleam.com](mailto:support@markgleam.com)。
 
-```bash
-npx playwright install chromium firefox webkit
-```
-
-端到端测试使用独占端口启动本地服务，不会复用其他项目的开发服务器。正式发布前的测试范围、人工体验结果和剩余风险记录在 [发布质量审计](./docs/release-quality-audit.md)。CI 另行启动实际 Worker 和临时 D1 核对买家与管理员之间的操作。
+[隐私政策](https://markgleam.com/privacy/) · [服务条款](https://markgleam.com/terms/) · [退款政策](https://markgleam.com/refund-policy/)
 
 ## 浏览器限制
 
@@ -71,25 +59,17 @@ npx playwright install chromium firefox webkit
 
 “重置全部样式与导出设置”会恢复全局主题、画布、导出选项与高级样式，保留去水印偏好和个人品牌信息；在专用工具页内仍会保留该工具的推荐输出契约。两种操作都不会修改正文、各类草稿、界面语言、明暗模式、代码语言或界面布局，并可在底部提示中撤销。
 
-## 购买与售后
+## Cloudflare Workers 部署
 
-PRO 永久版由 Creem 一次性收款，三种界面语言均显示美元标价，适用税费和支付币种以收银台为准。首次购买后 14 天内可申请全额退款。付款后仍未开通，请在定价页刷新状态，避免重复付款。可将订单号或付款凭证发送到 [support@markgleam.com](mailto:support@markgleam.com)，无需提供文稿、验证码或完整卡号。
-
-[隐私政策](https://markgleam.com/privacy/) · [服务条款](https://markgleam.com/terms/) · [退款政策](https://markgleam.com/refund-policy/)
-
-## TenonBox 与 Cloudflare Workers
-
-`platform/` 是通过 TenonBox CLI 创建的完整 Start 实例，包含受管源码、版本清单、权限、Better Auth、运营后台、订单、售后和数据库。产品配置位于 [product.json](platform/src/product.json)。本站启用计费、客服、推广与代理管理。AI、博客和付费收录已安装并停用。编辑器使用 `/api/access` 读取当前账户、报价和权益，所有业务写入均走 TenonBox。
-
-`npm run build` 将三语工具和平台组装到同一 Worker。部署入口、D1 绑定、邮件、OAuth、Creem 与升级步骤见 [Cloudflare 部署与上线验收](docs/cloudflare-deployment.md)。生产域名为 `https://markgleam.com/`。GitHub Actions 默认只做验证，正式发布需手动触发。
+`npm run build` 生成同一 Worker 的静态资源和服务端入口。公开站点使用 `https://markgleam.com/`，账户、订单和管理后台使用同一套独立 D1。`npm run worker:dev` 启动本地 D1 沙盒。推送仅触发验证，正式环境的迁移和部署由手动工作流执行。配置与回滚见[Cloudflare 部署说明](docs/cloudflare-deployment.md)。
 
 ## 访问统计
 
-生产环境会在页面加载完成后的浏览器空闲时段接入 Google Analytics 4 与百度统计，本地开发和 `127.0.0.1` 预览不会上报。
+仅正式域名在页面加载后的空闲时段接入 Google Analytics 4 与百度统计。开发和预览环境、结账返回页及开启全局隐私控制的浏览器不加载这两个脚本。
 
 - 默认 GA4 Measurement ID：`G-XRTY7G7G3Y`
 - 默认百度统计站点 ID：`4c713833827d4fad6f6bc4800c163cee`
-- 自定义事件：`export_completed`，只包含导出格式、倍率和分片数量
+- 自定义事件涵盖定价浏览、登录入口、开始结账及导出结果，排除文档正文、文件名、账号及订单号
 
 如需在其他部署环境覆盖默认统计配置，可在构建时设置：
 
@@ -98,11 +78,9 @@ VITE_GOOGLE_MEASUREMENT_ID=G-XXXXXXXXXX
 VITE_BAIDU_ANALYTICS_ID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
-GA4 沿用迁移前的数据流以保留历史连续性；百度统计使用 `markgleam.com` 的独立站点 ID。两者都可以通过环境变量覆盖。
-
 ## 隐私
 
-MarkGleam 不上传文档内容。Markdown、本地图片、字体、文件名和导出文件仍只在浏览器本地处理；服务器保存账号、登录会话、会员权益、订单及注册事件。邮件服务商处理登录邮箱和验证码，支付服务商处理结账及回执。用户可以在账号菜单退出登录或永久删除账号。删除时移除登录身份，匿名化账务主体，保留退款及对账所需的交易记录。生产站点还会向 Google Analytics 与百度统计发送页面访问和不含内容的功能/导出事件；使用远程图片链接时，浏览器会直接向图片原地址发起请求。
+MarkGleam 不上传文档内容。Markdown、本地图片、字体、文件名和导出文件仍只在浏览器本地处理；服务器保存账号、登录会话、会员权益、订单及注册事件。邮件服务商处理登录邮箱和验证码，支付服务商处理结账及回执。普通用户可在账号菜单退出登录或确认注销。注销会销毁登录身份，保留必要的匿名账务与审计记录。生产站点还会向 Google Analytics 与百度统计发送页面访问和不含内容的功能/导出事件；使用远程图片链接时，浏览器会直接向图片原地址发起请求。
 
 ## PDF 与打印
 
@@ -120,14 +98,18 @@ MarkGleam 源代码采用 [Functional Source License 1.1，MIT Future License（
 
 在每个版本发布后的两年内，不得将该版本作为能够替代 MarkGleam、替代版权方基于 MarkGleam 提供的产品或服务，或提供相同及实质相似功能的商业产品或服务向他人提供。每个版本发布满两年后，该版本自动获得 MIT 许可证授权。需要竞争性商业使用授权时，请联系版权方。
 
-本项目是源码可见软件，不是 [OSI](https://opensource.org/osd) 定义的开源软件。本次许可证变更不追溯影响此前已经按照 MIT 许可证发布的版本。
+MarkGleam 为源码可见软件。此前按 MIT 许可证发布的版本继续适用原有许可。
+
+引入的 TenonBox 代码沿用 [Apache-2.0 许可](saas/LICENSE) 和[归属声明](saas/NOTICE)，Manrope 字体遵循 [SIL Open Font License](public/fonts/Manrope-OFL.txt)。
 
 MarkGleam 名称、Logo、产品标识及其他品牌资产不随源代码授权；除注明软件来源外，许可证不授予使用这些品牌资产的权利。
 
 ## English
 
-MarkGleam is a local-first workspace for turning Markdown, code, diagrams and formulas into share-ready visuals. PRO Lifetime adds custom signatures, reusable presets, eight creator themes, gradients and branded PDF covers. Documents and exports stay in your browser. Run `npm run setup && npm run dev` to start.
+MarkGleam is a local-first workspace for turning Markdown, code, diagrams and formulas into share-ready visuals. PRO Lifetime adds custom signatures, reusable presets, eight creator themes, gradients and branded PDF covers. Documents and exports stay in your browser. Run `npm ci && npm run dev` to start. The editor and the TenonBox account service deploy together on one Cloudflare Worker.
 
 ## License
+
+TenonBox code retains its [Apache-2.0 license](saas/LICENSE) and [notices](saas/NOTICE). The bundled typeface is distributed under the [OFL](public/fonts/Manrope-OFL.txt).
 
 MarkGleam is licensed under the [Functional Source License 1.1, MIT Future License (FSL-1.1-MIT)](./LICENSE). Competing commercial use is prohibited for two years after each version is released; that version then becomes available under the MIT License. MarkGleam names, logos, product identities, and other brand assets are not licensed with the source code. Versions previously released under the MIT License remain available under their original terms.

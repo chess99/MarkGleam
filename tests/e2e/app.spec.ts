@@ -9,10 +9,6 @@ const tinyPng = Buffer.from(
 )
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/access', route => route.fulfill({json:{
-    user:null, oauth:['google','github'], emailOtp:true, checkout:'creem',
-    plan:{id:'pro-lifetime',price:1500,credits:0}, membership:null, order:null,
-  }}))
   await page.goto('/')
 })
 
@@ -28,9 +24,7 @@ test('loads the complete editor workspace and preview', async ({ page }) => {
 
 test('anchors the signature to short canvases and follows long content', async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== 'chromium', 'Covered once as a layout invariant')
 
   await page.locator('.inspector-tabs').getByRole('tab').nth(1).click()
   await page.locator('.inspector-pane input[type="number"]').nth(1).fill('1080')
@@ -278,9 +272,7 @@ test('keeps interface appearance independent from the export theme', async ({
 
 test('applies presets, custom CSS, background images, transparency and fonts', async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== 'chromium', 'Covered once as an advanced-settings path')
   await page.getByRole('tab', { name: '画布' }).click()
   await page.getByRole('button', { name: '正方形' }).click()
   await expect(page.getByTestId('export-surface')).toHaveCSS('width', '1080px')
@@ -560,9 +552,7 @@ test('presents shortcuts as three readable rows in a compact modal', async ({
 
 test('downloads valid PNG, JPEG, WebP, SVG and sliced ZIP files', async ({
   page,
-  browserName,
 }, testInfo) => {
-  test.skip(browserName !== 'chromium', 'One full format matrix is sufficient')
   await page.locator('input[accept*=".md"]').first().setInputFiles({
     name: 'formats.md',
     mimeType: 'text/markdown',
@@ -598,6 +588,13 @@ test('downloads valid PNG, JPEG, WebP, SVG and sliced ZIP files', async ({
     } else if (item.extension === 'webp') {
       expect(bytes.subarray(0, 4).toString()).toBe('RIFF')
       expect(bytes.subarray(8, 12).toString()).toBe('WEBP')
+      const width=await page.evaluate(async encoded=>{
+        const img = new Image()
+        img.src='data:image/webp;base64,'+encoded
+        await img.decode()
+        return img.naturalWidth
+      },bytes.toString('base64'))
+      expect(width).toBeGreaterThan(0)
     } else if (item.extension === 'svg') {
       const svg = bytes.toString('utf8')
       expect(svg).toContain('<svg')
@@ -622,9 +619,7 @@ test('downloads valid PNG, JPEG, WebP, SVG and sliced ZIP files', async ({
 
 test('keeps every sliced PNG inside the requested safe height', async ({
   page,
-  browserName,
 }, testInfo) => {
-  test.skip(browserName !== 'chromium', 'Raster size boundary is covered once')
   const sections = Array.from(
     { length: 36 },
     (_, index) =>
@@ -658,9 +653,7 @@ test('keeps every sliced PNG inside the requested safe height', async ({
 
 test('automatically uses sliced ZIP when a PNG would exceed the canvas limit', async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== 'chromium', 'Covered once as a large-canvas boundary')
   await page.getByRole('tab', { name: '画布' }).click()
   await page.getByRole('spinbutton', { name: '宽度' }).fill('2400')
   await page.getByRole('spinbutton', { name: '最小高度' }).fill('3200')
@@ -676,9 +669,7 @@ test('automatically uses sliced ZIP when a PNG would exceed the canvas limit', a
 
 test('exports an empty document as a valid one-part ZIP', async ({
   page,
-  browserName,
 }, testInfo) => {
-  test.skip(browserName !== 'chromium', 'Covered once as an export boundary case')
   await page.locator('input[accept*=".md"]').first().setInputFiles({
     name: 'empty.md',
     mimeType: 'text/markdown',
@@ -699,9 +690,7 @@ test('exports an empty document as a valid one-part ZIP', async ({
 
 test('shows a useful remote-image fallback and still exports', async ({
   page,
-  browserName,
 }) => {
-  test.skip(browserName !== 'chromium', 'Covered once as a remote-resource failure')
   await page.locator('input[accept*=".md"]').first().setInputFiles({
     name: 'remote.md',
     mimeType: 'text/markdown',

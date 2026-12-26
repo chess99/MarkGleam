@@ -33,14 +33,13 @@ async function avatarData(file: File) {
 export function CleanExportControl({ readOnly = false }: { readOnly?: boolean }) {
   const locale = useAppStore((s) => s.locale)
   const l = localize(locale)
-  const { membership, user } = useAccount()
+  const { pro, user } = useAccount()
   const signature = useAppStore((s) => s.signature)
   const canvas = useAppStore((s) => s.canvas)
   const theme = getTheme(useAppStore((s) => s.themeId))
   const inputKind = useAppStore((s) => s.inputKind)
   const update = useAppStore((s) => s.updateSignature)
   const clean = useAppStore((s) => s.export.removeWatermark)
-  const pro = membership?.plan === 'pro'
   const [locked, setLocked] = useState(false)
   const [error, setError] = useState(false)
   const modes = ['MarkGleam', l('无水印', 'No mark', 'なし'), l('自定义', 'Custom', 'カスタム')]

@@ -1,8 +1,5 @@
 {
   "id": "pricing",
-  "path": "/pricing/",
-  "enPath": "/en/pricing/",
-  "jaPath": "/ja/pricing/",
   "title": {
     "zh-CN": "PRO 永久版与定价 · MarkGleam",
     "en": "PRO Lifetime & Pricing · MarkGleam",

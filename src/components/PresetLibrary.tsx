@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Download, Layers, Trash2, Upload } from 'lucide-react'
 import { getTheme } from '../data/themes'
 import { localize } from '../lib/copy'
+import { downloadBlob } from '../lib/download'
 import { sanitizeFilename } from '../lib/css'
 import {
   applyPreset,
@@ -26,7 +27,7 @@ export function PresetLibrary({
   onToast: (message: string, kind?: 'success' | 'error') => void
 }) {
   const locale = useAppStore((s) => s.locale)
-  const pro = useAccount().membership?.plan === 'pro'
+  const { pro } = useAccount()
   const l = localize(locale)
   const title = l('我的预设', 'My presets', 'マイプリセット')
   const [items, setItems] = useState<SavedPreset[]>([])
@@ -81,11 +82,7 @@ export function PresetLibrary({
     const file = new Blob([JSON.stringify(presetSchema.parse(item), null, 2)], {
       type: 'application/json',
     })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(file)
-    link.download = sanitizeFilename(item.name) + '.json'
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+    downloadBlob(file, sanitizeFilename(item.name) + '.json')
   }
   return (
     <section className="preset-library">

@@ -1,3 +1,4 @@
+import product from '../saas/src/product.json' with { type: 'json' }
 import policy from '../src/data/policies.json' with { type: 'json' }
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -193,7 +194,9 @@ const renderStaticBody = (page, locale, content) => {
             </section>
             <section aria-labelledby="static-sample">
               <h2 id="static-sample">${escapeHtml(config.sampleTitle)}</h2>
-              <pre><code>${escapeHtml(content.sample)}</code></pre>
+              <pre><code>${page.id === 'pricing'
+                ? escapeHtml(content.sample).replace(/ · USD .+$/, value => '<span data-current-price>' + value + '</span>')
+                : escapeHtml(content.sample)}</code></pre>
             </section>
             <nav aria-label="${config.toolsLabel}">${pages}</nav>
             <p>${languageLinks}</p>
@@ -217,7 +220,7 @@ const renderPolicy = (page, locale, content) => {
       <article><a href="${localizedPath(manifest[0], locale)}">MarkGleam</a>
       <h1>${escapeHtml(content.h1)}</h1>${sections}
       <nav class="policy-links">${links}
-      <a href="mailto:${policy.email}">${policy.email}</a> <a href="https://cearl.cc/">Cearl</a></nav></article></main></div>`,
+      <a href="mailto:${product.supportEmail}">${product.supportEmail}</a> <a href="https://cearl.cc/">Cearl</a></nav></article></main></div>`,
     noScript: '',
   }
 }
@@ -343,7 +346,6 @@ ${sitemapEntries.join('\n')}
 </urlset>
 `
 
-await writeFile(join(projectRoot, 'public/sitemap.xml'), sitemap, 'utf8')
 await writeFile(join(distRoot, 'sitemap.xml'), sitemap, 'utf8')
 
 console.log(`Generated ${sitemapEntries.length} static SEO pages and sitemap entries.`)

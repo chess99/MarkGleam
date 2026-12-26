@@ -5,7 +5,12 @@ const user = { id: 'u1', name: 'Luna', email: 'luna@example.com' }
 const access = {
   oauth: ['google', 'github'],
   emailOtp: true,
-  checkout: 'creem',
+  checkouts: ['creem'],
+  entitlement: 'free',
+  salesPaused: false,
+  sandbox: false,
+  selfServiceDeletion: true,
+  site: {},
   plan: { id: 'pro-lifetime', price: 1500, credits: 0 },
   membership: null,
   order: null,
@@ -16,6 +21,7 @@ async function mock(page: Page, plan: 'guest' | 'free' | 'pro' = 'guest') {
       json: {
         ...access,
         user: plan === 'guest' ? null : user,
+        entitlement: plan === 'pro' ? 'lifetime' : 'free',
         order:
           plan === 'pro'
             ? {
@@ -37,7 +43,17 @@ async function mock(page: Page, plan: 'guest' | 'free' | 'pro' = 'guest') {
       expectedCredits: 0,
       expectedCnyPrice: 0,
     })
-    return route.fulfill({ json: { orderId: 'checkout' } })
+    return route.fulfill({
+      json: {
+        order: {
+          id: 'checkout',
+          planId: 'pro-lifetime',
+          amount: 1500,
+          currency: 'USD',
+          status: 'pending',
+        },
+      },
+    })
   })
 }
 for (const [locale, amount, currency, home] of [
@@ -156,8 +172,10 @@ test('a returning customer waits for the account grant before entering PRO', asy
       json: {
         user,
         ...access,
+        entitlement: verified ? 'lifetime' : 'free',
         order: {
           id: 'bound',
+          planId: 'pro-lifetime',
           status: verified ? 'paid' : 'pending',
           paymentProvider: 'creem',
           currency: 'USD',
@@ -220,7 +238,7 @@ test('free theme and gradient trials stay local to the tab and restore on export
   await expect(canvas).toHaveCSS('background-image', 'none')
 })
 
-test('a Creem order can be canceled on mobile before buying again', async ({ page }) => {
+test('an unbound order can be canceled on mobile before buying again', async ({ page }) => {
   await mock(page, 'free')
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'userAgent', { value: 'Android Mobile' }),
@@ -228,8 +246,8 @@ test('a Creem order can be canceled on mobile before buying again', async ({ pag
   let canceled = false
   const order = {
     id: 'a'.repeat(32),
+    planId: 'pro-lifetime',
     currency: 'USD',
-    paymentProvider: 'creem',
     amount: 1500,
     createdAt: Date.now(),
     expiresAt: Date.now() + 1800000,
@@ -267,9 +285,9 @@ test('account deletion requires matching email and no pending payment', async ({
   await page.getByText('Delete account', { exact: true }).click()
   const deleteButton = page.getByRole('button', { name: 'Permanently delete account' })
   await expect(deleteButton).toBeDisabled()
-  await page.getByLabel('Type your account email to confirm').fill('other@example.com')
+  await page.getByLabel('Enter your account email to confirm').fill('other@example.com')
   await expect(deleteButton).toBeDisabled()
-  await page.getByLabel('Type your account email to confirm').fill(user.email)
+  await page.getByLabel('Enter your account email to confirm').fill(user.email)
   await expect(deleteButton).toBeEnabled()
   await page.route('**/api/auth/delete', (route) => route.fulfill({ json: { success: true } }))
   const request = page.waitForRequest('**/api/auth/delete')

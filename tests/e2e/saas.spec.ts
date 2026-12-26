@@ -1,0 +1,133 @@
+import { randomUUID } from 'node:crypto'
+import { test, expect } from '@playwright/test'
+import product from '../../saas/src/product.json' with { type: 'json' }
+
+test('站点署名只在页面中显示，不进入作品', async ({ page }) => {
+  const link = page.getByRole('link', { name: 'Powered by TenonBox', exact: true })
+  for (const path of ['/', '/en/pricing/', '/ja/pricing/', '/privacy/']) {
+    await page.goto(path)
+    await expect(page.getByRole('main')).toBeVisible()
+    if (path === '/') {
+      await expect(page.getByTestId('export-surface')).toBeVisible()
+      await expect(page.getByTestId('export-surface')).not.toContainText('TenonBox')
+    }
+    if ('showPoweredBy' in product && product.showPoweredBy) {
+      await expect(link).toBeVisible()
+      await expect(link).toHaveAttribute('href', 'https://github.com/chess99/TenonBox')
+      await expect(link).toHaveAttribute('target', '_blank')
+    } else {
+      await expect(link).toHaveCount(0)
+    }
+  }
+})
+
+test('邮箱验证、沙盒买断、账户账单与编辑器跨页共享会话', async ({
+  page,
+  request,
+  baseURL,
+  context,
+}) => {
+  const issued = await request.post('/api/auth/register', {
+    headers: { origin: baseURL! },
+    data: { email: randomUUID() + '@example.invalid', name: 'Operator', password: randomUUID() },
+  })
+  expect(issued.status()).toBe(200)
+  const before = await page.request.get('/api/access')
+  const guest = await before.json()
+  expect(guest.sandbox).toBe(true)
+  expect(guest.user).toBeNull()
+  expect(guest.entitlement).toBe('free')
+  const name = 'writer-' + randomUUID().slice(0, 8)
+  const email = name + '@example.invalid'
+  const pages: string[] = []
+  page.on('request', (request) => {
+    if (request.resourceType() === 'document') pages.push(new URL(request.url()).pathname)
+  })
+  await page.goto('/en/pricing/?checkout=forged')
+  await page.getByRole('button', { name: 'Sign in to purchase' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Email address').fill(email)
+  await dialog.getByRole('button', { name: 'Email me a code' }).click()
+  const preview = dialog.getByRole('status').locator('code')
+  await expect(preview).toHaveText(/^\d{6}$/)
+  await dialog.getByLabel(/6-digit code/).fill(await preview.innerText())
+  await dialog.getByRole('button', { name: 'Verify & sign in' }).click()
+  await expect(page.locator('.account-trigger')).toContainText(name)
+  const local = page.getByRole('button', { name: /Simulate payment/ })
+  await expect(local).toContainText('$15')
+  await local.click()
+  await expect(page.locator('.active-plan')).toHaveText('PRO Lifetime is active')
+  const access = await (await page.request.get('/api/access')).json()
+  expect(access.entitlement).toBe('lifetime')
+  expect(access.order.status).toBe('paid')
+  expect(access.order.amount).toBe(1500)
+  expect(access.operator).toBe(false)
+  await page.getByRole('link', { name: 'Open editor' }).click()
+  await expect(page.locator('.account-trigger')).toContainText(name)
+  await page.getByRole('button', { name: 'Editorial' }).click()
+  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'editorial')
+  await page.locator('.top-export').click()
+  await page.locator('[data-format=webp]').click()
+  const download = page.waitForEvent('download')
+  await page.locator('.export-now').click()
+  expect((await download).suggestedFilename()).toMatch(/\.webp$/)
+  await page.keyboard.press('Escape')
+  expect(pages).toEqual(['/en/pricing/', '/en/'])
+  const records = await context.newPage()
+  await records.goto('/zh/settings/payments')
+  await expect(records).toHaveURL(/\/zh\/settings\/payments$/)
+  await expect(records.getByRole('main')).toContainText('MarkGleam PRO')
+  // 首屏 HTML 已有订单。验证交互加载完成并能重新读取账单后再离开页面。
+  const refreshed = records.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/session' && response.ok(),
+  )
+  await records.getByRole('button', { name: '刷新', exact: true }).click()
+  await refreshed
+  await expect(records.getByRole('main')).toContainText(access.order.id)
+  await records.goto('/en/')
+  await expect(records.locator('.account-trigger')).toContainText(name)
+  await page.locator('.account-trigger').click()
+  await expect(dialog.getByRole('link', { name: 'Admin' })).toHaveCount(0)
+  await expect(dialog.getByText(access.order.id)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.locator('.account-trigger')).toContainText('Sign in')
+  await expect(records.locator('.account-trigger')).toContainText('Sign in')
+  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'paper')
+  const signedOut = await (await page.request.get('/api/access')).json()
+  expect(signedOut.user).toBeNull()
+  expect(signedOut.entitlement).toBe('free')
+})
+
+test('关闭销售时仍展示本人待付单，禁止再次建单', async ({ page }) => {
+  await page.route('**/api/access', (route) =>
+    route.fulfill({
+      json: {
+        user: { id: 'u', name: 'Luna', email: 'luna@example.invalid' },
+        plan: { id: 'pro-lifetime', price: 1900 },
+        checkouts: [],
+        salesPaused: true,
+        sandbox: false,
+        order: {
+          id: 'existing',
+          status: 'pending',
+          paymentProvider: 'creem',
+          currency: 'USD',
+          amount: 1500,
+        },
+        oauth: [],
+        entitlement: 'free',
+      },
+    }),
+  )
+  await page.route('**/api/payments/status', (route) =>
+    route.fulfill({ json: { status: 'unconfirmed' } }),
+  )
+  await page.goto('/en/pricing/')
+  await expect(page.locator('.is-pro .pricing-price')).toContainText('$19')
+  const actions = page.locator('.payment-actions')
+  await expect(actions).toContainText('Sales are paused')
+  await expect(actions).toContainText('$15')
+  await expect(actions).toContainText('existing')
+  await expect(actions.getByRole('button', { name: 'Refresh status' })).toBeVisible()
+  await expect(actions.getByRole('button', { name: /Pay \$|Resume checkout/ })).toHaveCount(0)
+})

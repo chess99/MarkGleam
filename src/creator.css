@@ -203,10 +203,6 @@
 .active-plan {
   margin: auto 0 14px;
 }
-.wechat-code {
-  display: grid;
-  justify-items: center;
-}
 .pricing-faq {
   margin: 32px auto;
   max-width: 820px;
@@ -663,12 +659,10 @@
 /* 支付与售后 */
 .payment-actions,
 .payment-actions code,
-.wechat-code,
-.delete-check {
+.account-panel .otp-form {
   overflow-wrap: anywhere;
 }
-.payment-actions .change-order,
-.wechat-code .change-order {
+.payment-actions .change-order {
   background: none;
   border: 0;
   color: var(--control-ink);
@@ -677,19 +671,12 @@
   cursor: pointer;
   min-height: 32px;
 }
-.wechat-code {
-  gap: 12px;
-  text-align: center;
-}
-.wechat-code .asset-button {
-  max-width: 245px;
-}
-.delete-check p {
+.account-panel .otp-form p {
   font-size: 14px;
   line-height: 1.65;
   margin: 0;
 }
-.delete-check .danger:disabled {
+.account-panel .otp-form .danger:disabled {
   opacity: 0.5;
 }
 .pricing-card a.refund-note {
@@ -923,7 +910,7 @@
   line-height: 1.65;
 }
 .brand-fields small,
-.delete-check small {
+.account-panel .otp-form small {
   line-height: 1.6;
 }
 .preview-pane .pane-header:has(.end-preview) .preview-meta {
@@ -961,3 +948,66 @@
 .promo-offer summary {cursor:pointer}
 .promo-offer form {display:flex;gap:8px;margin:10px 0}
 .promo-offer input {min-width:0;flex:1;padding:8px 10px;background:var(--panel);color:var(--ink);border-radius:8px;border:1px solid var(--line)}
+
+.account-link, .pricing-faq a {
+  color: var(--success-ink);
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+.account-link {
+  text-align: center;
+}
+.statusbar .powered-by,
+.pricing-faq .powered-by,
+.policy-page .powered-by {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--button-ink);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.statusbar .powered-by:hover,
+.pricing-faq .powered-by:hover,
+.policy-page .powered-by:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account-panel .otp-form p, .payment-actions code, .order-detail code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.payment-actions .primary-button {
+  text-align: center;
+}
+
+.account-panel > strong, .account-panel > span {
+  overflow-wrap: anywhere;
+}
+.account-panel .order-detail code {
+  font-size: 12px;
+}
+.account-panel a, .login-modal-copy a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+.login-modal-copy .account-link {
+  justify-content: center;
+}
+.account-panel .danger {
+  color: var(--danger);
+}
+@media (max-width: 520px) {
+  .account-panel {
+    gap: 10px;
+  }
+  .account-panel a {
+    min-height: 36px;
+  }
+  .otp-form input {
+    font-size: 16px;
+  }
+}

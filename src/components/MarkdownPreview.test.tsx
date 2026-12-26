@@ -14,7 +14,7 @@ const mermaidLifecycle = vi.hoisted(() => ({
   unmounts: 0,
 }))
 const accountMock = vi.hoisted(() => ({
-  membership: null as null | { plan: 'pro' },
+  pro: false,
 }))
 
 vi.mock('./MermaidBlock', () => ({
@@ -34,7 +34,7 @@ describe('MarkdownPreview', () => {
   beforeEach(() => {
     mermaidLifecycle.mounts = 0
     mermaidLifecycle.unmounts = 0
-    accountMock.membership = null
+    accountMock.pro = false
     useAppStore.setState({
       markdown:
         '# Hello\n\n**strong** and $E = mc^2$\n\n| A | B |\n| - | - |\n| 1 | 2 |',
@@ -73,7 +73,7 @@ describe('MarkdownPreview', () => {
   })
 
   it('removes the signature and reserved gap after clean export is claimed', () => {
-    accountMock.membership = { plan: 'pro' }
+    accountMock.pro = true
     useAppStore.getState().setRemoveWatermark(true)
     const surfaceRef = createRef<HTMLDivElement>()
 

@@ -1,15 +1,13 @@
+import { PoweredBy } from '../../saas/src/ui/PoweredBy'
+import { PRODUCT } from '../config/product'
 import policy from '../data/policies.json'
-import { pricingPath } from '../config/pricing'
+import { pagePath, pricingPath } from '../config/pricing'
 import { localize } from '../lib/copy'
 import type { Locale } from '../types'
 import { BrandMark } from './BrandMark'
 import { LanguageSelect } from './LanguageSelect'
 
 type Policy = (typeof policy.pages)[number]
-function pagePath(page: Policy, locale: Locale) {
-  return locale === 'zh-CN' ? page.path : locale === 'en' ? page.enPath : page.jaPath
-}
-
 export function PolicyLinks({ locale }: { locale: Locale }) {
   return (
     <nav className="policy-links">
@@ -18,7 +16,7 @@ export function PolicyLinks({ locale }: { locale: Locale }) {
           {page.title[locale]}
         </a>
       ))}
-      <a href={'mailto:' + policy.email}>{policy.email}</a>
+      <a href={'mailto:' + PRODUCT.supportEmail}>{PRODUCT.supportEmail}</a>
       <a href="https://cearl.cc/">{localize(locale)('开发者', 'Built by', '開発者')} · Cearl</a>
     </nav>
   )
@@ -51,6 +49,7 @@ export function PolicyPage({ page, locale }: { page: Policy; locale: Locale }) {
         ))}
         <h2>{l('联系我们', 'Contact', 'お問い合わせ')}</h2>
         <PolicyLinks locale={locale} />
+        <PoweredBy className="powered-by" />
       </article>
     </main>
   )

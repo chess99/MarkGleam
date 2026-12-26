@@ -8,14 +8,7 @@ const exportMock = vi.hoisted(() => vi.fn())
 const printMock = vi.hoisted(() => vi.fn())
 const accountMock = vi.hoisted(() => ({
   user: { id: 'u1', name: 'Test', email: 'test@example.com' },
-  membership: null as null | {
-    plan: 'pro'
-    grantType: string
-    campaignId: string
-    source: string
-    startsAt: number
-    expiresAt: number
-  },
+  pro: false,
   loading: false,
   refresh: vi.fn(),
 }))
@@ -41,7 +34,7 @@ describe('ExportDialog', () => {
   beforeEach(() => {
     exportMock.mockReset()
     printMock.mockReset()
-    accountMock.membership = null
+    accountMock.pro = false
     useAppStore.setState({
       markdown: '# Retry export',
       locale: 'en',
@@ -88,14 +81,7 @@ describe('ExportDialog', () => {
     })
     const onToast = vi.fn()
 
-    accountMock.membership = {
-      plan: 'pro',
-      grantType: 'promotion',
-      campaignId: 'early_access_v1',
-      source: 'export',
-      startsAt: Date.now(),
-      expiresAt: Date.now() + 365 * 86400000,
-    }
+    accountMock.pro = true
 
     render(
       <ExportDialog

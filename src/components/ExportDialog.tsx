@@ -55,7 +55,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
   const locale = useAppStore((state) => state.locale)
   const markdown = useAppStore((state) => state.markdown)
   const config = useAppStore((state) => state.export)
-  const { membership, loading } = useAccount()
+  const { pro, loading } = useAccount()
   const preview = useStylePreview(previewActive)
   const signature = useAppStore((s) => s.signature)
   const updateExport = useAppStore((state) => state.updateExport)
@@ -67,14 +67,14 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
   const [preservePrintBackground, setPreservePrintBackground] = useState(false)
   const [completedFingerprint, setCompletedFingerprint] = useState<string>()
   const cleanExportEnabled =
-    membership?.plan === 'pro' &&
+    pro &&
     (config.removeWatermark || emptyPersonalSignature(signature))
   const effectiveConfig = {
     ...config,
     removeWatermark: cleanExportEnabled,
-    pdfCover: membership?.plan === 'pro' && config.pdfCover,
+    pdfCover: pro && config.pdfCover,
     pdfHeaderStyle:
-      membership?.plan === 'pro' ? config.pdfHeaderStyle : undefined,
+      pro ? config.pdfHeaderStyle : undefined,
   }
   const exportFingerprint = JSON.stringify([
     effectiveConfig,
@@ -192,7 +192,7 @@ export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
     ? Math.round((progress.completed / Math.max(1, progress.total)) * 100)
     : 0
 
-  if (preview && membership?.plan !== 'pro')
+  if (preview && !pro)
     return <ProDialog preview onClose={onClose} />
   return (
     <Modal

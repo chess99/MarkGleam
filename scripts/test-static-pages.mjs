@@ -1,3 +1,4 @@
+import product from '../saas/src/product.json' with { type: 'json' }
 import policy from '../src/data/policies.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { access, readFile } from 'node:fs/promises'
@@ -28,7 +29,7 @@ const toolManifest = baseManifest.map((page) => {
     schemaFeatures: { ...page.schemaFeatures, ja: japanese.schemaFeatures },
   }
 })
-import { pricingPage } from './pricing.mjs'
+import { pricingPage, priceFor } from './pricing.mjs'
 const manifest = [...toolManifest, pricingPage]
 const locales = ['zh-CN', 'en', 'ja']
 const localeConfig = {
@@ -137,7 +138,8 @@ for (const page of manifest) {
     assert.equal(h1[1], escapeHtml(expectedH1), `${path}: wrong H1`)
     assert.ok(html.includes(escapeHtml(page.intro[locale])), `${path}: intro absent from raw HTML`)
     assert.ok(html.includes(escapeHtml(page.limitations[locale])), `${path}: limitation absent from raw HTML`)
-    assert.ok(html.includes(escapeHtml(page.sample[locale])), `${path}: sample absent from raw HTML`)
+    const source = page.id === 'pricing' ? html.replace(/<span data-current-price>([^<]+)<\/span>/,'$1') : html
+    assert.ok(source.includes(escapeHtml(page.sample[locale])), `${path}: sample absent from raw HTML`)
     assert.ok(html.includes('href="/favicon.svg"'), `${path}: favicon must be root absolute`)
     assert.ok(
       !/\b(?:src|href)="\.\.?\//.test(html),
@@ -167,14 +169,15 @@ for (const page of manifest) {
     assert.equal(app.inLanguage, language, `${path}: schema language mismatch`)
     assert.deepEqual(app.featureList, page.schemaFeatures[locale], `${path}: schema features mismatch`)
     if (page.id === 'pricing') {
-      assert.deepEqual(app.offers.map((offer) => offer.price), ['15'], `${path}: pricing offers mismatch`)
+      assert.deepEqual(app.offers.map((offer) => offer.price), [String(priceFor().amount/100)], `${path}: pricing offers mismatch`)
       assert.equal(app.offers[0].priceCurrency, 'USD')
+      assert.ok(html.includes('<span data-current-price> · USD '), path)
     }
 
     const localReferences = [
       ...html.matchAll(/\b(?:src|href)="(\/[^"?#]*)(?:[?#][^"]*)?"/g),
     ].map((match) => match[1])
-    assert.ok(localReferences.some((reference) => reference.startsWith('/assets/')), `${path}: assets are not root absolute`)
+    assert.ok(localReferences.some((reference) => reference.startsWith('/editor-assets/')), `${path}: assets are not root absolute`)
     for (const reference of localReferences) {
       const referencedFile = reference.endsWith('/')
         ? outputFile(reference)
@@ -193,7 +196,7 @@ for (const page of policy.pages) {
     for (const [heading, body] of page.sections[locale]) {
       assert.ok(html.includes(escapeHtml(heading)) && html.includes(escapeHtml(body)))
     }
-    assert.ok(html.includes('mailto:' + policy.email))
+    assert.ok(html.includes('mailto:' + product.supportEmail))
     assert.ok(!html.includes('"@type":"WebApplication"'))
     allPaths.add(path)
   }
