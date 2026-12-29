@@ -64,7 +64,7 @@ export async function browserState(store: RelationalDb, deployment: Settings, re
     site, ...(full && { product: { ...product, brand: site.brand, brandZh: site.brandZh } }),
     ...browserView(s, env, user, route, requestLanguage(req)),
     ...(account && {account}), permissions: permissions(s, user),
-    ...(enabled('agents') && { agents: s.agents.filter(v => v.userId === user?.id).map(publicAgent) }),
+    ...(enabled('agents') && user?.role === 'admin' && { agents: s.agents.filter(v => v.userId === user.id).map(publicAgent) }),
     ...((full || adminPage) && user?.role === 'admin' && {
       admin: {
         ...(user.verified && (sandbox(env) || url.protocol === 'https:') && { listPageSize: presentation.listPageSize }),

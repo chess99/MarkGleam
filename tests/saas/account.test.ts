@@ -1,8 +1,10 @@
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
+import { sql } from 'drizzle-orm'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createApi } from '../../saas/src/platform/api.ts'
 import { sqliteStore } from '../../saas/src/platform/local.ts'
+import { sha } from '../../saas/src/platform/model.ts'
 import { authReturn, appReturn } from '../../saas/src/auth-return.ts'
 import { d1Schema } from '../../saas/src/platform/db/bootstrap.ts'
 import { readFile, readdir } from 'node:fs/promises'
@@ -67,7 +69,7 @@ test('按顺序应用 D1 迁移后与当前空库的登记、表、列、索引�
   }
 })
 
-test('兑换、撤销、删除身份、旧会话与重新注册均由账户服务裁决', async (t) => {
+async function sandboxAccounts(t: TestContext) {
   const db = await sqliteStore(':memory:', 'sandbox', 'migrate')
   t.after(() => db.close())
   const origin = 'http://127.0.0.1:9876'
@@ -103,6 +105,47 @@ test('兑换、撤销、删除身份、旧会话与重新注册均由账户服�
   const member = { name: 'Member', email: 'member@example.invalid', password: randomUUID() }
   const admin = { ...member, email: 'owner@example.invalid' }
   await owner('auth/register', admin)
+  return { db, api, origin, owner, user, member, admin }
+}
+
+test('只有管理员能签发和使用访问令牌，普通账户的旧令牌和待审批请求失效', async (t) => {
+  const { db, api, origin, owner, user, member } = await sandboxAccounts(t)
+  const { id } = (await user('auth/register', member)).user
+  const input = { name: 'Orders', scopes: ['my.orders'] }
+  await user('actions/agent.create', input, 403)
+  await user('actions/my.agents', {}, 403)
+  assert.ok(!(await user('operations')).some((op: { name: string }) => op.name === 'my.agents'))
+
+  const operations = (token: string) => api(new Request(origin + '/api/operations', {
+    headers: { authorization: 'Bearer ' + token },
+  }))
+  const key = await owner('actions/agent.create', input)
+  assert.equal((await owner('actions/my.agents', {})).items[0].id, key.id)
+  assert.equal((await operations(key.token)).status, 200)
+  await user('actions/agent.revoke', { id: key.id }, 403)
+  await owner('actions/agent.revoke', { id: key.id })
+  assert.equal((await operations(key.token)).status, 401)
+
+  // 模拟升级前已签发、尚未过期的个人令牌和已提交的请求。
+  const legacy = randomUUID(), agentId = randomUUID(), approvalId = randomUUID()
+  const now = Date.now()
+  await db.atomic([
+    { expected: 1, query: sql`INSERT INTO agent_tokens
+      (id,workspace_id,user_id,name,digest,scopes_json,created_at,expires_at)
+      SELECT ${agentId},id,${id},'Legacy',${await sha(legacy)},'["my.orders","billing.checkout"]',${now},${now + 60000}
+      FROM workspaces WHERE owner_user_id=${id} AND kind='personal'` },
+    { expected: 1, query: sql`INSERT INTO approvals
+      (id,workspace_id,user_id,agent_id,operation,input_json,status,created_at)
+      SELECT ${approvalId},workspace_id,user_id,id,'billing.checkout',${JSON.stringify({ planId: product.lifetime.id })},'pending',${now}
+      FROM agent_tokens WHERE id=${agentId}` },
+  ])
+  assert.equal((await operations(legacy)).status, 401)
+  assert.equal((await user('session?page=/zh/settings/api-keys')).agents, undefined)
+  await owner('actions/approval.decide', { id: approvalId, approve: true }, 403)
+})
+
+test('兑换、撤销、删除身份、旧会话与重新注册均由账户服务裁决', async (t) => {
+  const { owner, user, member, admin } = await sandboxAccounts(t)
   await owner('auth/delete', { email: admin.email }, 409)
   const account = (await user('auth/register', member)).user
   const params = { planId: product.lifetime.id, memberDays: 7, days: 3, limit: 1 }

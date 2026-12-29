@@ -49,6 +49,12 @@ export async function pageLoader({ location, params, abortController }: PageCont
   return { ...page, state: session, missing }
 }
 
+export async function adminPageLoader(context: PageContext) {
+  const page = await pageLoader(context)
+  if (page.state.user?.role !== 'admin') page.missing = true
+  return page
+}
+
 export async function requireAccount(context: PageContext) {
   const accountPage = await pageLoader(context)
   const { missing, state, info } = accountPage
@@ -77,7 +83,7 @@ export function routeHead(data?: RouteData) {
   const { info, schema } = data
   if (data.missing) return {
     meta: [
-      { title: missingPage(info.route).title + ' · ' + data.state.site.brand },
+      { title: missingPage(localized(info.route, info.zh)).title + ' · ' + data.state.site.brand },
       { name: 'robots', content: 'noindex,follow' },
     ],
   }

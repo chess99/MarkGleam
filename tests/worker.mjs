@@ -167,6 +167,10 @@ async function verifyPurchase(t, rejected) {
   assert.ok(!sitemap.includes('/compress'))
   for (const [path, heading] of [
     ['/compress', '这个页面不存在'],
+    ['/settings/api-keys', 'Page not found'],
+    ['/zh/settings/api-keys', '这个页面不存在'],
+    ['/api-explorer', 'Page not found'],
+    ['/zh/api-explorer', '这个页面不存在'],
     ['/en/missing/', 'Page not found'],
     ['/ja/missing/', 'ページが見つかりません'],
   ]) {

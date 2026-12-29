@@ -71,7 +71,7 @@ export default {
     },
   },
   async workspace(q, { id, workspace, needs, platform }) {
-    if (!platform || !needs('/settings/api-keys')) return
+    if (!platform || !needs('/settings/api-keys') || !q.s.users.some(u => u.id === id && u.role === 'admin')) return
     q.s.agents = await q.repo.list('agentTokens', sql`WHERE workspace_id=${workspace} AND user_id=${id}
       ORDER BY created_at DESC, id DESC LIMIT ${historySize}`, sql`id,user_id,name,scopes_json,expires_at,created_at,revoked_at`)
   },

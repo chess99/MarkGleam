@@ -18,7 +18,9 @@ export function SettingsLayout({children, title, action}: {children: ReactNode; 
     ['/settings/security', t('登录与安全','Security'), ShieldCheck],
     ['/settings/inbox', t('通知', 'Inbox'), Bell],
   ]
-  const business = uiModules.flatMap(module => module.account ?? [])
+  const business = uiModules
+    .filter(module => module.feature !== 'agents' || user?.role === 'admin')
+    .flatMap(module => module.account ?? [])
     .sort(([a],[b]) => a-b)
     .map(([,href,zh,en,icon]): Item => [href,t(zh,en),icon])
   const admin: Item[] = user?.role === 'admin' || permissions?.length

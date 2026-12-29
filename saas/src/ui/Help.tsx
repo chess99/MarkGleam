@@ -14,7 +14,7 @@ import { Input } from '../components/ui/input'
 export function Help() {
   const {
     t,
-    state: { sandbox, data, site, accountMail },
+    state: { sandbox, data, site, accountMail, user },
   } = useUi()
   const [query, search] = useState(''),
     [active, select] = useState('')
@@ -131,7 +131,7 @@ export function Help() {
     {
       name: t('账户授权与 API', 'API and access'),
       path: '/api-explorer',
-      enabled: enabled('agents'),
+      enabled: enabled('agents') && user?.role === 'admin',
       questions: [
         [
           t('如何创建 API 令牌？', 'How do I create an API key?'),
