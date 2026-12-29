@@ -49,7 +49,12 @@ test('按顺序应用 D1 迁移后与当前空库的登记、表、列、索引�
       .all(),
   })
   try {
-    for (const name of migrations) deployed.exec(await readFile(new URL(name, root), 'utf8'))
+    for (const name of migrations) {
+      const sql = await readFile(new URL(name, root), 'utf8')
+      // 本机 SQLite 允许读所有表的索引，远程 D1 禁止对内部表执行 pragma_index_list。
+      assert.doesNotMatch(sql, /FROM\s+sqlite_schema\s+(?:AS\s+)?\w+\s+JOIN\s+pragma_index_list\b/i)
+      deployed.exec(sql)
+    }
     fresh.exec(d1Schema('production'))
     assert.deepEqual(describe(deployed), describe(fresh))
     assert.equal(

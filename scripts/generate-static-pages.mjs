@@ -184,6 +184,9 @@ const renderStaticBody = (page, locale, content) => {
           <article class="app-bootstrap__copy">
             <h1>${escapeHtml(content.h1)}</h1>
             <p>${escapeHtml(content.intro)}</p>
+            ${page.id === 'pricing' ? `<p data-sales-paused hidden>${escapeHtml(page.salesPaused[locale])}</p>
+            <ul>${content.schemaFeatures.map((feature) => `<li>${escapeHtml(feature)}</li>`).join('')}</ul>
+            <a href="mailto:${product.supportEmail}">${product.supportEmail}</a>` : ''}
             <section aria-labelledby="static-steps">
               <h2 id="static-steps">${escapeHtml(config.stepsTitle)}</h2>
               <ol>${content.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>

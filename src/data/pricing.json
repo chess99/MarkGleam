@@ -20,6 +20,11 @@
     "en": "Unlimited exports for free. Pay once for PRO and keep it for life.",
     "ja": "無料版も書き出し回数は無制限。PRO は一度の購入で、更新料はかかりません。"
   },
+  "salesPaused": {
+    "zh-CN": "PRO 暂停销售，免费版可正常使用。",
+    "en": "Sales are paused. You can still use the free editor.",
+    "ja": "現在 PRO の販売を休止しています。無料版は引き続きご利用いただけます。"
+  },
   "steps": {
     "zh-CN": ["登录要开通的账号", "确认币种和价格并付款", "回到编辑器，选择署名或保存预设"],
     "en": [

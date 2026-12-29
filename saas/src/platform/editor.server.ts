@@ -33,14 +33,21 @@ export async function editorPage(request: AssetRequest) {
       const r = await handle(new Request(new URL('/api/access', url)))
       if (!r.ok) throw Error('Catalog unavailable')
       const { plan, salesPaused } = (await r.json()) as AccessSnapshot
-      return plan && !salesPaused ? plan.price : null
+      return plan ? { price: plan.price, salesPaused } : null
     })
     .catch(() => null)
+  // 暂停新购时仍需展示目录报价。商品下架或读取失败时不使用构建时的旧价格。
   const html = (await response.text())
+    .replace(/<p data-sales-paused hidden>([^<]*)<\/p>/, (_, message) =>
+      quote?.salesPaused ? '<p data-sales-paused>' + message + '</p>' : '',
+    )
+    .replace(/<section aria-labelledby="static-steps">[\s\S]*?<\/section>/, section =>
+      quote && !quote.salesPaused ? section : '',
+    )
     .replace(/<span data-current-price>[^<]*<\/span>/, () =>
       quote
         ? '<span data-current-price> · USD $' +
-          (quote / 100).toFixed(quote % 100 === 0 ? 0 : 2) +
+          (quote.price / 100).toFixed(quote.price % 100 === 0 ? 0 : 2) +
           '</span>'
         : '',
     )
@@ -48,8 +55,10 @@ export async function editorPage(request: AssetRequest) {
       const schema = JSON.parse(raw)
       for (const item of schema['@graph'])
         if (item['@type'] === 'WebApplication') {
-          if (quote) item.offers[0].price = String(quote / 100)
-          else delete item.offers
+          if (quote) {
+            item.offers[0].price = String(quote.price / 100)
+            if (quote.salesPaused) item.offers[0].availability = 'https://schema.org/OutOfStock'
+          } else delete item.offers
         }
       return open + JSON.stringify(schema).replaceAll('<', '\\u003c') + close
     })

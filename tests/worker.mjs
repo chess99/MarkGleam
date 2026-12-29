@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bootstrapD1 } from '../saas/src/platform/db/bootstrap.ts'
 import product from '../saas/src/product.json' with { type: 'json' }
+import pricing from '../src/data/pricing.json' with { type: 'json' }
 import { openWorker } from './worker-runtime.mjs'
 
 const origin = 'https://markgleam.example.invalid'
@@ -243,6 +244,8 @@ async function verifyPurchase(t, rejected) {
     const html = await r.text()
     assert.ok(html.includes('USD $17.25'), path)
     assert.ok(html.includes('"price":"17.25"'), path)
+    assert.doesNotMatch(html, /data-sales-paused|OutOfStock/)
+    assert.match(html, /id="static-steps"/)
   }
   await changePrice(amount)
   assert.equal(account.plan.cnyPrice, undefined)
@@ -291,7 +294,19 @@ async function verifyPurchase(t, rejected) {
   await open(true)
   const stopped = await buyer('access')
   assert.equal(stopped.user.id, account.user.id)
+  assert.equal(stopped.salesPaused, true)
   assert.deepEqual(stopped.checkouts, [])
+  for (const [locale, path] of [['zh-CN', '/pricing/'], ['en', '/en/pricing/'], ['ja', '/ja/pricing/']]) {
+    const html = await (await mf.dispatchFetch(origin + path)).text()
+    assert.ok(html.includes('USD $' + stopped.plan.price / 100), path)
+    assert.ok(html.includes('<p data-sales-paused>' + pricing.salesPaused[locale] + '</p>'), path)
+    assert.ok(html.includes('mailto:' + product.supportEmail), path)
+    assert.doesNotMatch(html, /id="static-steps"/)
+    const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph']
+    const [offer] = graph.find((item) => item['@type'] === 'WebApplication').offers
+    assert.equal(offer.price, String(stopped.plan.price / 100))
+    assert.equal(offer.availability, 'https://schema.org/OutOfStock')
+  }
   await buyer('actions/billing.checkout', quote, 409)
   await admin('payments/status', { orderId }, 404)
   assert.equal((await buyer('payments/status', { orderId })).status, 'paid')

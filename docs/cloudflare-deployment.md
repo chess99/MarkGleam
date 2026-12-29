@@ -40,7 +40,7 @@ npx wrangler d1 migrations list DB --local --persist-to .data/migration-test --c
 | `EMAIL_REPLY_TO` | 默认使用 `support@markgleam.com`。Resend 发信人使用 `MarkGleam <noreply@markgleam.com>` |
 | `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | Google 登录，回调 `/api/identity/callback/google` |
 | `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` | GitHub 登录，回调 `/api/identity/callback/github` |
-| `TENON_SALES_PAUSED` | 停止新订单，继续显示原权益并处理已发起的交易和退款 |
+| `TENON_SALES_PAUSED` | 设为 `true` 时停止新购，继续展示已上架商品的价格、PRO 预览和原有权益。已发起的交易和退款仍可处理 |
 | `PAYMENT_TEST_MODE` | Creem 测试环境为 `true`，正式收款为 `false`。两套环境分别使用独立的数据库、商品、密钥和回调地址 |
 | `CREEM_API_KEY`、`CREEM_WEBHOOK_SECRET` | 存入 Worker Secrets，二者须来自同一商户环境 |
 | `CREEM_PRODUCTS` | JSON 字符串，例如 `{"pro-lifetime":"prod_实际编号"}`，商品编号须与当前环境对应 |
@@ -54,6 +54,8 @@ OAuth 在服务商后台登记完整 HTTPS 回调地址。验证码五分钟有�
 ## 3. 价格、结账与售后
 
 [产品配置](../saas/src/product.json) 指定买断商品 `pro-lifetime`，三个语言版本共用 USD 15 首发价、USD 29 参考价。价格单位为美分。初始化后，在后台「商品」中改价或下架，已有待付单按原金额续付。不要修改本地商品编号。促销码在定价页先核价再下单，会员兑换码在「账户 → 兑换码」领取。
+
+正式站首次上线供审核时，保持商品上架、公开注册、`TENON_SALES_PAUSED=true`，不填测试商户凭据。核对 `/api/access` 返回正式模式、公开注册、停售、空的 `checkouts` 和正确的美元报价。检查三语定价页在启用和禁用脚本时都显示价格与停售说明，结构化数据标为 `OutOfStock`。同时检查服务条款、隐私政策、退款政策与客服邮箱。以下开售步骤需要单独授权。
 
 1. 在 Creem 建立一次性 USD 商品，启用动态价格，关闭商户端额外折扣。仅 Creem 可创建正式收银台。不要配置 `CNY_PRICES` 或直连收款凭据。
 2. Webhook 地址为 `https://markgleam.com/api/payments/creem/webhook`，订阅 `checkout.completed` 和 `refund.created`，原样转发请求正文与 `creem-signature`。在预发布地址使用独立测试商户配置。先核对发信、授权和回调，再在预发布站开放测试下单。

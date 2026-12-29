@@ -1,6 +1,7 @@
 import { Check, RefreshCw } from 'lucide-react'
 import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { homePath } from '../config/pricing'
+import pricing from '../data/pricing.json'
 import { formatMembershipDate, RequestError } from '../lib/account'
 import {
   cancelCheckout,
@@ -270,7 +271,7 @@ export function Payment({ locale }: { locale: Locale }) {
       {confirming ? (
         <a href={'mailto:' + PRODUCT.supportEmail}>{PRODUCT.supportEmail}</a>
       ) : paused ? (
-        <p>{l('暂时停止销售', 'Sales are paused', '現在販売を停止しています')}</p>
+        <p role="status">{pricing.salesPaused[locale]}</p>
       ) : !channel ? (
         <p>
           {l(
