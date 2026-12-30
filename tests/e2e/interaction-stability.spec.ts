@@ -90,7 +90,9 @@ test('等待账号时导出按钮保留键盘顺序，确认账号前不会开�
   const action = page.locator('.export-now')
   try {
     await page.goto('/')
-    await page.locator('.top-export').press('Enter')
+    const openExport = page.locator('.top-export')
+    await expect(openExport).toBeEnabled()
+    await openExport.press('Enter')
     await page.getByRole('dialog').getByRole('button', { name: '关闭' }).press('Shift+Tab')
     await expect(action).toBeFocused()
     await expect(action).toBeDisabled()

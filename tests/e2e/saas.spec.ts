@@ -26,7 +26,10 @@ test('邮箱验证、沙盒买断、账户账单与编辑器跨页共享会话',
   request,
   baseURL,
   context,
+  browserName,
 }) => {
+  // WebKit 上整条流程还要完成跨设备预设恢复、WebP 导出和双标签页退出。
+  if (browserName === 'webkit') test.setTimeout(70_000)
   const issued = await request.post('/api/auth/register', {
     headers: { origin: baseURL! },
     data: { email: randomUUID() + '@example.invalid', name: 'Operator', password: randomUUID() },
