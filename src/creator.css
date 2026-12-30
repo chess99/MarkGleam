@@ -268,6 +268,7 @@
 }
 .invitation-field input,
 .otp-form input,
+.promo-offer input,
 .brand-fields input:not([type='file'], [type='checkbox']),
 .brand-fields select,
 .preset-manager form input {
@@ -910,6 +911,7 @@
   }
   .otp-form input,
   .invitation-field input,
+  .promo-offer input,
   .brand-fields input,
   .preset-manager form input {
     font-size: 16px;
@@ -1332,10 +1334,24 @@
 .account-panel .account-links a:hover {
   background: var(--panel-soft);
 }
-.promo-offer {color:var(--muted);font-size:13px}
-.promo-offer summary {cursor:pointer}
-.promo-offer form {display:flex;gap:8px;margin:10px 0}
-.promo-offer input {min-width:0;flex:1;padding:8px 10px;background:var(--panel);color:var(--ink);border-radius:8px;border:1px solid var(--line)}
+.promo-offer {
+  color: var(--control-ink);
+  font-size: 13px;
+}
+.promo-offer summary {
+  cursor: pointer;
+}
+.promo-offer form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin: 10px 0;
+}
+.promo-offer .asset-button {
+  padding: 0 16px;
+  border-style: solid;
+  font-weight: 600;
+}
 
 .account-link, .pricing-faq a {
   color: var(--success-ink);

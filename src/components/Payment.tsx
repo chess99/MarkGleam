@@ -253,13 +253,16 @@ export function Payment({ locale }: { locale: Locale }) {
               value={promoCode}
               disabled={busy}
               aria-label={l('优惠码', 'Promo code', 'コード')}
+              placeholder={l('输入优惠码', 'Enter promo code', 'コードを入力')}
+              autoComplete="off"
+              spellCheck={false}
               onChange={(e) => {
                 setPromoCode(e.target.value)
                 setPromo(undefined)
                 setError('')
               }}
             />
-            <button className="asset-button" disabled={busy}>
+            <button className="asset-button" disabled={busy || !promoCode.trim()}>
               {l('应用', 'Apply', '適用')}
             </button>
           </form>

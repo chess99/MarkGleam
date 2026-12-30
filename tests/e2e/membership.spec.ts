@@ -112,6 +112,28 @@ for (const [locale, amount, currency, home] of [
     await expect(page.locator('input[type=email]')).toBeVisible()
     await expect(page.getByRole('dialog')).not.toContainText(/领取|claim/i)
   })
+  test('优惠码输入框在桌面和窄屏都占据主要空间 ' + home, async ({ page }) => {
+    await mock(page, 'free')
+    await page.goto(locale + '/pricing/')
+    const offer = page.locator('.promo-offer')
+    await offer.locator('summary').click()
+    const code = offer.getByRole('textbox')
+    const apply = offer.getByRole('button')
+    const form = offer.locator('form')
+    await expect(apply).toBeDisabled()
+    await code.fill('SAVE20')
+    await expect(apply).toBeEnabled()
+    for (const width of [1440, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      await form.scrollIntoViewIfNeeded()
+      await expect(code).toBeInViewport()
+      await expect(apply).toBeInViewport()
+      expect(await code.evaluate(el => el.clientWidth)).toBeGreaterThan(
+        (await form.evaluate(el => el.clientWidth)) / 2,
+      )
+      expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+  })
 }
 test('mobile header exposes PRO and pricing keeps dark appearance', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 })
