@@ -84,16 +84,16 @@ export const actions = [
         sourceId: rights.grantId, reason: message('ledger.revoke') })
       let removedMs = 0
       const member = entitlement
-      if (member && member.startsAt !== undefined && member.expiresAt > now) {
+      if (member && member.startsAt !== undefined && member.expiresAt !== undefined && member.expiresAt > now) {
         let edge = member.expiresAt
         member.expiresAt = Math.max(member.startsAt, now)
         removedMs = edge - member.expiresAt
         // 只平移紧接在后且仍留有时长的同方案会员段，保留后来独立赠送或兑换的完整天数。
         const later = (s.memberships ?? []).filter(m => m.userId === claim.userId && m.id !== member.id &&
-          m.planId === member.planId && m.startsAt !== undefined && m.expiresAt > m.startsAt)
+          m.planId === member.planId && m.startsAt !== undefined && m.expiresAt !== undefined && m.expiresAt > m.startsAt)
           .sort((a, b) => a.startsAt! - b.startsAt!)
         for (const row of later) {
-          if (row.startsAt !== edge) continue
+          if (row.startsAt !== edge || row.expiresAt === undefined) continue
           edge = row.expiresAt
           row.startsAt -= removedMs
           row.expiresAt -= removedMs

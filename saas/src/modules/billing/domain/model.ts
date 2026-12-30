@@ -71,8 +71,11 @@ type Entry = Owned & {
   sourceId: string
 }
 type Membership = Owned & {
-  planId: string; name: string; credits: number; expiresAt: number; startsAt?: number; source: "gift" | "code"
-}
+  planId: string; name: string
+} & (
+  | { source: "gift" | "code"; credits: number; startsAt?: number; expiresAt: number }
+  | { source: "gift"; credits: 0; startsAt: number; expiresAt?: undefined }
+)
 
 export type BillingState = {
   // 写事务只加载当前工作区的账本合计，当次流水在此基础上累加。

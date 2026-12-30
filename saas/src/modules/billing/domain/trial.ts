@@ -1,12 +1,12 @@
 import { failure, message } from '../../../contracts/messages.ts'
-import { checkPlanApproval, membershipPlan } from "./catalog.ts"
+import { checkPlanApproval, membership, membershipPlan } from "./catalog.ts"
 import { grant } from "./credits.ts"
 import { check, day, log, owned, requireItem, type DomainState } from "../../../domain/model.ts"
 import { int, operation, str } from "../../../domain/operation.ts"
 
 function noOverlap(s: DomainState, userId: string, now: number, except?: string) {
   check(!s.subscriptions.some(v => v.userId === userId && v.expiresAt > now) &&
-    !s.memberships?.some(v => v.userId === userId && v.expiresAt > now), failure('error.trial.alreadyMember'), 409)
+    membership(s, userId, now)?.status !== 'active', failure('error.trial.alreadyMember'), 409)
   check(!s.trials?.some(v => v.userId === userId && v.id !== except &&
     (v.status === 'invited' && v.inviteUntil > now || v.status === 'active' && v.expiresAt! > now)), failure('error.trial.active'), 409)
 }

@@ -1,7 +1,31 @@
 import type { Extension } from '../../platform/db/migrations.ts'
 
 export default {
-  module: 'billing', version: 1, name: '商品与积分',
+  module: 'billing', version: 2, name: '商品与积分',
+  upgrades: [{
+    module: 'billing', to: 2,
+    before: { memberships: ['id','workspace_id','user_id','plan_id','name','credits','expires_at','starts_at','source','created_at'] },
+    sql: [{
+      // SQLite 不能直接移除 NOT NULL。原样复制历史时间段，包括已撤销的兑换。
+      sqlite: [
+        `CREATE TABLE memberships_v2 (
+          id text NOT NULL PRIMARY KEY, workspace_id text NOT NULL REFERENCES workspaces(id),
+          user_id text NOT NULL REFERENCES users(id), plan_id text NOT NULL REFERENCES plans(id),
+          name text NOT NULL, credits integer NOT NULL, expires_at integer, starts_at integer,
+          source text NOT NULL, created_at integer NOT NULL,
+          CONSTRAINT membership_lifetime_gift CHECK (expires_at IS NOT NULL OR (source='gift' AND credits=0 AND starts_at IS NOT NULL AND starts_at=created_at))
+        )`,
+        `INSERT INTO memberships_v2 SELECT id,workspace_id,user_id,plan_id,name,credits,expires_at,starts_at,source,created_at FROM memberships`,
+        'DROP TABLE memberships',
+        'ALTER TABLE memberships_v2 RENAME TO memberships',
+        'CREATE INDEX IF NOT EXISTS "memberships_workspace_created" ON "memberships"("workspace_id", "created_at")',
+      ],
+      postgres: [
+        'ALTER TABLE memberships ALTER COLUMN expires_at DROP NOT NULL',
+        `ALTER TABLE memberships ADD CONSTRAINT membership_lifetime_gift CHECK (expires_at IS NOT NULL OR (source='gift' AND credits=0 AND starts_at IS NOT NULL AND starts_at=created_at))`,
+      ],
+    }, 'CREATE UNIQUE INDEX IF NOT EXISTS "memberships_lifetime" ON "memberships"("workspace_id", "plan_id") WHERE expires_at IS NULL'],
+  }],
   derivedTables: ['credit_balances'],
   sqlite: {
     orders_partner_status: `CREATE INDEX IF NOT EXISTS orders_partner_status ON orders(json_extract(commission_json, '$.userId'), status)`,

@@ -18,7 +18,7 @@ export type AccessSnapshot = {
   } | null
   membership: {
     planId: string; name: string; source: 'gift' | 'code' | 'trial'
-    status: 'active' | 'expired'; expiresAt: number
+    status: 'active' | 'expired'; expiresAt: number | null
   } | null
   entitlement: 'free' | 'lifetime' | 'member' | 'trial'
   salesPaused: boolean

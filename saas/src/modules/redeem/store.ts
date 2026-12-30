@@ -2,7 +2,7 @@ import { sql, type SQL } from 'drizzle-orm'
 import type { ModuleStore } from '../../platform/module.ts'
 import type { Selection } from '../../platform/db/select.ts'
 import type { RedeemState } from './domain/model.ts'
-import { catalogPreview, plan } from '../billing/platform/db/selection.ts'
+import { catalogPreview, latestMembership, plan } from '../billing/platform/db/selection.ts'
 import { loadWallet } from '../billing/platform/db/wallet.ts'
 import { registerRedemptionWrites } from './platform/writes.ts'
 import search from './search.ts'
@@ -54,7 +54,7 @@ export default {
           d.redeemCampaignClaims = await repo.list('redeemCampaignClaims', sql`WHERE campaign_id=${campaignId} AND user_id=${id}`)
         }
         d.redeemClaims = await repo.list('redeemClaims', sql`WHERE code=${code} AND user_id=${id}`)
-        if (d.codes[0].planId) d.memberships = await repo.list('memberships', sql`WHERE user_id=${id} AND (starts_at IS NULL OR expires_at>starts_at) ORDER BY expires_at DESC, created_at DESC, id DESC LIMIT 1`)
+        if (d.codes[0].planId) await latestMembership(q, await q.space(id))
         return loadWallet(q, id)
       }
     }

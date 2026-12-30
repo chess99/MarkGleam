@@ -7,7 +7,7 @@ import { MemberFields, membershipPlans } from './AdminCommerce'
 import { Send, useUi, values } from '../../../ui/common'
 import type { UserToolProps } from '../../../ui/module'
 
-export function UserActions({ select }: UserToolProps) {
+export function UserActions({ select, target }: UserToolProps) {
   const { t, state } = useUi()
   return (
     <>
@@ -17,7 +17,7 @@ export function UserActions({ select }: UserToolProps) {
           {t('发放积分', 'Grant credits')}
         </AdminButton>
       )}
-      {membershipPlans(state.data.plans).length > 0 && <AdminButton onClick={() => select('member')}>
+      {target.accessLevel !== 'lifetime' && membershipPlans(state.data.plans).length > 0 && <AdminButton onClick={() => select('member')}>
         <Gift />
         {t('赠送会员', 'Gift membership')}
       </AdminButton>}
@@ -92,18 +92,18 @@ export function UserTools({ target, tab, select }: UserToolProps) {
     <form
       className={ui.stack}
       onSubmit={async (e) => {
-        const { planId, memberDays } = values(e)
-        if (
-          await ask(
-            product.lifetime
-              ? t('确认赠送此账户限时会员？', 'Grant temporary access to this account?')
-              : t('确认赠送会员并发放完整套餐积分？', 'Grant this membership and its full credit allowance?'),
-          )
-        )
-          void run('billing.gift', { userId: target.id, planId, memberDays: +memberDays }, done)
+        const { planId, duration, memberDays } = values(e)
+        const lifetime = duration === 'lifetime'
+        const prompt = lifetime
+          ? t(`确认向 ${target.email} 赠送永久会员？`, `Grant lifetime access to ${target.email}?`)
+          : product.lifetime
+            ? t(`确认向 ${target.email} 赠送 ${memberDays} 天会员？`, `Grant ${memberDays} days of access to ${target.email}?`)
+            : t('确认赠送会员并发放完整套餐积分？', 'Grant this membership and its full credit allowance?')
+        if (await ask(prompt))
+          void run('billing.gift', { userId: target.id, planId, ...(lifetime ? { lifetime: true } : { memberDays: +memberDays }) }, done)
       }}
     >
-      <MemberFields />
+      <MemberFields gift />
       <Send operation="billing.gift">{t('确认赠送', 'Confirm gift')}</Send>
     </form>
   ) : null

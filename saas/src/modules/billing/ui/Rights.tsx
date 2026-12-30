@@ -94,6 +94,7 @@ export function Rights({ userId }: { userId?: string }) {
                 ((v.kind === 'invite' && v.phase === 'invited') || (v.kind === 'trial' && v.phase === 'active')) &&
                 v.endsAt! > Date.now()
               const name: [string,string] = product.lifetime && v.kind==='paid' ? ['买断付款','Lifetime purchase']
+                : v.kind==='gift' && v.endsAt === undefined ? ['赠送永久会员','Lifetime gift']
                 : product.lifetime && v.kind==='refunded' ? ['买断退款','Lifetime refund'] : labels[v.kind]
               return (
                 <div

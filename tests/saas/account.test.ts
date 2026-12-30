@@ -6,7 +6,7 @@ import { createApi } from '../../saas/src/platform/api.ts'
 import { sqliteStore } from '../../saas/src/platform/local.ts'
 import { sha } from '../../saas/src/platform/model.ts'
 import { authReturn, appReturn } from '../../saas/src/auth-return.ts'
-import { d1Schema } from '../../saas/src/platform/db/bootstrap.ts'
+import { d1Schema, d1Upgrade } from '../../saas/src/platform/db/bootstrap.ts'
 import { readFile, readdir } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import product from '../../saas/src/product.json' with { type: 'json' }
@@ -35,7 +35,7 @@ test('按顺序应用 D1 迁移后与当前空库的登记、表、列、索引�
   const fresh = new DatabaseSync(':memory:')
   const describe = (db: DatabaseSync) => ({
     metadata: db.prepare('SELECT env_mode, schema_version FROM tenon_meta').all(),
-    versions: db.prepare('SELECT id FROM schema_migrations ORDER BY id').all(),
+    versions: db.prepare("SELECT id FROM schema_migrations WHERE id <> 'billing.v1' ORDER BY id").all(),
     objects: db
       .prepare(
         `SELECT type,name,tbl_name,CASE WHEN type <> 'table' THEN sql END AS definition
@@ -56,6 +56,23 @@ test('按顺序应用 D1 迁移后与当前空库的登记、表、列、索引�
       // 本机 SQLite 允许读所有表的索引，远程 D1 禁止对内部表执行 pragma_index_list。
       assert.doesNotMatch(sql, /FROM\s+sqlite_schema\s+(?:AS\s+)?\w+\s+JOIN\s+pragma_index_list\b/i)
       deployed.exec(sql)
+      if (name === '0001_markgleam.sql') {
+        deployed.exec(`INSERT INTO users(id,email,name,verified,created_at) VALUES('u','user@example.invalid','Member',1,1);
+          INSERT INTO workspaces(id,name,kind,owner_user_id,created_at) VALUES('w','Personal','personal','u',1);
+          INSERT INTO plans(id,name,price,credits,interval,enabled,sort_order) VALUES('pro','PRO',100,0,'once',1,0);
+          INSERT INTO memberships VALUES ('g','w','u','pro','PRO',0,500,100,'gift',100),
+            ('c','w','u','pro','PRO',0,500,500,'code',200)`)
+      }
+      if (name === '0003_lifetime_gifts.sql') {
+        assert.equal(sql, d1Upgrade('production', 'billing', 2))
+        assert.throws(() => deployed.exec(sql), /CHECK constraint/)
+        assert.deepEqual(
+          deployed.prepare('SELECT id,starts_at,expires_at FROM memberships ORDER BY id').all().map(row => ({ ...row })),
+          [{ id: 'c', starts_at: 500, expires_at: 500 }, { id: 'g', starts_at: 100, expires_at: 500 }],
+        )
+        assert.deepEqual(deployed.prepare('PRAGMA foreign_key_check').all(), [])
+        assert.ok(deployed.prepare("SELECT 1 FROM schema_migrations WHERE id='billing.v1'").get())
+      }
     }
     fresh.exec(d1Schema('production'))
     assert.deepEqual(describe(deployed), describe(fresh))
@@ -142,6 +159,40 @@ test('只有管理员能签发和使用访问令牌，普通账户的旧令牌�
   assert.equal((await operations(legacy)).status, 401)
   assert.equal((await user('session?page=/zh/settings/api-keys')).agents, undefined)
   await owner('actions/approval.decide', { id: approvalId, approve: true }, 403)
+})
+
+test('买断会员可以直接永久赠送，保留限时记录且不产生订单、佣金和积分', async (t) => {
+  const { owner, user, member, db } = await sandboxAccounts(t)
+  const { id: userId } = (await user('auth/register', member)).user
+  const planId = product.lifetime.id
+  const gift = { userId, planId, lifetime: true }
+  await user('actions/billing.gift', gift, 403)
+  await owner('actions/billing.gift', { userId, planId }, 400)
+  await owner('actions/billing.gift', { ...gift, memberDays: 30 }, 400)
+  const limited = await owner('actions/billing.gift', { userId, planId, memberDays: 30 })
+  assert.equal((await user('access')).entitlement, 'member')
+  const { code } = await owner('actions/redeem.create', { planId, memberDays: 7, days: 3, limit: 1 })
+  await user('actions/credits.redeem', { code })
+  const grant = await owner('actions/billing.gift', gift)
+  assert.equal(grant.expiresAt, null)
+  await owner('actions/redeem.revoke', { userId, code })
+  await owner('actions/billing.gift', gift, 409)
+  await owner('actions/billing.gift', { userId, planId, memberDays: 1 }, 409)
+  await owner('actions/trial.invite', { userId, planId, memberDays: 7 }, 409)
+  await user('actions/billing.checkout', { planId }, 409)
+  const snapshot = await user('access')
+  assert.equal(snapshot.entitlement, 'lifetime')
+  assert.equal(snapshot.order, null)
+  assert.equal(snapshot.membership.source, 'gift')
+  assert.equal(snapshot.membership.expiresAt, null)
+  assert.equal((await user('state')).data.entitlement, 'lifetime')
+  assert.equal((await owner('actions/admin.accounts', { userId })).items[0].accessLevel, 'lifetime')
+  assert.equal((await owner('access')).entitlement, 'free')
+  const [counts] = await db.read(rows => rows(sql`SELECT (SELECT count(*) FROM orders) AS orders,
+    (SELECT count(*) FROM credit_batches) AS batches,
+    (SELECT count(*) FROM memberships WHERE expires_at IS NULL) AS gifts,
+    (SELECT expires_at FROM memberships WHERE id=${limited.id}) AS prior`))
+  assert.deepEqual({ ...counts }, { orders: 0, batches: 0, gifts: 1, prior: limited.expiresAt })
 })
 
 test('兑换、撤销、删除身份、旧会话与重新注册均由账户服务裁决', async (t) => {

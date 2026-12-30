@@ -38,13 +38,33 @@ export function membershipPlan(s: DomainState, id: string) {
 }
 
 export function membership(s: DomainState, userId: string, now: number) {
-  const active = s.memberships?.filter(m => m.userId === userId && (m.startsAt === undefined || m.expiresAt > m.startsAt)).sort((a, b) => b.expiresAt - a.expiresAt || b.createdAt - a.createdAt)[0]
-  return active ? { ...active, status: active.expiresAt > now ? "active" as const : "expired" as const } : null
+  // 存储层将 SQL NULL 解码为缺省字段。永久赠送立即生效，不参与限时段的累加。
+  const active = s.memberships?.filter(m => m.userId === userId && (m.expiresAt === undefined
+    ? m.source === 'gift' && m.planId === product.lifetime?.id && m.credits === 0 && m.startsAt === m.createdAt
+    : m.startsAt === undefined || m.expiresAt > m.startsAt))
+    .sort((a, b) => (b.expiresAt ?? Infinity) - (a.expiresAt ?? Infinity) || b.createdAt - a.createdAt)[0]
+  if (!active) return null
+  const expiresAt = active.expiresAt ?? null
+  return { ...active, expiresAt, status: expiresAt === null || expiresAt > now ? "active" as const : "expired" as const }
+}
+
+function giftLifetime(s: DomainState, userId: string, now: number, plan: Plan) {
+  check(plan.id === product.lifetime?.id && plan.interval === 'once' && plan.credits === 0, failure('error.membership.lifetimeOnly'))
+  const orders = s.orders.filter(o => o.userId === userId && o.planId === plan.id)
+  check(!orders.some(o => o.status === 'paid') && membership(s, userId, now)?.expiresAt !== null,
+    failure('error.membership.alreadyLifetime'), 409)
+  check(!orders.some(o => o.status === 'pending'), failure('error.membership.pending'), 409)
+  const row = { ...owned(userId, now), planId: plan.id, name: plan.name, source: 'gift', credits: 0, startsAt: now } as const
+  s.memberships ??= []
+  s.memberships.unshift(row)
+  log(s, userId, now, { kind: 'membership.granted', resourceId: row.id }, { name: plan.name, lifetime: true }, 'title.membership')
+  return { id: row.id, expiresAt: null }
 }
 
 export function giveMembership(s: DomainState, userId: string, now: number, planId: string, name: string, credits: number,
               days: number, source: "gift" | "code", batchId?: string, creditDays?: number) {
   const prior = membership(s, userId, now)
+  check(prior?.expiresAt !== null, failure('error.membership.alreadyLifetime'), 409)
   check(!prior || prior.status === "expired" || prior.planId === planId, failure('error.membership.active'), 409)
   const startsAt = Math.max(now, prior?.expiresAt ?? now)
   const expiresAt = startsAt + days * day
@@ -102,11 +122,16 @@ export const catalogActions = [
     s.signupSettings = a
     log(s, user.id, now, { kind: 'settings.billing' })
   }),
-  operation("admin", "billing.gift", "赠送限时会员及方案积分", {
-    userId: str(), planId: str(32), memberDays: int(3650),
-  }, {}, (s, { now, users }, a) => {
+  operation("admin", "billing.gift", "按 memberDays 赠送限时会员，买断商品可改用 lifetime=true 赠送永久会员", {
+    userId: str(), planId: str(32),
+  }, { memberDays: int(3650), lifetime: bool }, (s, { now, users }, a) => {
     const user = requireItem(users.find(u => u.id === a.userId))
     const plan = membershipPlan(s, a.planId)
+    if (a.lifetime) {
+      check(a.memberDays === undefined, failure('error.membership.duration'))
+      return giftLifetime(s, user.id, now, plan)
+    }
+    check(a.memberDays !== undefined, failure('error.membership.duration'))
     return giveMembership(s, user.id, now, plan.id, plan.name, plan.credits, a.memberDays, "gift")
   }, { checkApproval: checkPlanApproval }),
 ]

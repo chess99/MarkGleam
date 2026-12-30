@@ -27,7 +27,7 @@ export function PlanOptions({ benefits }: { benefits?: (plan: Plan) => ReactNode
     {t('暂不接受新订单，已有订单和会员权益不受影响。', 'New orders are paused. Existing orders and benefits are unaffected.')}
   </Alert>
   const lifetime = product.lifetime
-  const owned = !!lifetime && data.lifetimeOrder?.status === 'paid'
+  const owned = data.entitlement === 'lifetime'
   const plans = (data.plans ?? []).filter(plan => !lifetime || plan.id === lifetime.id).map(plan => ({ plan, ...paymentOptions(providers, sandbox, plan) }))
   const enabled = plans.some(item => item.price)
   return (

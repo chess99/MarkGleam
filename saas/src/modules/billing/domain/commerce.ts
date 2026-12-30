@@ -2,7 +2,7 @@ import { failure } from '../../../contracts/messages.ts'
 import { product } from '../../../product.ts'
 import { check, log, mine, owned, requireItem } from "../../../domain/model.ts"
 import { applyPromotion, matchPromotion, type AcceptedPromotion } from "./promotions.ts"
-import { catalog, checkQuote } from "./catalog.ts"
+import { catalog, checkQuote, membership } from "./catalog.ts"
 import type { DomainState } from '../../../domain/model.ts'
 import type { Order } from './model.ts'
 import type { RefundEffects } from "../../../domain/module.ts"
@@ -23,7 +23,8 @@ export function checkout(s: DomainState, userId: string, now: number, planId: st
   if (product.lifetime) {
     check(planId === product.lifetime.id && !renew, failure('error.plan.cannotRenew'), 409)
     const orders = mine(s.orders,userId).filter(o => o.planId === planId)
-    check(!orders.some(o => o.status === 'paid'), failure('error.membership.alreadyLifetime'), 409)
+    check(!orders.some(o => o.status === 'paid') && membership(s, userId, now)?.expiresAt !== null,
+      failure('error.membership.alreadyLifetime'), 409)
     const pending = orders.find(o => o.status === 'pending')
     if (pending) {
       const discount = pending.promotion

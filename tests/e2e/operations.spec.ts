@@ -33,6 +33,59 @@ async function signIn(page: Page, email: string, ref?: string) {
   return account
 }
 
+test('管理员给自己赠送买断会员默认永久有效，限时赠送需要另选天数', async ({ browser }) => {
+  const worker = await openWorker({ port: 0, bindings: { TENON_SANDBOX: 'true' } })
+  const baseURL = (await worker.ready).origin
+  const admin = await browser.newPage({ baseURL })
+  try {
+    const owner = await signIn(admin, 'owner@example.org')
+    await admin.goto('/zh/admin/users')
+    await admin.getByRole('button', { name: '查看详情', exact: true }).click()
+    const dialog = admin.getByRole('dialog')
+    await dialog.getByRole('button', { name: '赠送会员' }).click()
+    const duration = dialog.getByRole('combobox', { name: '赠送期限' })
+    await expect(duration).toHaveText('永久有效')
+    await expect(dialog.locator('[name=memberDays]')).toHaveCount(0)
+    await duration.click()
+    await admin.getByRole('option', { name: '指定天数' }).click()
+    await dialog.locator('[name=memberDays]').fill('7')
+    await dialog.getByRole('button', { name: '确认赠送' }).click()
+    const confirm = admin.getByRole('alertdialog')
+    await expect(confirm).toContainText('赠送 7 天会员')
+    await confirm.getByRole('button', { name: '取消', exact: true }).click()
+    expect((await access(admin)).entitlement).toBe('free')
+    await admin.goto('/admin/users')
+    await admin.setViewportSize({ width: 375, height: 812 })
+    await admin.getByTitle('Toggle theme').click()
+    await admin.getByRole('button', { name: 'Details', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Gift membership' }).click()
+    await expect(dialog.getByRole('combobox', { name: 'Gift duration' })).toHaveText('Lifetime')
+    await expect(dialog.locator('[name=memberDays]')).toHaveCount(0)
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await dialog.getByRole('button', { name: 'Confirm gift' }).click()
+    await expect(confirm).toContainText('Grant lifetime access to owner@example.org?')
+    const gift = admin.waitForRequest(request => request.url().endsWith('/actions/billing.gift'))
+    await confirm.getByRole('button', { name: 'Confirm', exact: true }).click()
+    expect((await gift).postDataJSON()).toEqual({
+      userId: owner.user.id, planId: 'pro-lifetime', lifetime: true,
+    })
+    await expect(dialog.getByText('Lifetime', { exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Gift membership' })).toHaveCount(0)
+    expect(await access(admin)).toMatchObject({
+      entitlement: 'lifetime', order: null, membership: { source: 'gift', expiresAt: null },
+    })
+    await admin.goto('/zh/settings/billing')
+    await expect(admin.getByText('永久有效，无需续费。')).toBeVisible()
+    await expect(admin.getByText('赠送永久会员', { exact: true })).toBeVisible()
+    await expect(admin.getByText(/有效期至/)).toHaveCount(0)
+    await admin.goto('/ja/pricing/')
+    await expect(admin.locator('.active-plan')).toContainText('PRO 買い切り版を利用中')
+  } finally {
+    await admin.close()
+    await worker.dispose()
+  }
+})
+
 test('同一数据库上的编辑器、账户、运营后台和履约', async ({ browser }) => {
   test.setTimeout(70000)
   // 每个浏览器独占数据库。管理员改价和退款不能影响其他编辑器用例。

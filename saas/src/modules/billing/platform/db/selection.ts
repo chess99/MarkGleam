@@ -7,6 +7,19 @@ import type { Selection } from '../../../../platform/db/select.ts'
 
 const newest = sql`ORDER BY created_at DESC, id DESC`
 
+export async function latestMembership(q: Selection, workspace: string) {
+  const plan = product.lifetime ? sql`AND plan_id=${product.lifetime.id}` : sql`AND expires_at IS NOT NULL`
+  q.s.domain.memberships = await q.repo.list('memberships', sql`WHERE workspace_id=${workspace} ${plan}
+    AND (expires_at IS NULL OR starts_at IS NULL OR expires_at>starts_at)
+    ORDER BY expires_at DESC NULLS FIRST, created_at DESC, id DESC LIMIT 1`)
+}
+
+export async function lifetimePurchase(q: Selection, workspace: string, planId: string) {
+  await latestMembership(q, workspace)
+  q.s.domain.orders = await q.repo.list('orders', sql`WHERE workspace_id=${workspace} AND plan_id=${planId}
+    AND status IN ('paid','pending')`)
+}
+
 export async function accessRights(q: Selection, workspace: string) {
   const d = q.s.domain, mine = sql`WHERE workspace_id=${workspace}`
   if (product.lifetime) {
@@ -16,7 +29,7 @@ export async function accessRights(q: Selection, workspace: string) {
     d.lifetimeOrder = order
   }
   d.trials = await q.repo.list('trialInvitations', sql`${mine} AND status='active' AND expires_at>${q.now} ${newest} LIMIT 1`)
-  d.memberships = await q.repo.list('memberships', sql`${mine} AND (starts_at IS NULL OR expires_at>starts_at) ORDER BY expires_at DESC, created_at DESC, id DESC LIMIT 1`)
+  await latestMembership(q, workspace)
 }
 
 export async function catalogPreview(q: Selection) {
