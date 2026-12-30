@@ -30,7 +30,7 @@ import { useAppStore } from '../store'
 import type { ExportFormat } from '../types'
 import { useAccount } from './AccountProvider'
 import { CleanExportControl } from './CleanExportControl'
-import { Field } from './Field'
+import { Field, PixelField } from './Field'
 import { Modal } from './Modal'
 import { PdfBrand } from './PdfBrand'
 
@@ -307,6 +307,7 @@ export function ExportDialog({
                   key={id}
                   type="button"
                   data-format={id}
+                  aria-pressed={config.format === id}
                   className={config.format === id ? 'active' : ''}
                   onClick={() => changeExport({ format: id })}
                 >
@@ -517,27 +518,17 @@ export function ExportDialog({
                   ))}
                 </div>
               </Field>
-              <Field
+              <PixelField
                 label={t(
                   locale,
                   config.splitMode === 'fixed' ? 'pageHeight' : 'splitHeight',
                 )}
-                value={`${config.splitHeight}px`}
-              >
-                <input
-                  type="number"
-                  min="640"
-                  max="7000"
-                  step="16"
-                  value={config.splitHeight}
-                  onChange={(event) => {
-                    const splitHeight = event.currentTarget.valueAsNumber
-                    if (Number.isFinite(splitHeight)) {
-                      changeExport({ splitHeight })
-                    }
-                  }}
-                />
-              </Field>
+                value={config.splitHeight}
+                min={640}
+                max={7000}
+                step={16}
+                onChange={(splitHeight) => changeExport({ splitHeight })}
+              />
               <p className="export-optimization-hint">
                 {t(
                   locale,
@@ -637,44 +628,47 @@ export function ExportDialog({
               </button>
             </div>
           ) : (
-            <button
-              disabled={loading && !exporting}
-              className={`primary-button export-now ${exporting ? 'is-cancel' : ''}`}
-              type="button"
-              onClick={() => {
-                if (exporting) cancelExport()
-                else void handleExport(false)
-              }}
-            >
-              {exporting ? (
-                <>
-                  {progress ? (
-                    <X size={18} />
-                  ) : (
-                    <LoaderCircle className="spin" size={18} />
-                  )}
-                  {t(locale, 'cancelExport')}
-                </>
-              ) : done ? (
-                <>
-                  <CheckCircle2 size={18} />
-                  {t(locale, 'exportSuccess')}
-                </>
-              ) : (
-                <>
-                  {config.format === 'print' ? (
-                    <Printer size={18} />
-                  ) : (
-                    <Download size={18} />
-                  )}
-                  {config.format === 'clipboard'
-                    ? t(locale, 'copyImage')
-                    : config.format === 'print'
-                      ? t(locale, 'printPdf')
-                      : t(locale, 'download')}
-                </>
-              )}
-            </button>
+            <div className="export-action">
+              <button
+                aria-disabled={loading && !exporting}
+                aria-busy={loading && !exporting}
+                className={`primary-button export-now ${exporting ? 'is-cancel' : ''}`}
+                type="button"
+                onClick={() => {
+                  if (exporting) cancelExport()
+                  else if (!loading) void handleExport(false)
+                }}
+              >
+                {exporting ? (
+                  <>
+                    {progress ? (
+                      <X size={18} />
+                    ) : (
+                      <LoaderCircle className="spin" size={18} />
+                    )}
+                    {t(locale, 'cancelExport')}
+                  </>
+                ) : done ? (
+                  <>
+                    <CheckCircle2 size={18} />
+                    {t(locale, 'exportSuccess')}
+                  </>
+                ) : (
+                  <>
+                    {config.format === 'print' ? (
+                      <Printer size={18} />
+                    ) : (
+                      <Download size={18} />
+                    )}
+                    {config.format === 'clipboard'
+                      ? t(locale, 'copyImage')
+                      : config.format === 'print'
+                        ? t(locale, 'printPdf')
+                        : t(locale, 'download')}
+                  </>
+                )}
+              </button>
+            </div>
           )}
         </section>
       </div>

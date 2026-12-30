@@ -2,6 +2,7 @@ import { useId, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent } from '../ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
+import { cn } from '../../lib/utils'
 import { useUi } from '../../ui/common'
 
 // Geometry shared by operator screens and their detail dialogs.
@@ -18,12 +19,11 @@ export const adminStyle = {
 export function AdminButton({variant='outline', size='sm', ...props}: ComponentProps<typeof Button>) {
   return <Button variant={variant} size={size} {...props}/>
 }
-export function AdminDialog({title, close, wide=false, children}: {title: string; close: () => void; wide?: boolean; children: ReactNode}) {
+export function AdminDialog({title, close, wide=false, className, children}: {title: string; close: () => void; wide?: boolean; className?: string; children: ReactNode}) {
   const { t, toast } = useUi()
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
-    <DialogContent title={title} closeLabel={t('关闭','Close')} className={wide ? 'w-[min(92vw,800px)]' : undefined}>
+    <DialogContent title={title} closeLabel={t('关闭','Close')} message={toast} className={cn(wide && 'w-[min(92vw,800px)]', className)}>
       {children}
-      {toast && <small role="status" className="text-accent-foreground">{toast}</small>}
     </DialogContent>
   </Dialog>
 }

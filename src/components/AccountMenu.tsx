@@ -56,6 +56,7 @@ export function AccountMenu() {
       <button
         className="account-trigger"
         aria-label={label}
+        title={label}
         aria-haspopup="dialog"
         aria-busy={loading}
         disabled={loading}

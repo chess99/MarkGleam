@@ -1,6 +1,6 @@
 # 账户、订单与管理后台
 
-本目录以 [TenonBox v0.5.0](https://github.com/chess99/TenonBox/releases/tag/v0.5.0) 的应用源码为基线，已同步至上游提交 `4fa7f26` 的账户、页面权限、交易后台和移动导航修复。编辑器入口、语言路径、主题偏好及产品文案由本站维护。首跑无需访问上游仓库，依赖由根目录 npm workspace 安装。
+本目录以 [TenonBox v0.5.0](https://github.com/chess99/TenonBox/releases/tag/v0.5.0) 的应用源码为基线，已同步至上游提交 `4fa7f26` 的账户、页面权限、交易后台和移动导航修复，另同步了 `0e57d91` 的弹窗、列表和路由交互修复。编辑器入口、语言路径、主题偏好及产品文案由本站维护。首跑无需访问上游仓库，依赖由根目录 npm workspace 安装。
 
 ## 站点边界
 

@@ -34,7 +34,7 @@ function HealthBanner({choose}:{choose?:Choose}) {
     sales?: {pendingOrders:number; activeSubscriptions:number; refundsToReview:number; pendingTasks:number; pendingApprovals:number}
   }>('actions/site.health',{},state)
   if(health.error) return <Retry {...health} />
-  if(!health.value) return <Busy />
+  if(!health.value) return <div className="grid min-h-12 place-items-center rounded-card border border-border bg-card"><Busy /></div>
   const { sales, alerts } = health.value
   const renewals = !product.lifetime || !!sales?.activeSubscriptions
   return <>

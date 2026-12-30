@@ -118,7 +118,6 @@ export function Auth() {
         </p>
       )}
       {(login || register || forgot) && accountMail === 'unavailable' && <Alert>{t(unavailableZh, unavailableEn)}</Alert>}
-      {!otp && (register || forgot) && accountMail === 'sandbox' && <Alert>{t(sandboxZh, sandboxEn)}</Alert>}
       {canUseCode && <fieldset className="grid min-w-0 grid-cols-2 gap-1 rounded-control bg-muted p-1" disabled={!ready || busy || otpPending}>
         <legend className="sr-only">{t('邮箱验证方式', 'Email sign-in method')}</legend>
         {[false, true].map(byCode=>
@@ -131,6 +130,7 @@ export function Auth() {
           </label>
         )}
       </fieldset>}
+      {!otp && (register || forgot) && accountMail === 'sandbox' && <Alert>{t(sandboxZh, sandboxEn)}</Alert>}
       {otp ? <EmailOtp key={path} register={register} email={email} onEmail={setEmail} invite={invite.trim()}
         invitationField={invitationField} referral={ref} onPending={setOtpPending} onSignedIn={()=>signedIn({})} />
       : forgot && accountMail === 'unavailable' ? null : message ? (
@@ -205,7 +205,7 @@ export function Auth() {
           </Send>
         </form>
       )}
-      {(login || register) && !otpPending && <AuthSocial key={otp ? 'otp' : 'password'} callbackUrl={after.callbackUrl} register={register} invite={inviteOnly ? invite : ''} onSignedIn={signedIn}/> }
+      {(login || register) && <AuthSocial disabled={otpPending} key={otp ? 'otp' : 'password'} callbackUrl={after.callbackUrl} register={register} invite={inviteOnly ? invite : ''} onSignedIn={signedIn}/> }
       {!verify && (
         <Link className="justify-self-center rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-accent-foreground hover:underline" to={login ? '/sign-up' : '/sign-in'} search={after}>
           {login ? registration === 'invite' ? t('首次注册？使用邀请码', 'Create an account with an invitation') : t('没有账户？免费注册', 'Create a free account') : t('已有账户？登录', 'Back to login')}

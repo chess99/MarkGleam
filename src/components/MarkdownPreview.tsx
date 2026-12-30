@@ -2,6 +2,7 @@ import { gradient } from '../data/creator'
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -130,7 +131,6 @@ export function MarkdownPreview({
   const locale = useAppStore((state) => state.locale)
   const customCss = useAppStore((state) => state.customCss)
   const containerRef = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(1)
   const [surfaceHeight, setSurfaceHeight] = useState(canvas.minHeight)
   const [surfaceNode, setSurfaceNode] = useState<HTMLDivElement | null>(null)
   const [splitPlan, setSplitPlan] = useState<SplitPagePlan>()
@@ -253,16 +253,21 @@ export function MarkdownPreview({
     }
   }, [canvas.customFontAssetId])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current
     const surface = surfaceRef.current
     if (!container || !surface) return
 
     const update = () => {
-      const available = Math.max(280, container.clientWidth - 64)
-      setScale(Math.min(1, available / canvas.width))
-      setSurfaceHeight(surface.scrollHeight)
-      onHeightChange?.(surface.scrollHeight)
+      const style = getComputedStyle(container)
+      const available =
+        container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      const height = surface.scrollHeight
+      if (!(available > 0 && height > 0)) return
+      // ResizeObserver 在绘制前回调，直接同步缩放以免侧栏折叠时先画一帧旧尺寸。
+      container.style.setProperty('--preview-scale', String(Math.min(1, available / canvas.width)))
+      setSurfaceHeight(height)
+      onHeightChange?.(height)
     }
 
     const observer = new ResizeObserver(update)
@@ -374,13 +379,13 @@ export function MarkdownPreview({
       <div
         className="preview-spacer"
         style={{
-          width: `${canvas.width * scale}px`,
-          height: `${surfaceHeight * scale}px`,
+          width: `min(100%, ${canvas.width}px)`,
+          height: `calc(${surfaceHeight}px * var(--preview-scale, 1))`,
         }}
       >
         <div
           className="preview-scaler"
-          style={{ transform: `scale(${scale})`, width: `${canvas.width}px` }}
+          style={{ transform: 'scale(var(--preview-scale, 1))', width: `${canvas.width}px` }}
         >
           <div
             ref={setSurface}

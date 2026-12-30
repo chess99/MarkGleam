@@ -1,6 +1,3 @@
-import JSZip from 'jszip'
-import { jsPDF } from 'jspdf'
-import { domToJpeg, domToPng, domToSvg, domToCanvas } from 'modern-screenshot'
 import { PRODUCT, requiresExportSignature } from '../config/product'
 import type { ExportConfig, ExportFormat, ExportResult } from '../types'
 import { assetToBlob, getAsset } from './assets'
@@ -82,6 +79,11 @@ export const waitForRenderReady = async (surface: HTMLElement) => {
     await new Promise((resolve) => setTimeout(resolve, 80))
   }
 
+  // 更新中的图表仍显示上一版 SVG，等待超时后也不能把它当作当前结果导出。
+  if (surface.querySelector('[data-mermaid-state="loading"]')) {
+    throw new Error('Diagram is still rendering')
+  }
+
   const images = [...surface.querySelectorAll('img')]
   await Promise.all(
     images.map((image) => {
@@ -100,6 +102,7 @@ const renderImageBlob = async (
   config: ExportConfig,
   format: ImageArtifactFormat,
 ) => {
+  const { domToJpeg, domToPng, domToSvg, domToCanvas } = await import('modern-screenshot')
   const renderers = {
     png: () => domToPng(snapshot, screenshotOptions(snapshot, config)),
     jpeg: () =>
@@ -398,6 +401,11 @@ const exportSplitZip = async (
   const parts =
     groups.length > 0 ? groups : [{ start: 0, end: 9999, height: 0 }]
 
+  const [{ default: JSZip }, { domToPng }] = await Promise.all([
+    import('jszip'),
+    import('modern-screenshot'),
+  ])
+  throwIfAborted(options.signal)
   const zip = new JSZip()
   options.onProgress?.({ completed: 0, total: parts.length })
   for (let index = 0; index < parts.length; index += 1) {
@@ -457,6 +465,11 @@ const exportPdf = async (
   baseName: string,
   options: RunExportOptions,
 ) => {
+  const [{ jsPDF }, { domToJpeg }] = await Promise.all([
+    import('jspdf'),
+    import('modern-screenshot'),
+  ])
+  throwIfAborted(options.signal)
   const orientation =
     config.pdfOrientation === 'landscape' ? 'landscape' : 'portrait'
   const pdf = new jsPDF({
@@ -651,6 +664,7 @@ export const runExport = async (
     }
 
     if (config.format === 'clipboard') {
+      const { domToPng } = await import('modern-screenshot')
       const dataUrl = await domToPng(
         snapshot,
         screenshotOptions(snapshot, config),
@@ -679,6 +693,7 @@ export const runExport = async (
     throwIfAborted(options.signal)
     const extension = extensionFor(format)
     const blob = await renderImageBlob(snapshot, config, format)
+    throwIfAborted(options.signal)
     downloadBlob(blob, `${baseName}.${extension}`)
     return { filename: `${baseName}.${extension}`, format }
   } finally {

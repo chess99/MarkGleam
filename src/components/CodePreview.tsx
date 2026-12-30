@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 export function CodePreview({
   code,
@@ -7,48 +7,31 @@ export function CodePreview({
   code: string
   language: string
 }) {
-  const renderKey = `${language}:${code}`
-  const [renderState, setRenderState] = useState<{
-    key: string
-    highlighted: string
-    language: string
-  }>()
+  const [hljs, setHighlighter] = useState<typeof import('highlight.js').default | null>()
 
   useEffect(() => {
-    let active = true
-    void import('highlight.js').then(({ default: hljs }) => {
-      let highlighted: string
-      let resolvedLanguage = language
-      try {
-        if (language && hljs.getLanguage(language)) {
-          highlighted = hljs.highlight(code, { language }).value
-        } else {
-          const result = hljs.highlightAuto(code)
-          highlighted = result.value
-          resolvedLanguage = result.language ?? ''
-        }
-      } catch {
-        highlighted = hljs.highlight(code, { language: 'plaintext' }).value
-        resolvedLanguage = 'plaintext'
-      }
-      if (active) {
-        setRenderState({
-          key: renderKey,
-          highlighted,
-          language: resolvedLanguage,
-        })
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [code, language, renderKey])
+    void import('highlight.js').then(
+      (module) => setHighlighter(module.default),
+      () => setHighlighter(null),
+    )
+  }, [])
 
-  const current = renderState?.key === renderKey ? renderState : undefined
+  const current = useMemo(() => {
+    if (!hljs) return
+    try {
+      if (language && hljs.getLanguage(language)) {
+        return { highlighted: hljs.highlight(code, { language }).value, language }
+      }
+      const result = hljs.highlightAuto(code)
+      return { highlighted: result.value, language: result.language }
+    } catch {
+      return undefined
+    }
+  }, [code, language, hljs])
 
   if (!current) {
     return (
-      <pre data-render-state="loading">
+      <pre data-render-state={hljs === undefined ? 'loading' : 'ready'}>
         <code>{code}</code>
       </pre>
     )

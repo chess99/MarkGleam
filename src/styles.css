@@ -261,6 +261,15 @@ select:focus-visible {
   gap: 6px;
 }
 
+.github-readme-importer-controls button {
+  min-width: 10.5em;
+}
+
+.github-readme-importer small {
+  line-height: 1.45;
+  min-height: 2lh;
+}
+
 .github-readme-importer input {
   min-width: 0;
   flex: 1;
@@ -387,7 +396,7 @@ select:focus-visible {
   transition:
     background 140ms ease,
     border-color 140ms ease,
-    transform 140ms ease;
+    filter 120ms ease;
 }
 
 .icon-button:hover {
@@ -397,7 +406,7 @@ select:focus-visible {
 
 .icon-button:active,
 .primary-button:active {
-  transform: translateY(1px);
+  filter: brightness(0.94);
 }
 
 .language-select {
@@ -485,8 +494,7 @@ select:focus-visible {
   border-radius: 11px;
   background: var(--panel);
   box-shadow: var(--shadow-md);
-  transform-origin: top right;
-  animation: language-menu-in 140ms ease-out;
+  animation: fade-in 120ms ease-out;
 }
 
 .language-menu-viewport {
@@ -532,10 +540,9 @@ select:focus-visible {
   color: var(--coral);
 }
 
-@keyframes language-menu-in {
+@keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
   }
 }
 
@@ -555,13 +562,14 @@ select:focus-visible {
   cursor: pointer;
   transition:
     background 140ms ease,
-    transform 140ms ease;
+    filter 120ms ease;
 }
 
 .primary-button:hover {
   background: var(--coral-hover);
 }
 
+.primary-button[aria-disabled="true"],
 .primary-button:disabled {
   opacity: 0.62;
   cursor: wait;
@@ -681,6 +689,7 @@ select:focus-visible {
   align-content: start;
   gap: 6px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 0 14px 12px;
 }
 
@@ -878,7 +887,7 @@ select:focus-visible {
   outline: 0;
   background: var(--panel);
   font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.75;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -1504,6 +1513,7 @@ select:focus-visible {
 }
 
 .inspector-tabs {
+  flex: none;
   height: 52px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1545,6 +1555,8 @@ select:focus-visible {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
   padding: 4px 14px 28px;
 }
 
@@ -1625,7 +1637,7 @@ select:focus-visible {
   transition:
     border-color 140ms ease,
     background 140ms ease,
-    transform 140ms ease;
+    filter 120ms ease;
 }
 
 .tool-recommendation-card button:not(:disabled):hover {
@@ -1634,7 +1646,7 @@ select:focus-visible {
 }
 
 .tool-recommendation-card button:not(:disabled):active {
-  transform: translateY(1px);
+  filter: brightness(0.94);
 }
 
 .tool-recommendation-card button:disabled {
@@ -2303,7 +2315,7 @@ input[type="range"] {
   border-radius: 16px;
   background: var(--panel);
   box-shadow: var(--modal-shadow);
-  animation: modal-in 160ms ease-out;
+  animation: fade-in 120ms ease-out;
 }
 
 .modal-wide {
@@ -2333,15 +2345,29 @@ input[type="range"] {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 20px 22px 24px;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
 
+.modal-stable-height .modal-content {
+  scroll-padding-bottom: 76px;
+}
+
 .export-dialog-grid {
+  min-height: 100%;
   display: grid;
   grid-template-columns: minmax(210px, 0.8fr) minmax(280px, 1.2fr);
   gap: 24px;
+}
+
+@media (width > 820px) and (height > 640px) {
+  .export-dialog-grid > section:first-child {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
 }
 
 .export-format-list {
@@ -2358,6 +2384,7 @@ input[type="range"] {
   gap: 8px;
   padding: 0 12px;
   text-align: left;
+  font-weight: 600;
   color: var(--control-ink);
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -2367,7 +2394,6 @@ input[type="range"] {
 
 .export-format-list button.active {
   color: var(--coral);
-  font-weight: 750;
   border-color: #ef9a7f;
   background: var(--coral-soft);
 }
@@ -2390,6 +2416,8 @@ input[type="range"] {
 }
 
 .export-options {
+  display: flex;
+  flex-direction: column;
   padding-left: 24px;
   border-left: 1px solid var(--line-soft);
 }
@@ -2458,12 +2486,19 @@ input[type="range"] {
   line-height: 1.55;
 }
 
-.export-now {
-  width: 100%;
-  min-height: 44px;
+.export-action {
   position: sticky;
   bottom: 0;
   z-index: 2;
+  margin-top: auto;
+  padding-top: 12px;
+  background: var(--panel);
+  box-shadow: 0 40px 0 var(--panel);
+}
+
+.export-now {
+  width: 100%;
+  min-height: 44px;
 }
 
 .export-now.is-cancel {
@@ -2660,13 +2695,6 @@ input[type="range"] {
 @keyframes spin {
   to {
     transform: rotate(360deg);
-  }
-}
-
-@keyframes modal-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
   }
 }
 
@@ -2888,6 +2916,7 @@ input[type="range"] {
   .workspace.editor-collapsed,
   .workspace.inspector-collapsed,
   .workspace.editor-collapsed.inspector-collapsed {
+    position: relative;
     display: block;
     overflow: hidden;
     background: var(--panel);
@@ -2903,6 +2932,14 @@ input[type="range"] {
   .workspace.mobile-preview .preview-pane,
   .workspace.mobile-settings .inspector-pane {
     display: flex;
+  }
+
+  /* 编辑和设置时保留预览的排版尺寸及滚动位置，切回时无需从零重新测量。 */
+  .workspace:not(.mobile-preview) > .preview-pane {
+    display: flex;
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
   }
 
   .collapsed-rail {

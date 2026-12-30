@@ -23,7 +23,7 @@ function Shell() {
   const page = useMatches({ select: matches => matches.at(-1)?.loaderData as RouteData | undefined })
   if (!page) return <Outlet />
   return (
-    <TenonShell initialChinese={page.info.zh} initialState={page.state} origin={page.info.origin}
+    <TenonShell path={page.info.route} initialChinese={page.info.zh} initialState={page.state} origin={page.info.origin}
       initialPosts={page.posts} initialShowcase={page.showcase}>
       {page.missing ? <MissingPage /> : <Outlet />}
     </TenonShell>

@@ -104,7 +104,8 @@ function RecordDetail({
   const current = typeof result === 'object' ? result : undefined
   const detail = refreshable ? current?.order : initial
   return (
-    <AdminDialog title={t('订单详情', 'Order details')} close={close}>
+    <AdminDialog title={t('订单详情', 'Order details')} close={close}
+      className={refreshable ? 'h-[min(90dvh,38rem)] content-start' : undefined}>
       {refreshable && (
         <>
           <p className="leading-relaxed text-muted-foreground">
@@ -113,8 +114,8 @@ function RecordDetail({
               "This is the site's local record. Refresh does not contact the payment provider or confirm payment or refund there.",
             )}
           </p>
-          <div className={ui.row}>
-            <span role="status">
+          <div className="grid justify-items-start gap-2">
+            <span role="status" className="min-h-[3em]">
               {current ? (
                 <>
                   {t('本地记录读取时间', 'Local record checked')}: {stamp(current.at)}

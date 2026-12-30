@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 const activeDialogs = new Set<HTMLElement>()
@@ -31,7 +31,7 @@ export function Modal({
     onCloseRef.current = onClose
   }, [onClose])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null
     const dialog = dialogRef.current
     const focusableSelector =
@@ -41,7 +41,7 @@ export function Modal({
     if (background) background.inert = true
     for (const previous of activeDialogs) previous.inert = true
     activeDialogs.add(dialog)
-    dialog.querySelector<HTMLElement>(focusableSelector)?.focus()
+    dialog.querySelector<HTMLElement>(focusableSelector)?.focus({ preventScroll: true })
 
     const handleKey = (event: KeyboardEvent) => {
       if (dialog.inert || event.defaultPrevented) return
@@ -76,7 +76,7 @@ export function Modal({
       const current = [...activeDialogs].at(-1)
       if (current) current.inert = false
       if (background) background.inert = !!current
-      if (previouslyFocused?.isConnected) previouslyFocused.focus()
+      if (previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true })
     }
   }, [])
 

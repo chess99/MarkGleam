@@ -11,7 +11,6 @@ import './styles.css'
 import './creator.css'
 
 const root = document.getElementById('root')!
-root.replaceChildren()
 
 const path = location.pathname.replace(/\/?$/, '/')
 const page = policy.pages.find((entry) => [entry.path, entry.enPath, entry.jaPath].includes(path))

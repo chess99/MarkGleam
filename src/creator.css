@@ -3,6 +3,30 @@
   color: var(--ink);
   min-width: 0;
 }
+/* 验证码和错误提示从表单下方展开，保留标题和邮箱输入框的位置。 */
+@media (width > 520px) {
+  .modal-backdrop:has(.login-modal-copy) {
+    align-content: center;
+    align-items: start;
+    grid-template-rows: min(100%, 550px);
+  }
+  .modal:has(.login-modal-copy) {
+    max-height: 100%;
+  }
+}
+@media (max-width: 520px) {
+  .modal:has(.login-modal-copy) {
+    height: min(88dvh, 550px);
+  }
+}
+.account-trigger {
+  width: 112px;
+  justify-content: center;
+}
+.account-trigger > svg,
+.account-trigger > img {
+  flex: none;
+}
 .account-trigger span {
   max-width: 112px;
   overflow: hidden;
@@ -20,6 +44,7 @@
 .pricing-page {
   height: 100%;
   overflow: auto;
+  scrollbar-gutter: stable;
   color: var(--ink);
   background:
     radial-gradient(ellipse at 70% 25%, var(--coral-soft), transparent 58%), var(--app-bg);
@@ -99,6 +124,7 @@
 }
 .pricing-card h2 {
   justify-content: space-between;
+  min-height: 28px;
   font-size: 19px;
   margin: 0;
 }
@@ -151,6 +177,10 @@
 .payment-actions,
 .pricing-card > a.asset-button {
   margin-top: auto;
+}
+.payment-actions[aria-busy='true'] {
+  min-height: 46px;
+  place-items: center;
 }
 .pricing-card .primary-button,
 .pro-details .primary-button,
@@ -262,6 +292,23 @@
 .otp-form button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+.otp-form button {
+  font-variant-numeric: tabular-nums;
+}
+.otp-form [aria-busy='true'] {
+  position: relative;
+}
+.otp-form [aria-busy='true']::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
 }
 
 .invitation-field {
@@ -610,8 +657,7 @@
   }
   .account-trigger {
     padding: 0 8px;
-    justify-content: center;
-    min-width: 36px;
+    width: 40px;
   }
   .pricing-link {
     padding: 0 7px;

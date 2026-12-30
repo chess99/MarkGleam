@@ -232,11 +232,6 @@ export function LoginModal({
             </small>
           </div>
         )}
-        {error && (
-          <p role="alert" className="login-feedback">
-            {feedback[error]}
-          </p>
-        )}
         {access?.oauth.length ? (
           <div className="login-provider-list">
             {access.oauth.includes('google') && (
@@ -326,16 +321,20 @@ export function LoginModal({
             )}
             <button
               className="primary-button"
+              aria-busy={busy && !connecting}
               disabled={busy || (sent && code.length !== 6) || ((!sent || error === 'rate') && seconds > 0)}
             >
-              {busy && !connecting
-                ? '…'
-                : sent
-                  ? l('验证并登录', 'Verify & sign in', '確認してログイン')
-                  : l('发送登录验证码', 'Email me a code', 'コードを送信')}
+              {sent
+                ? l('验证并登录', 'Verify & sign in', '確認してログイン')
+                : l('发送登录验证码', 'Email me a code', 'コードを送信')}
               {(!sent || error === 'rate') && seconds > 0 && ' ' + seconds + 's'}
             </button>
           </form>
+        )}
+        {error && (
+          <p role="alert" className="login-feedback">
+            {feedback[error]}
+          </p>
         )}
         {loading ? (
           <small role="status">…</small>

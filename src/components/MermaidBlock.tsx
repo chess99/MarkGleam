@@ -36,9 +36,10 @@ export function MermaidBlock({ chart }: { chart: string }) {
 
     const renderId = `${safeId}-${Math.random().toString(36).slice(2)}`
     getMermaid()
-      .then((mermaid) => mermaid.render(renderId, chart))
-      .then(({ svg: output }) => {
-        if (!cancelled) setRenderState({ key: renderKey, svg: output, error: false })
+      .then(async (mermaid) => {
+        if (cancelled) return
+        const { svg } = await mermaid.render(renderId, chart)
+        if (!cancelled) setRenderState({ key: renderKey, svg, error: false })
       })
       .catch(() => {
         if (!cancelled) setRenderState({ key: renderKey, svg: '', error: true })
@@ -59,13 +60,13 @@ export function MermaidBlock({ chart }: { chart: string }) {
     )
   }
 
-  if (current?.svg) {
+  if (renderState?.svg) {
     return (
       <div
         className="mermaid-block"
-        data-mermaid-state="ready"
-        aria-busy="false"
-        dangerouslySetInnerHTML={{ __html: current.svg }}
+        data-mermaid-state={current ? 'ready' : 'loading'}
+        aria-busy={!current}
+        dangerouslySetInnerHTML={{ __html: renderState.svg }}
       />
     )
   }

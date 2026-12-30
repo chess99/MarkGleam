@@ -48,11 +48,13 @@ function loadGoogle() {
 
 export function AuthSocial({
   callbackUrl,
+  disabled,
   register,
   invite,
   onSignedIn,
 }: {
   callbackUrl?: string
+  disabled: boolean
   register: boolean
   invite: string
   onSignedIn: (result: Result) => void
@@ -91,9 +93,9 @@ export function AuthSocial({
     setPending(null)
     setMessage('')
     return () => stop(false)
-  }, [invite, register, client, state.registration, en, callbackUrl])
+  }, [invite, register, client, state.registration, en, callbackUrl, disabled])
   async function begin(provider: string) {
-    if (busy || transport.current || pending || !ready) return
+    if (disabled || busy || transport.current || pending || !ready) return
     const id = ++generation.current
     const controller = (transport.current = new AbortController())
     setPending('bridge')
@@ -171,7 +173,7 @@ export function AuthSocial({
   }
   if (!options.length && !allowTap) return null
   return (
-    <section aria-label={t('第三方账户', 'Social sign-in')} className="grid gap-2">
+    <section aria-label={t('第三方账户', 'Social sign-in')} inert={disabled} className="grid gap-2 inert:opacity-50">
       {options.map((provider) => {
         const name = provider === 'google' ? 'Google' : 'GitHub'
         const label = t('用 ' + name + (register ? ' 注册' : ' 登录'), 'Continue with ' + name)

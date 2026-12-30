@@ -93,9 +93,10 @@ export function AdminList<T>(props: Table<T>) {
     }
     void navigate({ to: location.path, replace: true, resetScroll: false, hash: true, search: query })
   }
-  const [remote, set] = useState<Page<T>>(),
-    [error, fail] = useState(''),
-    [retry, repeat] = useState(0)
+  const [result, set] = useState<{
+    state: typeof state; scope: string; query: string; page: number; data?: Page<T>; error?: string
+  }>()
+  const [retry, repeat] = useState(0)
   const size = props.pageSize ?? state.admin?.listPageSize ?? 10
   const userId = 'operation' in props ? props.userId : undefined
   const onCategories = 'operation' in props ? props.onCategories : undefined
@@ -104,11 +105,16 @@ export function AdminList<T>(props: Table<T>) {
   const roleId = 'operation' in props ? props.roleId : undefined
   const filters = 'filters' in props && props.filters ? JSON.stringify(props.filters) : '{}'
   const key = q.trim().toLocaleLowerCase()
+  // 只在同一会话和同一对象内保留上页布局，切换用户或权限后不展示旧数据。
+  const scope = JSON.stringify([operation, userId, roleId, campaignId, code, filters])
+  const query = JSON.stringify([key, status, size, page, retry])
+  const snapshot = result?.state === state && result.scope === scope ? result : undefined
+  const loading = !!operation && snapshot?.query !== query
+  const remote = snapshot?.data
+  const error = !loading && snapshot?.error
   useEffect(() => {
     if (!operation) return
     const controller = new AbortController()
-    fail('')
-    set(undefined)
     const timer = setTimeout(
       async () => {
         try {
@@ -131,11 +137,11 @@ export function AdminList<T>(props: Table<T>) {
           const json = await response.json()
           if (!response.ok) throw Error(json.error || response.statusText || String(response.status))
           if (!controller.signal.aborted) {
-            set(json)
+            set({ state, scope, query, page, data: json })
             if (json.categories) onCategories?.(json.categories)
           }
         } catch (err) {
-          if (!controller.signal.aborted) fail((err as Error).message)
+          if (!controller.signal.aborted) set({ state, scope, query, page, error: (err as Error).message })
         }
       },
       key ? 225 : 0,
@@ -144,7 +150,7 @@ export function AdminList<T>(props: Table<T>) {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [operation, key, status, userId, roleId, campaignId, code, filters, size, page, state, retry, onCategories])
+  }, [operation, key, status, userId, roleId, campaignId, code, filters, size, page, state, scope, query, onCategories])
   const filtered =
     'rows' in props
       ? props.rows.filter(
@@ -156,12 +162,14 @@ export function AdminList<T>(props: Table<T>) {
   const items = filtered?.slice(page * size, (page + 1) * size) ?? remote?.items
   const total = filtered?.length ?? remote?.total
   const last = Math.max(0, Math.ceil((total ?? 0) / size) - 1)
+  const shownPage = snapshot?.page ?? page
   useEffect(() => {
-    if (total !== undefined && page > last) update({page:last})
-  }, [page, last, total])
-  if (!error && items?.length === 0 && !total && !q && !status && props.empty) return <>{props.empty}</>
+    if (!loading && total !== undefined && page > last) update({page:last})
+  }, [page, last, total, loading])
+  if (!loading && !error && items?.length === 0 && !total && !q && !status && props.empty) return <>{props.empty}</>
+  const options = props.labels && [{value:'',label:t('全部状态','All statuses')}, ...props.labels.map(v => ({value:v,label:statusLabel(v, t)}))]
   return (
-    <section className="records min-w-0 rounded-card border border-border bg-card [&>.list]:px-4 [&>.list]:py-1">
+    <section className="records min-w-0 rounded-card border border-border bg-card" aria-busy={loading}>
       {(props.placeholder || props.labels) && (
         <div className="flex flex-wrap items-center gap-3 border-b border-border p-4 max-[680px]:grid">
           {props.placeholder && (
@@ -179,10 +187,14 @@ export function AdminList<T>(props: Table<T>) {
               />
             </label>
           )}
-          {props.labels && (
-            <AdminSelect hideLabel label={t('筛选状态', 'Filter status')} value={status}
-              options={[{value:'',label:t('全部状态','All statuses')}, ...props.labels.map(v => ({value:v,label:statusLabel(v, t)}))]}
-              onChange={next => { update({status:next,page:0}) }}/>
+          {options && (
+            <div className="grid min-w-0 [&>*]:col-start-1 [&>*]:row-start-1">
+              {/* 让最长的状态决定筛选器宽度，选中短标签时搜索框不伸缩。 */}
+              {options.map(option => <span key={option.value} aria-hidden data-label={option.label}
+                className="invisible px-7 text-sm before:content-[attr(data-label)]" />)}
+              <AdminSelect hideLabel label={t('筛选状态', 'Filter status')} value={status} options={options}
+                onChange={next => { update({status:next,page:0}) }}/>
+            </div>
           )}
         </div>
       )}
@@ -193,12 +205,17 @@ export function AdminList<T>(props: Table<T>) {
             <AdminButton onClick={() => repeat(retry + 1)}>{t('重试', 'Retry')}</AdminButton>
           </div>
         </Empty>
-      ) : !items ? (
-        <Empty>
-          <Busy />
-        </Empty>
-      ) : items.length ? (
-        props.render(items)
+      ) : items?.length ? (
+        <div className="relative">
+          <div inert={loading} className="motion-safe:transition-opacity inert:opacity-50 [&>.list]:px-4 [&>.list]:py-1">
+            {props.render(items)}
+          </div>
+          {loading && <div className="pointer-events-none absolute inset-0 grid place-items-center">
+            <span className="rounded-full bg-card p-2 shadow-paper"><Busy /></span>
+          </div>}
+        </div>
+      ) : loading ? (
+        <Empty><Busy /></Empty>
       ) : (
         <Empty>
           {q || status ? (
@@ -212,23 +229,23 @@ export function AdminList<T>(props: Table<T>) {
           ) : undefined}
         </Empty>
       )}
-      {total !== undefined && (admin || last > 0) && (
-        <div className="pager flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-sm">
-          <small className={ui.note} role="status">{t('共 ' + total + ' 条', total === 1 ? '1 record' : total + ' records')}</small>
-          {last > 0 && <div className={ui.group}>
+      {!error && (admin || last > 0) && (
+        <div className="pager flex min-h-10 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-sm">
+          {total !== undefined && <small className={ui.note} role="status">{t('共 ' + total + ' 条', total === 1 ? '1 record' : total + ' records')}</small>}
+          {last > 0 && <div className={ui.group + ' tabular-nums'}>
             <AdminButton
               variant="ghost" size="icon"
               title={t('上一页', 'Previous page')}
-              disabled={!page}
+              disabled={loading || !page}
               onClick={() => update({page:page-1})}
             >
               <ChevronLeft />
             </AdminButton>
-            {page + 1} / {last + 1}
+            {shownPage + 1} / {last + 1}
             <AdminButton
               variant="ghost" size="icon"
               title={t('下一页', 'Next page')}
-              disabled={page >= last}
+              disabled={loading || page >= last}
               onClick={() => update({page:page+1})}
             >
               <ChevronRight />

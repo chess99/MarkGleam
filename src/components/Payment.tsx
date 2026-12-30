@@ -78,7 +78,7 @@ export function Payment({ locale }: { locale: Locale }) {
     }
   }, [orderId, refresh])
 
-  if (loading) return <p role="status">…</p>
+  if (loading) return <div className="payment-actions" role="status" aria-busy="true">…</div>
   if (!access || failed)
     return (
       <div className="payment-actions">

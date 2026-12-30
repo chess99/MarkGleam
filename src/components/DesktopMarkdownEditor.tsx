@@ -1,5 +1,16 @@
+import { useMemo } from 'react'
 import CodeMirror, { EditorView } from '@uiw/react-codemirror'
 import { markdown as markdownLanguage } from '@codemirror/lang-markdown'
+
+const basicSetup = {
+  lineNumbers: true,
+  foldGutter: true,
+  highlightActiveLine: true,
+  highlightActiveLineGutter: true,
+  autocompletion: true,
+  bracketMatching: true,
+  searchKeymap: true,
+}
 
 interface DesktopMarkdownEditorProps {
   value: string
@@ -14,26 +25,19 @@ export default function DesktopMarkdownEditor({
   dark,
   ariaLabel,
 }: DesktopMarkdownEditorProps) {
+  const extensions = useMemo(() => [
+    markdownLanguage(),
+    EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
+  ], [ariaLabel])
   return (
     <CodeMirror
       className="desktop-markdown-editor"
       value={value}
       height="100%"
-      extensions={[
-        markdownLanguage(),
-        EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
-      ]}
+      extensions={extensions}
       onChange={onChange}
       theme={dark ? 'dark' : 'light'}
-      basicSetup={{
-        lineNumbers: true,
-        foldGutter: true,
-        highlightActiveLine: true,
-        highlightActiveLineGutter: true,
-        autocompletion: true,
-        bracketMatching: true,
-        searchKeymap: true,
-      }}
+      basicSetup={basicSetup}
     />
   )
 }

@@ -2,9 +2,49 @@ import {
   cloneElement,
   isValidElement,
   useId,
+  useState,
   type ReactElement,
   type ReactNode,
 } from 'react'
+
+interface PixelFieldProps {
+  label: string
+  value: number
+  onChange: (value: number) => void
+  min: number
+  max: number
+  step?: number
+}
+
+// 只在输入完整尺寸时刷新预览，删掉旧数字或尚未输完时保留原尺寸。
+export function PixelField({ label, value, onChange, min, max, step }: PixelFieldProps) {
+  const [draft, setDraft] = useState<string>()
+  return (
+    <Field label={label} value={`${value}px`}>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        step={step}
+        value={draft ?? value}
+        onChange={({ currentTarget }) => {
+          const next = currentTarget.valueAsNumber
+          if (Number.isInteger(next) && next >= min && next <= max) {
+            setDraft(undefined)
+            onChange(next)
+          } else {
+            setDraft(currentTarget.value)
+          }
+        }}
+        onBlur={() => setDraft(undefined)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+        }}
+      />
+    </Field>
+  )
+}
 
 interface FieldProps {
   label: string

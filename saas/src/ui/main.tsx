@@ -5,18 +5,19 @@ import { useNavigate } from './navigation'
 import { Toast } from '../components/ui/toast'
 import { Header } from '../components/blocks/navigation'
 import '../styles/globals.css'
-import { unprefixed } from '../locale'
 import { uiModules } from './routes'
 import type { Order } from '../modules/billing/ui/orders'
 import type { PostsPage } from '../modules/content/domain/model'
 import type { ShowcasePage } from '../modules/showcase/domain/model'
-import { Busy, Context, request, type Result, type State } from './common'
+import { Busy, Context, ModalLoading, request, type Result, type State } from './common'
 import { ConfirmationProvider } from '../components/ui/confirmation'
 import { Footer } from './Integrations'
 
 const Checkout = uiModules.find(module => module.Checkout)?.Checkout
 
 type ShellProps = {
+  // 路由加载期间地址栏会先变化。页面和导航应与已加载的会话使用同一条路径。
+  path: string
   initialChinese: boolean
   initialState: State
   initialPosts?: PostsPage
@@ -25,23 +26,21 @@ type ShellProps = {
   children?: ReactNode
 }
 
-export function TenonShell({ initialChinese, initialState: state, initialPosts, initialShowcase, origin, children }: ShellProps) {
+export function TenonShell({ path, initialChinese, initialState: state, initialPosts, initialShowcase, origin, children }: ShellProps) {
   const router = useRouter()
   const search = useLocation({ select: location => location.searchStr })
   const navigate = useNavigate()
-  const reportPath = useLocation({ select:l=>unprefixed(l.pathname) })
   const lastMetric = useRef('')
   useEffect(() => {
-    if(lastMetric.current===reportPath || (navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl === true) return
-    lastMetric.current=reportPath
+    if(lastMetric.current===path || (navigator as Navigator & {globalPrivacyControl?:boolean}).globalPrivacyControl === true) return
+    lastMetric.current=path
     const event = ({ '/':'public_home','/pricing':'public_pricing',
-      '/docs':'public_docs','/blog':'public_blog','/showcase':'public_showcase' } as Record<string,string>)[reportPath]
+      '/docs':'public_docs','/blog':'public_blog','/showcase':'public_showcase' } as Record<string,string>)[path]
     if(!event) return
     void fetch('/api/events',{method:'POST',credentials:'same-origin',keepalive:true,
       headers:{'content-type':'application/json'},body:JSON.stringify({event})}).catch(()=>{})
-  },[reportPath])
+  },[path])
 
-  const path = reportPath.replace(/\/$/, '') || '/'
   const en = !initialChinese
   const [theme, color] = useState('light')
   const [toast, notify] = useState('')
@@ -158,9 +157,6 @@ export function TenonShell({ initialChinese, initialState: state, initialPosts, 
       return () => clearTimeout(id)
     }
   }, [toast])
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [path])
   return (
     <Context.Provider
       value={{ state, initialPosts, initialShowcase, origin: origin ?? '', path, en, t, go, toast, run, pending, refresh, pay, notify, login, previewUrl, setPreviewUrl }}
@@ -172,7 +168,7 @@ export function TenonShell({ initialChinese, initialState: state, initialPosts, 
       <div id="page-content" tabIndex={-1}><Suspense fallback={<Busy />}>{children}</Suspense></div>
       <Footer />
       {Checkout && checkout && state.user && (
-        <Suspense fallback={<Busy />}><Checkout key={checkout.id} id={checkout.id} initial={checkout.order} /></Suspense>
+        <Suspense fallback={<ModalLoading />}><Checkout key={checkout.id} id={checkout.id} initial={checkout.order} /></Suspense>
       )}
       {toast && (
         <Toast message={toast} closeLabel={t('关闭', 'Close')} dismiss={() => notify('')} />

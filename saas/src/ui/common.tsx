@@ -1,4 +1,5 @@
 import { createContext, useContext, lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useHydrated } from '@tanstack/react-router'
 import type { Order } from '../modules/billing/ui/orders'
 import type { PostsPage } from '../modules/content/domain/model'
 import type { ShowcasePage } from '../modules/showcase/domain/model'
@@ -93,8 +94,7 @@ export const money = (n: number, currency?: 'USD' | 'CNY') =>
   (currency === 'CNY' ? '¥' : '$') + (n / 100).toFixed(n % 100 === 0 ? 0 : 2)
 function LocalTime({ time, dateOnly = false }: { time: number; dateOnly?: boolean }) {
   const { en } = useUi()
-  const [local, showLocal] = useState(false)
-  useEffect(() => showLocal(true), [])
+  const local = useHydrated()
   const value = new Date(time)
   if (!local) return value.toISOString().slice(0, dateOnly ? 10 : 19).replace('T', ' ') + (dateOnly ? '' : ' UTC')
   return dateOnly ? value.toLocaleDateString(en ? 'en' : 'zh-CN') : value.toLocaleString(en ? 'en' : 'zh-CN')
@@ -125,6 +125,9 @@ export function Status({ value }: { value: string }) {
 }
 export function Busy() {
   return <LoaderCircle className="size-[18px] animate-spin motion-reduce:animate-none" role="status" aria-label="Loading" />
+}
+export function ModalLoading() {
+  return <div className="fixed inset-0 z-40 grid place-items-center bg-black/35 backdrop-blur-[4px]"><Busy /></div>
 }
 export function Copy({ value }: { value: string }) {
   const { t, notify } = useUi()
@@ -158,7 +161,7 @@ export function Modal({
   wide?: boolean
 }) {
   const { t, toast } = useUi()
-  return <Suspense fallback={<Busy />}><AppDialog title={title} closeLabel={t('关闭', 'Close')} close={close} wide={wide} message={toast}>
+  return <Suspense fallback={<ModalLoading />}><AppDialog title={title} closeLabel={t('关闭', 'Close')} close={close} wide={wide} message={toast}>
     {children}
   </AppDialog></Suspense>
 }
@@ -179,9 +182,9 @@ export function Send({
 }) {
   const { busy } = useUi(operation ?? '')
   return (
-    <Button disabled={disabled || busy} aria-busy={busy} variant={variant === 'dark' ? 'secondary' : 'default'} type="submit">
-      {busy && <LoaderCircle aria-hidden="true" className="size-[18px] animate-spin motion-reduce:animate-none" />}
-      {children}
+    <Button className="relative" disabled={disabled || busy} aria-busy={busy} variant={variant === 'dark' ? 'secondary' : 'default'} type="submit">
+      <span className={'inline-flex items-center justify-center gap-2' + (busy ? ' opacity-0' : '')}>{children}</span>
+      {busy && <LoaderCircle aria-hidden="true" className="absolute size-[18px] animate-spin motion-reduce:animate-none" />}
     </Button>
   )
 }
@@ -254,9 +257,12 @@ export function Pager({ page, turn, more, label, loading }: {
   const { t } = useUi()
   if (!page && !more) return null
   return (
-    <nav className="pager flex items-center justify-center gap-3 py-1" aria-label={label}>
-      <Button variant="outline" size="sm" disabled={!page} onClick={() => turn(page - 1)}>{t('上一页', 'Previous')}</Button>
-      <small>{loading ? <Busy /> : t(`第 ${page + 1} 页`, `Page ${page + 1}`)}</small>
+    <nav className="pager flex items-center justify-center gap-3 py-1" aria-label={label} aria-busy={loading}>
+      <Button variant="outline" size="sm" disabled={!page || loading} onClick={() => turn(page - 1)}>{t('上一页', 'Previous')}</Button>
+      <small className="grid min-w-[7ch] place-items-center tabular-nums">
+        <span className={loading ? 'invisible' : undefined}>{t(`第 ${page + 1} 页`, `Page ${page + 1}`)}</span>
+        {loading && <span className="absolute"><Busy /></span>}
+      </small>
       <Button variant="outline" size="sm" disabled={!more || loading} onClick={() => turn(page + 1)}>{t('下一页', 'Next')}</Button>
     </nav>
   )
@@ -264,7 +270,7 @@ export function Pager({ page, turn, more, label, loading }: {
 
 export function useHistoryPage<K extends keyof Lists>(key: K, label: string) {
   const { state } = useUi()
-  const [page, turn] = useState(0)
+  const [{page, previous}, select] = useState<{page: number; previous?: {state: State; key: K; items: Lists[K]}}>({page: 0})
   const initial: Partial<Lists> = state.data
   const fetchPage = page > 0 || key === 'notifications' || key === 'timeline' ||
     (key === 'tickets' && state.data.tickets?.some(t => t.hasEarlier))
@@ -274,16 +280,22 @@ export function useHistoryPage<K extends keyof Lists>(key: K, label: string) {
   )
   // The inbox's activity summary is useful while its owner-scoped detail page is loading.
   const items = result.value?.items ?? (!fetchPage || (!page && key === 'timeline') ? initial[key] : undefined)
+  // 仅在同一会话快照内翻页时保留当前记录。刷新、切换身份或读取失败后不复用。
+  const pending = !items && !result.error
+  const visible = items ?? (pending && previous?.state === state && previous.key === key ? previous.items : undefined)
+  function turn(next: number) {
+    select({page: next, previous: items ? {state, key, items} : undefined})
+  }
   useEffect(() => {
-    if (page && result.value && !result.value.items.length) turn(Math.max(0, Math.ceil(result.value.total / size) - 1))
+    if (page && result.value && !result.value.items.length) select({page: Math.max(0, Math.ceil(result.value.total / size) - 1)})
   }, [page, result.value, size])
   const more = page ? (page + 1) * size < (result.value?.total ?? 0) : state.data.hasMore[key]
   const pager = (
     <>
       {result.error && <Retry {...result} />}
-      {!items && !result.error && !page && <Busy />}
-      <Pager label={label} page={page} turn={turn} more={more} loading={!items && !result.error} />
+      {!visible && pending && <Empty><Busy /></Empty>}
+      <Pager label={label} page={page} turn={turn} more={more} loading={pending} />
     </>
   )
-  return { items: items ?? [], pager, loading: !items, first: () => turn(0) }
+  return { items: visible ?? [], pager, loading: !items, first: () => select({page: 0}) }
 }

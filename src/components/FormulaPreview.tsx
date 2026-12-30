@@ -1,38 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '../store'
 
 export function FormulaPreview({ formula }: { formula: string }) {
   const locale = useAppStore((state) => state.locale)
-  const [renderState, setRenderState] = useState<{
-    formula: string
-    html: string
-    error: boolean
-  }>()
+  const [katex, setKatex] = useState<typeof import('katex').default | null>()
 
   useEffect(() => {
-    let active = true
-    void import('katex').then(({ default: katex }) => {
-      try {
-        const html = katex.renderToString(formula, {
-          displayMode: true,
-          throwOnError: true,
-          strict: 'warn',
-          trust: false,
-          output: 'htmlAndMathml',
-        })
-        if (active) setRenderState({ formula, html, error: false })
-      } catch {
-        if (active) setRenderState({ formula, html: '', error: true })
-      }
-    })
-    return () => {
-      active = false
+    void import('katex').then(
+      (module) => setKatex(module.default),
+      () => setKatex(null),
+    )
+  }, [])
+
+  const html = useMemo(() => {
+    if (!katex) return
+    try {
+      return katex.renderToString(formula, {
+        displayMode: true,
+        throwOnError: true,
+        strict: 'warn',
+        trust: false,
+        output: 'htmlAndMathml',
+      })
+    } catch {
+      return undefined
     }
-  }, [formula])
+  }, [formula, katex])
 
-  const current = renderState?.formula === formula ? renderState : undefined
-
-  if (!current) {
+  if (katex === undefined) {
     return (
       <div className="katex-display" data-render-state="loading">
         <span className="render-loader" />
@@ -40,7 +35,7 @@ export function FormulaPreview({ formula }: { formula: string }) {
     )
   }
 
-  if (current.error) {
+  if (html === undefined) {
     return (
       <div className="mermaid-error" data-render-state="error">
         {locale === 'zh-CN'
@@ -55,7 +50,7 @@ export function FormulaPreview({ formula }: { formula: string }) {
   return (
     <div
       data-render-state="ready"
-      dangerouslySetInnerHTML={{ __html: current.html }}
+      dangerouslySetInnerHTML={{ __html: html }}
     />
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { ChevronDown, LayoutGrid } from 'lucide-react'
 import {
   getLocalizedPageContent,
@@ -23,10 +23,10 @@ export function ToolContext({
     (candidate) => candidate.id !== 'visual-workspace',
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     desktopActiveLinkRef.current?.scrollIntoView({
       block: 'nearest',
-      inline: 'center',
+      inline: 'nearest',
     })
   }, [page.id])
 

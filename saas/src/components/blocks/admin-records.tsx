@@ -30,7 +30,7 @@ export function AdminRecords<T extends Entry>(props: RecordsProps<T>) {
           </AdminButton>
           {selected && <AdminButton onClick={() => select(undefined)}>{t('清除筛选', 'Clear filter')}</AdminButton>}
           {choosing && (
-            <AdminDialog title={t('筛选用户', 'Filter by user')} close={() => choose(false)}>
+            <AdminDialog title={t('筛选用户', 'Filter by user')} close={() => choose(false)} className="h-[min(90dvh,40rem)] content-start">
               <AdminList<User>
                 operation="admin.accounts"
                 pageSize={6}

@@ -1,7 +1,7 @@
 import { ProBadge } from './ProBadge'
 import { GradientPicker } from './GradientPicker'
 import { PresetLibrary } from './PresetLibrary'
-import { useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ImagePlus, RotateCcw, Sparkles, Type, X } from 'lucide-react'
 import { themes, isCreatorTheme } from '../data/themes'
 import { t } from '../i18n'
@@ -20,7 +20,7 @@ import type {
 } from '../types'
 import { CleanExportControl } from './CleanExportControl'
 import { useAccount } from './AccountProvider'
-import { Field } from './Field'
+import { Field, PixelField } from './Field'
 
 const canvasPresets: {
   id: CanvasPreset
@@ -205,6 +205,13 @@ export function Inspector({
     onToast(t(locale, 'allSettingsReset'), 'success', undoAction(token))
   }
 
+  const panelId = useId()
+  const panel = useRef<HTMLDivElement>(null)
+  const scrollPositions = useRef<Partial<Record<InspectorTab, number>>>({})
+  useLayoutEffect(() => {
+    if (panel.current) panel.current.scrollTop = scrollPositions.current[activeTab] ?? 0
+  }, [activeTab])
+
   const tabs: { id: InspectorTab; label: string }[] = [
     { id: 'theme', label: t(locale, 'theme') },
     { id: 'canvas', label: t(locale, 'canvas') },
@@ -222,11 +229,25 @@ export function Inspector({
   return (
     <aside className="pane inspector-pane" aria-label={t(locale, 'settings')}>
       <div className="inspector-tabs" role="tablist">
-        {tabs.map((tab) => (
+        {tabs.map((tab, index) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
+            id={`${panelId}-${tab.id}`}
+            aria-controls={panelId}
+            tabIndex={activeTab === tab.id ? 0 : -1}
+            onKeyDown={(event) => {
+              let next
+              if (event.key === 'ArrowRight') next = (index + 1) % tabs.length
+              else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length
+              else if (event.key === 'Home') next = 0
+              else if (event.key === 'End') next = tabs.length - 1
+              else return
+              event.preventDefault()
+              setInspectorTab(tabs[next].id)
+              document.getElementById(`${panelId}-${tabs[next].id}`)?.focus({ preventScroll: true })
+            }}
             aria-selected={activeTab === tab.id}
             className={activeTab === tab.id ? 'active' : ''}
             onClick={() => setInspectorTab(tab.id)}
@@ -236,7 +257,16 @@ export function Inspector({
         ))}
       </div>
 
-      <div className="inspector-scroll">
+      <div
+        className="inspector-scroll"
+        role="tabpanel"
+        id={panelId}
+        aria-labelledby={`${panelId}-${activeTab}`}
+        ref={panel}
+        onScroll={(event) => {
+          scrollPositions.current[activeTab] = event.currentTarget.scrollTop
+        }}
+      >
         {toolRecommendation && toolName && (
           <section
             className="tool-recommendation-card"
@@ -403,37 +433,20 @@ export function Inspector({
             </section>
 
             <section className="control-section control-stack">
-              <Field label={t(locale, 'width')} value={`${canvas.width}px`}>
-                <input
-                  type="number"
-                  min="320"
-                  max="2400"
-                  value={canvas.width}
-                  onChange={(event) =>
-                    updateCanvas({
-                      preset: 'custom',
-                      width: Number(event.target.value),
-                    })
-                  }
-                />
-              </Field>
-              <Field
+              <PixelField
+                label={t(locale, 'width')}
+                value={canvas.width}
+                min={320}
+                max={2400}
+                onChange={(width) => updateCanvas({ preset: 'custom', width })}
+              />
+              <PixelField
                 label={t(locale, 'minHeight')}
-                value={`${canvas.minHeight}px`}
-              >
-                <input
-                  type="number"
-                  min="320"
-                  max="6000"
-                  value={canvas.minHeight}
-                  onChange={(event) =>
-                    updateCanvas({
-                      preset: 'custom',
-                      minHeight: Number(event.target.value),
-                    })
-                  }
-                />
-              </Field>
+                value={canvas.minHeight}
+                min={320}
+                max={6000}
+                onChange={(minHeight) => updateCanvas({ preset: 'custom', minHeight })}
+              />
               <Field
                 label={t(locale, 'padding')}
                 value={`${canvas.paddingX}px`}
@@ -699,29 +712,19 @@ export function Inspector({
                       ))}
                     </div>
                   </Field>
-                  <Field
+                  <PixelField
                     label={t(
                       locale,
                       exportConfig.splitMode === 'fixed'
                         ? 'pageHeight'
                         : 'splitHeight',
                     )}
-                    value={`${exportConfig.splitHeight}px`}
-                  >
-                    <input
-                      type="number"
-                      min="640"
-                      max="7000"
-                      step="16"
-                      value={exportConfig.splitHeight}
-                      onChange={(event) => {
-                        const splitHeight = event.currentTarget.valueAsNumber
-                        if (Number.isFinite(splitHeight)) {
-                          updateExport({ splitHeight })
-                        }
-                      }}
-                    />
-                  </Field>
+                    value={exportConfig.splitHeight}
+                    min={640}
+                    max={7000}
+                    step={16}
+                    onChange={(splitHeight) => updateExport({ splitHeight })}
+                  />
                   <p className="export-optimization-hint">
                     {t(
                       locale,

@@ -1,34 +1,11 @@
 import type { ExportConfig } from '../types'
 import { sanitizeFilename } from './css'
+import { waitForRenderReady } from './export'
 
 const PRINT_HOST_SELECTOR = '[data-md2img-print-host]'
 
 export interface PrintOptions {
   preserveBackground?: boolean
-}
-
-const waitForPrintReady = async (surface: HTMLElement) => {
-  await document.fonts?.ready
-  const timeoutAt = Date.now() + 8000
-  while (
-    surface.querySelector(
-      '[data-mermaid-state="loading"], [data-render-state="loading"]',
-    ) &&
-    Date.now() < timeoutAt
-  ) {
-    await new Promise((resolve) => window.setTimeout(resolve, 80))
-  }
-  const images = [...surface.querySelectorAll<HTMLImageElement>('img')]
-  await Promise.all(
-    images.map(async (image) => {
-      if (image.complete) return
-      await new Promise<void>((resolve) => {
-        image.addEventListener('load', () => resolve(), { once: true })
-        image.addEventListener('error', () => resolve(), { once: true })
-        window.setTimeout(resolve, 5000)
-      })
-    }),
-  )
 }
 
 export const createPrintHost = (
@@ -71,7 +48,7 @@ export const runPrint = async (
   config: ExportConfig,
   options: PrintOptions = {},
 ) => {
-  await waitForPrintReady(surface)
+  await waitForRenderReady(surface)
   const host = createPrintHost(surface, config, options)
   const previousTitle = document.title
   const printTitle = sanitizeFilename(config.filename)

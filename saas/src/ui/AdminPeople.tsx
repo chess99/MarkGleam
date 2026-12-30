@@ -79,17 +79,21 @@ export function UserDetails({ id, close }: { id: string; close: () => void }) {
     }).catch((err) => { if (!controller.signal.aborted) fail(err.message) })
     return () => controller.abort()
   }, [id, state, retry])
-  if (!target || error) return (
-    <AdminDialog title={t('用户详情', 'User details')} close={close}>
+  const person = target?.id === id && !error ? target : undefined
+  const loading = <div className="grid place-items-center"><Busy /></div>
+  return (
+    <AdminDialog wide title={person?.name ?? t('用户详情', 'User details')} close={close}
+      className="h-[min(90dvh,46rem)] grid-rows-[auto_minmax(0,1fr)] max-[680px]:p-4">
       {error ? (
-        <AdminButton onClick={() => repeat(retry + 1)}>{t('加载失败，重试', 'Failed to load. Retry')}</AdminButton>
-      ) : <Busy />}
+        <AdminButton className="place-self-center" onClick={() => repeat(retry + 1)}>{t('加载失败，重试', 'Failed to load. Retry')}</AdminButton>
+      ) : person ? (
+        <Suspense fallback={loading}><AccountPanel key={person.id} target={person} /></Suspense>
+      ) : loading}
     </AdminDialog>
   )
-  return <AccountPanel target={target} close={close} />
 }
 
-function AccountPanel({ target, close }: { target: User; close: () => void }) {
+function AccountPanel({ target }: { target: User }) {
   const ask = useConfirmation()
   const {
     state: { user, admin, sandbox },
@@ -104,18 +108,19 @@ function AccountPanel({ target, close }: { target: User; close: () => void }) {
     ...userTabs.map(([key, zh, en]) => [key, t(zh, en)]),
   ]
   const tools = { tab, target, select }
+  const isTab = tabs.some(([id]) => id === tab)
   return (
-    <AdminDialog wide close={close} title={target.name}>
-      <div className={ui.row}>
-        <div>
+    <div className="flex min-h-0 min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <div className="min-w-0">
           {target.email} <AccessLevel level={target.accessLevel}/>
           <small className={ui.note}>{target.id}</small>
         </div>
         <Copy value={target.id} />
       </div>
-      <div className={ui.group}>
+      <div className={ui.group + ' empty:hidden'}>
         {uiModules.map(({ feature, UserActions }) => UserActions && (
-          <Suspense key={feature} fallback={null}><UserActions {...tools} /></Suspense>
+          <UserActions key={feature} {...tools} />
         ))}
         {target.id !== user?.id && (
           <>
@@ -148,21 +153,29 @@ function AccountPanel({ target, close }: { target: User; close: () => void }) {
           </>
         )}
       </div>
-      {canReset && tab==='password' && <OperatorPassword key={target.id} userId={target.id} name={target.name} close={()=>select('history')}/>}
-      <Tabs value={tabs.some(([id]) => id === tab) ? tab : null} onValueChange={value => { if (typeof value === 'string') select(value) }}>
-        <TabsList aria-label={t('账户详情','Account details')}>
+      <Tabs className="flex min-h-48 min-w-0 flex-1 flex-col" value={isTab ? tab : null} onValueChange={value => { if (typeof value === 'string') select(value) }}>
+        <TabsList className="shrink-0" aria-label={t('账户详情','Account details')}>
           {tabs.map(([id,label]) => <TabsTrigger key={id} value={id}>{label}</TabsTrigger>)}
         </TabsList>
-        <TabsContent value="history">{tab === 'history' && <AdminList<Timeline>
-          operation="admin.timeline" placeholder={t('搜索事件类型、对象编号或正文','Search event, object ID or text')} userId={target.id} pageSize={5} render={items => <History events={items}/>}/>}</TabsContent>
-        {userTabs.map(([id, , , Panel]) => (
-          <TabsContent key={id} value={id}>{tab === id && <Panel userId={target.id} />}</TabsContent>
-        ))}
+        <div key={tab} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+          <TabsContent value="history">{tab === 'history' && <AdminList<Timeline>
+            operation="admin.timeline" placeholder={t('搜索事件类型、对象编号或正文','Search event, object ID or text')} userId={target.id} pageSize={5} render={items => <History events={items}/>}/>}</TabsContent>
+          {userTabs.map(([id, , , Panel]) => (
+            <TabsContent key={id} value={id}>
+              {tab === id && <Suspense fallback={<div className="grid min-h-32 place-items-center"><Busy /></div>}>
+                <Panel userId={target.id} />
+              </Suspense>}
+            </TabsContent>
+          ))}
+          {!isTab && <div className="pt-3">
+            {canReset && tab==='password' && <OperatorPassword userId={target.id} name={target.name} close={()=>select('history')}/>}
+            {uiModules.map(({ feature, UserTools }) => UserTools && (
+              <Suspense key={feature} fallback={<Busy />}><UserTools {...tools} /></Suspense>
+            ))}
+          </div>}
+        </div>
       </Tabs>
-      {uiModules.map(({ feature, UserTools }) => UserTools && (
-        <Suspense key={feature} fallback={<Busy />}><UserTools {...tools} /></Suspense>
-      ))}
-    </AdminDialog>
+    </div>
   )
 }
 export function People() {
