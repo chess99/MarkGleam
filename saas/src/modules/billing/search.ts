@@ -66,7 +66,8 @@ export default {
     const id = product.lifetime.id
     return sql`, CASE
       WHEN disabled_at IS NOT NULL THEN 'disabled'
-      WHEN EXISTS(SELECT 1 FROM orders WHERE user_id=users.id AND plan_id=${id} AND status='paid') THEN 'lifetime'
+      WHEN EXISTS(SELECT 1 FROM orders WHERE user_id=users.id AND plan_id=${id} AND status='paid')
+        OR EXISTS(SELECT 1 FROM memberships WHERE user_id=users.id AND plan_id=${id} AND expires_at IS NULL) THEN 'lifetime'
       WHEN EXISTS(SELECT 1 FROM memberships WHERE user_id=users.id AND plan_id=${id} AND expires_at>${Date.now()}
         AND (starts_at IS NULL OR expires_at>starts_at)) THEN 'member'
       WHEN EXISTS(SELECT 1 FROM trial_invitations WHERE user_id=users.id AND plan_id=${id} AND status='active'

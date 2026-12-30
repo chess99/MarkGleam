@@ -14,8 +14,12 @@ const plan = () => text('plan_id').notNull().references(() => plans.id)
 
 export const memberships = table('memberships', {
   ...owned(), planId: plan(), name: text('name').notNull(), credits: integer('credits').notNull(),
-  expiresAt: expires(), startsAt: time('starts_at'), source: text('source', { enum: ['gift', 'code'] }).notNull(), createdAt: created(),
-}, t => [index('memberships_workspace_created').on(t.workspaceId, t.createdAt)])
+  expiresAt: time('expires_at'), startsAt: time('starts_at'), source: text('source', { enum: ['gift', 'code'] }).notNull(), createdAt: created(),
+}, t => [
+  index('memberships_workspace_created').on(t.workspaceId, t.createdAt),
+  uniqueIndex('memberships_lifetime').on(t.workspaceId, t.planId).where(sql`expires_at IS NULL`),
+  check('membership_lifetime_gift', sql`expires_at IS NOT NULL OR (source='gift' AND credits=0 AND starts_at IS NOT NULL AND starts_at=created_at)`),
+])
 
 // 邀请绑定具体账户，不存储可转发的兑换密钥。激活时使用同一 ID 创建专属积分批次。
 export const trialInvitations = table('trial_invitations', {

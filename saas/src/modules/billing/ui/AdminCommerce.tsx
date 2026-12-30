@@ -12,22 +12,31 @@ import { AdminList, Table } from '../../../ui/AdminList'
 
 const cents = (text: string) => Math.round(Number(text) * 100)
 export function membershipPlans(plans: Plan[] = []) {
-  return plans.filter(p => p.enabled && (p.interval !== 'once' || p.id === product.lifetime?.id))
+  return plans.filter(p => p.enabled && (product.lifetime ? p.id === product.lifetime.id : p.interval !== 'once'))
 }
 
-export function MemberFields() {
+export function MemberFields({ gift = false }: { gift?: boolean }) {
   const {
     state: { data },
     t,
   } = useUi()
   const plans = membershipPlans(data.plans)
+  const canGiftLifetime = gift && !!product.lifetime
+  const [duration, setDuration] = useState('lifetime')
   return (
     <>
       <ChoiceField label={t('会员套餐', 'Membership plan')} name="planId" required defaultValue={plans.length === 1 ? plans[0].id : undefined} placeholder={plans.length ? t('选择套餐', 'Choose plan') : t('当前无可用会员套餐', 'No membership plans available')} choices={plans.map(p => ({value:p.id,label:p.name+' · '+p.id+(p.credits?' · '+p.credits+' '+t('积分','credits'):'')}))} />
-      <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
+      {canGiftLifetime && (
+        <ChoiceField label={t('赠送期限', 'Gift duration')} name="duration" required
+          value={duration} change={setDuration} choices={[
+            { value: 'lifetime', label: t('永久有效', 'Lifetime') },
+            { value: 'limited', label: t('指定天数', 'Fixed number of days') },
+          ]} />
+      )}
+      {(!canGiftLifetime || duration === 'limited') && <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
         {t('会员有效期（天）', 'Membership duration (days)')}
         <Input name="memberDays" type="number" min="1" max="3650" defaultValue={30} required />
-      </label>
+      </label>}
     </>
   )
 }

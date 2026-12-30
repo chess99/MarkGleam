@@ -13,7 +13,7 @@ import { registerBillingWrites } from './platform/db/writes.ts'
 import { search } from '../../platform/db/search.ts'
 import { catalog } from './domain/catalog.ts'
 import { accessRoute } from './platform/access.ts'
-import { accessRights, catalogPage, catalogPreview, plan } from './platform/db/selection.ts'
+import { accessRights, catalogPage, catalogPreview, latestMembership, lifetimePurchase, plan } from './platform/db/selection.ts'
 import { businessRegister, signupCohorts } from './platform/db/business-insights.ts'
 import { periodReport, type ReportInput } from './platform/db/period-report.ts'
 import type { Filter } from '../../domain/query.ts'
@@ -94,8 +94,7 @@ export default {
         const planId = name === 'billing.renew' ? d.subscriptions[0]?.planId : text(input.planId)
         await plan(q, planId ?? '')
         if (product.lifetime && planId === product.lifetime.id) {
-          d.orders = await repo.list('orders', sql`WHERE workspace_id=${w} AND plan_id=${planId}
-            AND status IN ('paid','pending')`)
+          await lifetimePurchase(q, w, planId)
         } else if (d.catalog?.[0]?.interval === 'once') {
           d.orders = await repo.list('orders', sql`WHERE workspace_id=${w} AND plan_id=${planId ?? ''}
             AND status='pending' AND ${repo.json('checkout_json','processing')} IS NOT NULL LIMIT 1`)
@@ -116,13 +115,17 @@ export default {
         d.trials = await repo.list('trialInvitations', sql`WHERE workspace_id=${w} AND user_id=${target}
           AND (id=${item} OR (status='invited' AND invite_until>${q.now}) OR (status='active' AND expires_at>${q.now}))`)
         d.subscriptions = await repo.list('subscriptions', sql`WHERE workspace_id=${w} AND expires_at>${q.now}`)
-        d.memberships = await repo.list('memberships', sql`WHERE workspace_id=${w} AND expires_at>${q.now} AND (starts_at IS NULL OR expires_at>starts_at)`)
+        await latestMembership(q, w)
         if (name !== 'trial.invite') await loadWallet(q, target, { batch: item })
         break
       }
       case 'credits.grant': case 'credits.deduct': case 'billing.gift':
         if (!(await q.users(sql`WHERE id=${user}`)).length) break
-        if (name === 'billing.gift') d.memberships = await repo.list('memberships', sql`WHERE user_id=${user} AND (starts_at IS NULL OR expires_at>starts_at) ORDER BY expires_at DESC, created_at DESC, id DESC LIMIT 1`)
+        if (name === 'billing.gift') {
+          const w = await q.space(user)
+          if (input.lifetime === true) await lifetimePurchase(q, w, text(input.planId))
+          else await latestMembership(q, w)
+        }
         return loadWallet(q, user)
     }
   },

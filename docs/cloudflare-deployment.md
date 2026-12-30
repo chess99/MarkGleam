@@ -26,7 +26,7 @@ npx wrangler d1 migrations list DB --local --persist-to .data/migration-test --c
 
 ## 2. 新建生产资源
 
-- 创建名为 `markgleam-saas` 的空白 D1。在空库上执行 [初始迁移](../saas/migrations/0001_markgleam.sql) 及 [云端预设迁移](../saas/migrations/0002_presets.sql)。生产请求只核验数据库结构。首次部署无需导入旧数据。
+- 创建名为 `markgleam-saas` 的空白 D1。依次执行[初始迁移](../saas/migrations/0001_markgleam.sql)、[云端预设迁移](../saas/migrations/0002_presets.sql)和[永久会员赠送迁移](../saas/migrations/0003_lifetime_gifts.sql)。生产请求只核验数据库结构。首次部署无需导入旧数据。
 - 使用 [saas/wrangler.jsonc](../saas/wrangler.jsonc) 中的 Worker 名、DB 绑定、兼容日期和每分钟 Cron。数据库编号为全零占位。构建时传入生产环境的 `MARKGLEAM_D1_ID`，生成配置位于 `saas/.output-worker/server/wrangler.json`。每次构建都会覆盖生成配置。
 - 为 Worker 设置公开变量和 Secrets。名称见[配置清单](../.dev.vars.example)。确保 `TENON_SANDBOX=false`，初次上线建议设置 `TENON_SALES_PAUSED=true`。任何密钥都应独立生成并保存在平台托管的 Secrets 中。
 - 先在预发布环境验证，再把公开域名关联到生产 Worker。核对同域名下是否有其他 Pages、Worker 路由或重定向规则。不要让 CDN 缓存 `/api/*`、`/_serverFn/*`、登录、账户、后台及含身份或 Cookie 的响应。
@@ -76,6 +76,8 @@ OAuth 在服务商后台登记完整 HTTPS 回调地址。验证码五分钟有�
 启用收款前可在具备生产配置的受控终端执行 `npm run doctor -- --production`。该命令只核对配置，不连接真实商户。切换生产时同时更换商户密钥、商品映射和通知地址，确认 `PAYMENT_TEST_MODE=false` 后再设置 `TENON_SALES_PAUSED=false`。
 
 ## 4. 发布和回滚
+
+`0003_lifetime_gifts.sql` 会重建会员表，保留历史赠送和兑换的到期日。新版 Worker 上线后再发放永久会员，旧版无法识别没有到期日的赠送。
 
 [GitHub Actions](../.github/workflows/verify.yml) 在推送和拉取请求时只验证。生产发布需从 `main` 手动运行工作流并勾选 `deploy`。使用名为 `production` 的 GitHub Environment，配置变量 `MARKGLEAM_D1_ID` 和密钥 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`。API Token 只授予目标账户必要的 Worker 发布及 D1 迁移权限。发布前核对 Cloudflare 中已有的用户身份、邮件与收款配置。构建不会自动上传这些密钥。
 

@@ -197,7 +197,7 @@ export function Billing() {
   const ask = useConfirmation()
   const {
     state: {
-      data: { plans, membership, lifetimeOrder, subscription: s, balance, reserved },
+      data: { plans, membership, entitlement, lifetimeOrder, subscription: s, balance, reserved },
       providers,
       sandbox,
     },
@@ -208,7 +208,7 @@ export function Billing() {
   } = useUi('billing.renew', 'billing.cancel', 'payments/')
   const renewing = plans?.find((p) => p.id === s?.planId)
   const subscriptions = !product.lifetime && (s || plans?.some(plan => plan.interval !== 'once'))
-  const owned = lifetimeOrder?.status === 'paid'
+  const owned = entitlement === 'lifetime'
   const pending = lifetimeOrder?.status === 'pending'
   const member = membership?.status === 'active' && membership.planId === product.lifetime?.id ? membership : null
   return (
@@ -228,7 +228,7 @@ export function Billing() {
                 <h2 className="text-2xl font-bold">{owned ? product.lifetime.name+' · '+t('永久版','Lifetime')
                   : member?.name ?? t('免费版','Free')}</h2>
                 {owned && <p>{t('永久有效，无需续费。','Lifetime access, no renewal required.')}</p>}
-                {!owned && member && <p>{member.source === 'trial' ? t('试用至','Trial ends') : t('有效期至','Valid until')} {stamp(member.expiresAt)}</p>}
+                {!owned && member && member.expiresAt !== null && <p>{member.source === 'trial' ? t('试用至','Trial ends') : t('有效期至','Valid until')} {stamp(member.expiresAt)}</p>}
                 {!owned && !member && !pending && product.externalApp && <p className="text-sm text-muted-foreground">
                   {t('永久版一次付费，无需续费。','Lifetime access is a one-time purchase.')}
                 </p>}
@@ -328,7 +328,7 @@ export function Billing() {
             )}
           </div>}
         </div>
-        {!product.lifetime && membership && (
+        {!product.lifetime && membership && membership.expiresAt !== null && (
           <article className="flex min-w-0 flex-col gap-5 rounded-card border border-border bg-card p-5 sm:p-6">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl leading-tight font-semibold tracking-tight">

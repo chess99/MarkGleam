@@ -10,7 +10,7 @@ import { check, context, oauthNames, sandbox } from '../../../platform/model.ts'
 import { requestSettings, settingsEnabled } from '../../../platform/settings.ts'
 import { publicPresentation, readPresentation } from '../../../platform/site-presentation.ts'
 import { catalog } from '../domain/catalog.ts'
-import { activeMembership, publicOrder } from '../domain/view.ts'
+import { activeMembership, entitlement, publicOrder } from '../domain/view.ts'
 import type { AccessSnapshot } from '../contracts/access.ts'
 import { accessRights, catalogPreview } from './db/selection.ts'
 
@@ -35,8 +35,6 @@ export async function accessRoute({path, req, store, env: deployment}: HttpConte
   const order = latest && publicOrder(latest)
   const member = user && activeMembership(s.domain, user.id, ctx.now)
   const membership = member?.planId === id ? member : null
-  const entitlement = order?.status === 'paid' ? 'lifetime' :
-    membership?.status !== 'active' ? 'free' : membership.source === 'trial' ? 'trial' : 'member'
   const providers = publicProviders(s.domain,env)
   const sandboxMode = sandbox(env)
   const checkouts = !plan || providers.salesPaused ? [] : sandboxMode ? ['sandbox'] : (providers.payments ?? []).filter(channel =>
@@ -59,7 +57,7 @@ export async function accessRoute({path, req, store, env: deployment}: HttpConte
       planId:membership.planId, name:membership.name, source:membership.source,
       status:membership.status, expiresAt:membership.expiresAt,
     },
-    entitlement, site:publicPresentation(await readPresentation(store)),
+    entitlement:entitlement(latest, membership), site:publicPresentation(await readPresentation(store)),
   }
   return Response.json(result,{headers:{'cache-control':'private, no-store'}})
 }

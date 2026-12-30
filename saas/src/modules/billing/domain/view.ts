@@ -1,5 +1,6 @@
 import { catalog, settings, membership } from './catalog.ts'
 import { subscription } from './commerce.ts'
+import { product } from '../../../product.ts'
 import { wallet } from './credits.ts'
 import type { Order } from './model.ts'
 import type { FirstPage } from '../../../domain/query.ts'
@@ -31,14 +32,23 @@ export function activeMembership(s: DomainState, id: string, now: number) {
     createdAt:trial.acceptedAt!, source:'trial', status:'active' } as const
 }
 
+export function entitlement(order: Order | undefined, member: ReturnType<typeof activeMembership>) {
+  if (order?.status === 'paid') return 'lifetime'
+  if (member?.status !== 'active' || member.planId !== product.lifetime?.id) return 'free'
+  if (member.expiresAt === null) return 'lifetime'
+  return member.source === 'trial' ? 'trial' : 'member'
+}
+
 export function billingView(s: DomainState, ctx: Context, page: FirstPage, held: number) {
   const uid = ctx.user?.id ?? ''
   const {ledger, ...totals} = wallet(s,uid,ctx.now,held)
+  const member = activeMembership(s,uid,ctx.now)
   return {
     lifetimeOrder: s.lifetimeOrder ? publicOrder(s.lifetimeOrder) : null,
+    ...(product.lifetime && { entitlement: entitlement(s.lifetimeOrder, member) }),
     plans: catalog(s,ctx.providers?.cnyPrices).filter(plan => plan.enabled),
     ...settings(s),
-    membership: activeMembership(s,uid,ctx.now),
+    membership: member,
     ...totals,
     ledger: page('ledger',ledger),
     orders: page('orders',mine(s.orders,uid)).map(publicOrder),

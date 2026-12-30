@@ -17,6 +17,14 @@
 
 订单归属、金额、回执、退款与有效权益由服务端核验。作品的渲染与下载在本地执行，客户端显示的付费功能无法阻止用户自行修改前端。新增需要强制授权的服务端能力时，须在处理请求的事务内重新核验身份和权益。
 
+## 永久会员与限时权益
+
+在后台「用户 → 查看详情 → 赠送会员」可以给任意账户（含管理员本人）赠送 PRO。默认选择「永久有效」，临时开放时改选「指定天数」。已开通永久版的账户不再显示赠送入口。有待付款订单时，先完成付款或确认关单，再决定是否赠送。
+
+已付买断订单或永久赠送均令 `/api/access` 返回 `entitlement: "lifetime"`。永久赠送通过 `billing.gift` 提交 `{userId, planId, lifetime: true}`，记录为 `source: "gift"`、`expiresAt: null`，不会生成订单、积分或推广佣金。限时赠送沿用 `memberDays`，与永久选项互斥。会员码、试用及历史赠送按原有期限生效。
+
+永久赠送同步自 TenonBox 提交 `debcf20`。发布前按[部署说明](../docs/cloudflare-deployment.md)应用 [billing.v2 迁移](migrations/0003_lifetime_gifts.sql)。迁移保留历史到期日。所有服务升级后再发放永久会员，旧版无法识别无到期日的赠送。
+
 ## 独立工具前台
 
 站点只维护一份商品配置。编辑器通过 [账户接口](../src/lib/account.ts) 读取服务端判定的 `entitlement`，通过 [支付接口](../src/lib/checkout.ts) 核价、复用订单或恢复收银台。会员判断、促销核价和支付结算仍由计费模块负责。[公开页请求](src/platform/editor.server.ts) 在首页与定价页复用来源记录，读取匿名报价时不带买家 Cookie。[三语政策](../src/data/policies.json) 同时提供静态页和站内文档的正文。

@@ -43,7 +43,7 @@ export function Header({ theme, toggle }: { theme: string; toggle: () => void })
   }, [menu])
   const authPage = path === '/sign-in' || path === '/sign-up'
   const signup = registration === 'invite' ? t('邀请注册', 'Join by invitation') : t('免费注册', 'Sign up')
-  const lifetimeOwner = product.lifetime && data.lifetimeOrder?.status === 'paid'
+  const lifetimeOwner = data.entitlement === 'lifetime'
   const links = [
     ['/', t('返回编辑器', 'Back to editor')],
     ...navigation(t),
@@ -82,7 +82,7 @@ export function Header({ theme, toggle }: { theme: string; toggle: () => void })
           <>
             {enabled('billing') && (
               <Link className="flex items-center gap-1 rounded-full bg-accent px-2.5 py-1.5 font-semibold text-accent-foreground" to={product.lifetime ? '/settings/billing' : '/settings/credits'}>
-                {product.lifetime ? (data.lifetimeOrder?.status==='paid' || data.membership?.status==='active'
+                {product.lifetime ? (lifetimeOwner || data.membership?.status==='active'
                   ? 'PRO' : t('免费版','Free')) : <><Coins />{data.balance}</>}
               </Link>
             )}

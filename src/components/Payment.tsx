@@ -179,7 +179,7 @@ export function Payment({ locale }: { locale: Locale }) {
   }
   return (
     <div className="payment-actions">
-      {access.membership?.status === 'active' && (
+      {access.membership?.status === 'active' && access.membership.expiresAt !== null && (
         <small>
           {l('现有 PRO 有效期至', 'Current PRO expires', '現在の PRO 有効期限')}{' '}
           {formatMembershipDate(access.membership.expiresAt, locale)}

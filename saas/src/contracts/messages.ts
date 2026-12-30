@@ -8,6 +8,7 @@ export type MessageParams = {
   admin?: boolean
   amount?: number
   days?: number
+  lifetime?: boolean
   withdrawn?: number
   expired?: number
   beforeGrant?: boolean
@@ -16,7 +17,8 @@ export type MessageParams = {
 type Copy = Pair | ((params: MessageParams) => Pair)
 
 // 事件编码和参数是持久化契约。用户填写的商品名、文章标题和备注只作为数据插入一次。
-function membership({ name, days, amount }: MessageParams): Pair {
+function membership({ name, days, amount, lifetime }: MessageParams): Pair {
+  if (lifetime) return [`已获赠 ${name} 永久会员`, `You received lifetime access to ${name}.`]
   return amount
     ? [`获得 ${name} 会员 ${days} 天和 ${amount} 点积分`, `Received ${days} days of ${name} membership and ${amount} credits.`]
     : [`获得 ${name} 会员 ${days} 天`, `Received ${days} days of ${name} membership.`]
@@ -149,6 +151,9 @@ const errors = {
   "error.membership.recurringRequired": ["会员权益需要月付或年付方案","Membership requires a monthly or annual plan."],
   "error.membership.active": ["其他会员方案尚未到期","Another membership plan is still active."],
   "error.membership.expiryRange": ["会员到期时间超出范围","The membership expiry date is out of range."],
+  "error.membership.duration": ["请选择永久赠送或填写会员天数，两者只能选一项","Choose lifetime access or specify a duration in days."],
+  "error.membership.lifetimeOnly": ["只有买断商品可以赠送永久会员","Only a lifetime plan can be gifted permanently."],
+  "error.membership.pending": ["请先处理该账户的待付款订单","Resolve this account’s pending order before granting lifetime access."],
   "error.sales.paused": ["暂不接受新订单。已有订单可在账单中查看。", "New orders are paused. You can still manage existing orders in Billing."],
   "error.quote.changed": ["商品报价已变化，请刷新页面或从账单查看待支付订单","The quote changed. Refresh the page or check Billing for a pending order."],
   "error.plan.invalidId": ["商品编号不符合要求","Invalid product ID."],

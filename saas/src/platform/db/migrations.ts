@@ -12,13 +12,14 @@ export type ProjectMigration = {
   to: number
   // 只列发生变化的表，值为迁移前的完整数据库列名。新表用空数组。
   before: Record<string, readonly string[]>
-  sql: readonly (string | { sqlite: string; postgres: string })[]
+  sql: readonly (string | { sqlite: string | readonly string[]; postgres: string | readonly string[] })[]
 }
 
 export type Extension = {
   module: string
   version: number
   name: string
+  upgrades?: readonly ProjectMigration[]
   sqlite?: Record<string, string>
   postgres?: string[]
   derivedTables?: string[]
@@ -56,12 +57,18 @@ export function requireMigration(condition: unknown, message: string): asserts c
   if (!condition) throw new MigrationError(message)
 }
 
-export const projects = Object.entries(projectModules).map(([module, spec]) => {
-  const entry = migrations.find(m => m.id === module + '.v' + spec.version)!
-  const steps = projectMigrations.filter(step => step.module === module).sort((a,b) => a.to - b.to)
-  requireMigration(steps.length === spec.version - 1, '项目迁移步骤不完整 ' + module)
+function statements(step: ProjectMigration, pg: boolean) {
+  return step.sql.flatMap(item => typeof item === 'string' ? item : pg ? item.postgres : item.sqlite)
+}
+
+// 内置模块复用逐版迁移和 D1 来源校验，只纳入声明过变更的表。
+export const projects = extensions.filter(ext => ext.upgrades || Object.hasOwn(projectModules, ext.module))
+  .map(({module, version, upgrades}) => {
+  const entry = migrations.find(m => m.id === module + '.v' + version)!
+  const steps = [...(upgrades ?? projectMigrations.filter(step => step.module === module))].sort((a,b) => a.to - b.to)
+  requireMigration(steps.length === version - 1, '模块迁移步骤不完整 ' + module)
   for (const [i, step] of steps.entries()) {
-    requireMigration(step.to === i + 2, '项目迁移必须从 v2 逐版递增 ' + module)
+    requireMigration(step.module === module && step.to === i + 2, '模块迁移必须从 v2 逐版递增 ' + module)
     requireMigration(Array.isArray(step.sql) && step.sql.length > 0, '项目迁移缺少 SQL ' + module)
     for (const [table, columns] of Object.entries(step.before)) {
       requireMigration(entry.tables.some(t => t.table === table) && Array.isArray(columns) &&
@@ -69,13 +76,14 @@ export const projects = Object.entries(projectModules).map(([module, spec]) => {
         '迁移的来源表或列无效 ' + table)
     }
     // 迁移来自受版本控制的应用源码。事务、版本登记和 D1 分批由运行器统一管理。
-    for (const pair of step.sql) for (const text of typeof pair === 'string' ? [pair] : [pair.sqlite, pair.postgres]) {
+    for (const text of [...statements(step, false), ...statements(step, true)]) {
       requireMigration(typeof text === 'string' && /^\s*(?:ALTER|CREATE|DROP|INSERT|UPDATE|DELETE|WITH)\b/i.test(text) &&
         !text.includes(';'), '每项须为一条不含分号的结构或数据变更语句 ' + module + '.v' + step.to)
     }
   }
-  requireMigration(spec.tables.length === entry.tables.length, '项目表与注册信息不一致 ' + module)
-  return { module, version:spec.version, steps, tables:entry.tables }
+  if (!upgrades) requireMigration(projectModules[module].tables.length === entry.tables.length, '项目表与注册信息不一致 ' + module)
+  const tables = upgrades ? entry.tables.filter(t => steps.some(step => Object.hasOwn(step.before, t.table))) : entry.tables
+  return { module, version, steps, tables }
 })
 for (const step of projectMigrations)
   requireMigration(Object.hasOwn(projectModules, step.module), '迁移模块未登记 ' + step.module)
@@ -101,8 +109,6 @@ export function projectColumns(project: Project, table: Project['tables'][number
 }
 
 const literal = (s: string) => "'" + s.replaceAll("'", "''") + "'"
-const statements = (step: ProjectMigration, pg: boolean) =>
-  step.sql.map(item => typeof item === 'string' ? item : pg ? item.postgres : item.sqlite)
 
 // 每个已执行的中间步骤都和数据一起提交。空库只记录当前结构的基线。
 export function upgradeSQL(step: ProjectMigration, pg: boolean) {

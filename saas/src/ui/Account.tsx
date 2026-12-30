@@ -183,7 +183,7 @@ export function AccountOverview() {
   const { state:{user, data, uploads}, t } = useUi()
   const methods = useSignInMethods()
   if (!user) return null
-  const lifetime = product.lifetime && data.lifetimeOrder?.status === 'paid'
+  const lifetime = data.entitlement === 'lifetime'
   const active = data.subscription?.status === 'active' || data.subscription?.status === 'canceled'
     ? data.subscription : undefined
   const member = data.membership?.status === 'active' && (!product.lifetime || data.membership.planId === product.lifetime.id) ? data.membership : undefined
@@ -221,7 +221,7 @@ export function AccountOverview() {
         {!lifetime && active && <p className="text-sm text-muted-foreground">
           {t('订阅有效期至','Subscription valid until')} {date(active.expiresAt)}
         </p>}
-        {!lifetime && member && <p className="text-sm text-muted-foreground">
+        {!lifetime && member && member.expiresAt !== null && <p className="text-sm text-muted-foreground">
           {!product.lifetime && member.name + ' · '}{t('有效期至','Valid until')} {date(member.expiresAt)}
         </p>}
         <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2">
