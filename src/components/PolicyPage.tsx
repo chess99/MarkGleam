@@ -6,6 +6,7 @@ import { localize } from '../lib/copy'
 import type { Locale } from '../types'
 import { BrandMark } from './BrandMark'
 import { LanguageSelect } from './LanguageSelect'
+import { PrivacyPreferences } from './PrivacyPreferences'
 
 type Policy = (typeof policy.pages)[number]
 export function PolicyLinks({ locale }: { locale: Locale }) {
@@ -41,6 +42,7 @@ export function PolicyPage({ page, locale }: { page: Policy; locale: Locale }) {
       </header>
       <article>
         <h1>{page.title[locale]}</h1>
+        {page.id === 'privacy' && <PrivacyPreferences locale={locale} />}
         {page.sections[locale].map(([title, text]) => (
           <section key={title}>
             <h2>{title}</h2>

@@ -169,3 +169,27 @@ test('兑换、撤销、删除身份、旧会话与重新注册均由账户服�
   assert.notEqual(again.user.id, account.id)
   assert.equal((await user('access')).entitlement, 'free')
 })
+
+test('隐私页只读取本浏览器偏好，三语保存后回到独立前台，并尊重 GPC', async (t) => {
+  const { api, origin } = await sandboxAccounts(t)
+  const url = origin + '/api/acquisition/preferences'
+  const initial = await api(new Request(url))
+  assert.match(initial.headers.get('cache-control')!, /no-store/)
+  assert.equal((await initial.json()).explicit, false)
+  for (const [index, lang] of ['zh', 'en', 'ja'].entries()) {
+    const response = await api(new Request(url, {
+      method: 'POST',
+      headers: { origin, 'sec-gpc': '1' },
+      body: new URLSearchParams({ measure: '1', referral: '0', lang }),
+    }))
+    assert.equal(response.status, 303)
+    assert.equal(response.headers.get('location'), product.externalApp.privacy[index])
+    const cookie = response.headers.getSetCookie().find(value => value.includes('tenon_choices='))!.split(';')[0]
+    const result = await api(new Request(url, { headers: { cookie } }))
+    assert.deepEqual(await result.json(), { explicit: true, measure: false, referral: false })
+  }
+  assert.equal((await api(new Request(url, {
+    method: 'POST', headers: { origin: 'https://other.invalid' },
+    body: new URLSearchParams({ measure: '1', referral: '1', lang: 'ja' }),
+  }))).status, 403)
+})

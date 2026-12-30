@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'katex/dist/katex.min.css'
 import App from './App'
+import { useAppStore } from './store'
 import { AccountProvider } from './components/AccountProvider'
 import { scheduleAnalytics } from './lib/analytics'
 import './styles.css'
@@ -18,17 +19,7 @@ const locale = path.startsWith('/ja/') ? 'ja' : path.startsWith('/en/') ? 'en' :
 if (page) {
   document.documentElement.lang = locale
   document.title = page.title[locale] + ' · MarkGleam'
-  try {
-    const saved = JSON.parse(localStorage.getItem('md2img-state-v1') || 'null') as {
-      state?: { appearance?: string }
-    } | null
-    const appearance = saved?.state?.appearance
-    if (appearance === 'dark' || appearance === 'light') {
-      document.documentElement.dataset.appearance = appearance
-    }
-  } catch {
-    // Ignore storage read errors on standalone policy pages.
-  }
+  document.documentElement.dataset.appearance = useAppStore.getState().appearance
 }
 createRoot(root).render(
   <StrictMode>

@@ -1,3 +1,4 @@
+import { product } from '../../../product'
 import { useEffect, useState } from 'react'
 import { useConfirmation } from '../../../components/ui/confirmation'
 import { adminStyle as ui, AdminButton, AdminDialog } from '../../../components/blocks/admin-controls'
@@ -139,7 +140,7 @@ function RecordDetail({
             {detail.planId}
             <b>{money(detail.amount, detail.currency)}</b>
           </div>
-          {admin && detail.credits !== undefined && (
+          {admin && !product.lifetime && detail.credits !== undefined && (
             <div className={ui.row}>
               {detail.planName ?? detail.planId}
               <span>
@@ -153,7 +154,7 @@ function RecordDetail({
               <b>{detail.paymentProvider}</b>
             </div>
           )}
-          {refreshable && (
+          {refreshable && !sandbox && (
             <p className="leading-relaxed text-muted-foreground">{providerCheck(detail.paymentProvider, t)}</p>
           )}
           {detail.paidAt && (

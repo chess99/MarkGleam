@@ -24,7 +24,7 @@ export async function pageInfo(url: URL, store: RelationalDb, env: Settings, cur
   const zh = isChinese(url.pathname)
   const path = unprefixed(url.pathname)
   const route = path.replace(/\/$/, '') || '/'
-  const available=surfaceVisible(route,site)
+  const available = visible(route) && surfaceVisible(route, site)
   async function findArticle(): Promise<Article | undefined> {
     if (available && enabled('content') && route.startsWith('/blog/')) {
       let slug: string
@@ -37,13 +37,14 @@ export async function pageInfo(url: URL, store: RelationalDb, env: Settings, cur
   const article = await findArticle()
   const page = projectPages.get(route)
   const title = page?.title[zh ? 0 : 1] || article?.title || (route === '/' ? home.title[zh ? 0 : 1] : publicTitles.get(route)?.[zh ? 0 : 1])
-  const publicPage = available && !!title && visible(route)
+  const publicPage = available && !!title
   const brand = [site.brand, zh ? site.brandZh : ''].filter(Boolean).join(' ')
   const accountPages: Record<string, [string,string]> = {
     '/settings':['账户概览','Account overview'], '/settings/profile':['个人资料','Profile'],
     '/settings/security':['登录与安全','Security'], '/settings/inbox':['通知','Inbox'],
     '/settings/payments':['订单记录','Payments'], '/settings/billing':['会员与账单','Billing'],
     '/settings/credits':['积分明细','Credit history'], '/settings/redeem':['兑换码','Redeem a code'],
+    '/api-explorer':['API 控制台','API console'], '/studio':['作品库','Library'], '/chat':['对话','Chat'],
     '/settings/api-keys':['访问令牌','API keys'], '/settings/tickets':['支持工单','Support'],
     '/settings/affiliates':['邀请奖励','Referrals'], '/sign-in':['登录','Log in'], '/sign-up':['创建账户','Create account'],
     '/forgot-password':['找回密码','Forgot password'], '/reset-password':['设置新密码','Reset password'],

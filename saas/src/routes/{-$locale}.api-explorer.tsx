@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ApiExplorer } from '../modules/agents/ui/ApiExplorer.tsx'
-import { adminPageLoader, routeHead } from '../ssr.ts'
+import { pageLoader, routeHead } from '../ssr.ts'
 
 export const Route = createFileRoute('/{-$locale}/api-explorer')({
-  loader: adminPageLoader,
+  loader: pageLoader,
   head: ({ loaderData }) => routeHead(loaderData),
   component: ApiExplorer,
 })

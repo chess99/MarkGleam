@@ -1,12 +1,11 @@
 import { delegations } from '../contracts/capabilities.ts'
 import { useConfirmation } from '../components/ui/confirmation'
-import { Input, Textarea } from '../components/ui/input'
+import { Input } from '../components/ui/input'
 import { adminStyle as ui, AdminButton, AdminDialog } from '../components/blocks/admin-controls'
 import { useState } from 'react'
 import { Plus, ShieldCheck, Users } from 'lucide-react'
 import { AdminList, Table } from './AdminList'
 import { History } from './AdminPeople'
-import type { Ticket } from '../modules/support/domain/model'
 import { Copy, Send, Status, date, useUi, values, type User, type Timeline } from './common'
 
 export type Role = {
@@ -29,7 +28,8 @@ function EditRole({ role, close }: { role?: Role; close: () => void }) {
     state: { permissions = [] },
     notify,
   } = useUi()
-  const [scopes, select] = useState(role?.scopes ?? [])
+  const [scopes, select] = useState(() => role?.scopes.filter(scope => permissions.includes(scope)) ?? [])
+  const unavailable = role?.scopes.filter(scope => !permissions.includes(scope)) ?? []
   const groups = [
     [t('站点运维', 'Site operations'), ['site']],
     [t('用户与任务', 'Users and tasks'), ['admin', 'ai']],
@@ -70,6 +70,10 @@ function EditRole({ role, close }: { role?: Role; close: () => void }) {
           {t('权限组名称', 'Role name')}
           <Input name="name" autoComplete="off" required maxLength={60} defaultValue={role?.name} />
         </label>
+        {unavailable.length > 0 && <p className={ui.note} role="status">
+          {t('以下权限已停用，保存后将移除。', 'Saving will remove these unavailable permissions.')}
+          {' '}{unavailable.map(scope => names[scope] ? t(...names[scope]) : scope).join(' · ')}
+        </p>}
         {sections.map(({label, group}) => {
           return group.length ? (
             <fieldset key={label} className="grid min-w-0 gap-2 rounded-control border border-border p-4">
@@ -113,12 +117,13 @@ function Members({ role, close }: { role: Role; close: () => void }) {
   const [revision, updated] = useState(role.revision)
   const ask = useConfirmation()
   const {
-    state: { sandbox },
+    state: { sandbox, permissions },
     run,
     busy,
     t,
     notify,
   } = useUi('role.assign')
+  const outdated = role.scopes.some(scope => !permissions.includes(scope))
   return (
     <AdminDialog wide close={close} title={role.name + ' · ' + t('成员', 'Members')}>
       <small className={ui.note}>
@@ -127,6 +132,9 @@ function Members({ role, close }: { role: Role; close: () => void }) {
           'Members keep permissions granted by their other roles.',
         )}
       </small>
+      {outdated && <p role="status">
+        {t('请先编辑权限组，移除已停用的权限后再添加成员。', 'Remove unavailable permissions from this role before adding members.')}
+      </p>}
       <AdminList<User & { member: boolean }>
         operation="admin.accounts"
         roleId={role.id}
@@ -151,7 +159,7 @@ function Members({ role, close }: { role: Role; close: () => void }) {
                     <small className={ui.note}>{reason}</small>
                   ) : (
                     <AdminButton
-                      disabled={busy}
+                      disabled={busy || (!member && outdated)}
                       variant={member ? 'outline' : 'secondary'}
                       onClick={async () => {
                         const action = member ? t('移除权限', 'Remove access') : t('授予权限', 'Grant access')
@@ -264,7 +272,7 @@ export function TeamUsers() {
                 {u.name}
                 <small className={ui.note}>{u.maskedEmail}</small>
               </div>,
-              u.role,
+              u.role === 'admin' ? t('管理员', 'Admin') : t('用户', 'User'),
               date(u.createdAt),
               <Status value={u.verified ? 'verified' : 'unverified'} />,
               <div className={ui.group}>
@@ -292,7 +300,7 @@ export function TeamHistory({ selected }: { selected?: string }) {
     <>
       {!selected && (
         <form className={ui.group} onSubmit={(e) => select(values(e).id.trim())}>
-          <Input name="id" required placeholder={t('用户编号', 'User ID')} />
+          <Input name="id" required aria-label={t('用户编号', 'User ID')} placeholder={t('用户编号', 'User ID')} />
           <Send variant="dark">{t('查询', 'Search')}</Send>
         </form>
       )}

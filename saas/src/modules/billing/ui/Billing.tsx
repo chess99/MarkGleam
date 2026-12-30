@@ -9,7 +9,7 @@ import { useLocation } from '@tanstack/react-router'
 import { Rights } from './Rights'
 import { Coins } from 'lucide-react'
 import { type Order, domestic, paymentOptions } from './orders'
-import { request, Busy, Retry, useHistoryPage, useRemote, Empty, Modal, Status, date, money, stamp, useUi } from '../../../ui/common'
+import { request, Busy, Copy, Retry, useHistoryPage, useRemote, Empty, Modal, Status, date, money, stamp, useUi } from '../../../ui/common'
 
 export function Checkout({ id, initial }: { id: string; initial?: Order }) {
   const {
@@ -66,7 +66,7 @@ export function Checkout({ id, initial }: { id: string; initial?: Order }) {
             {price || (order.paymentProvider && money(order.amount, order.currency))}
           </h2>
         </div>
-        <small className="break-all font-mono text-xs text-muted-foreground">{id}</small>
+        <small className="break-all text-xs text-muted-foreground">{t('订单号','Order ID')} · {id}</small>
         {!sandbox && order.paymentMode && order.paymentMode !== deviceMode && (
           <p className="text-sm text-muted-foreground">
             {order.paymentMode === "pc"
@@ -154,7 +154,7 @@ export function Checkout({ id, initial }: { id: string; initial?: Order }) {
           <p>{t('在线支付暂未开放。', 'Payments are currently unavailable.')}</p>
         )}
         <Button variant="outline" onClick={() => pay('')}>
-          {t('稍后支付', 'Pay later')}
+          {order.paymentProcessing ? t('知道了','Got it') : t('稍后支付', 'Pay later')}
         </Button>
       </div>
     </Modal>
@@ -164,7 +164,7 @@ export function Checkout({ id, initial }: { id: string; initial?: Order }) {
 function ReturnedPayment({ id, initialCheck = false }: { id: string; initialCheck?: boolean }) {
   const { t, refresh } = useUi()
   const [attempt, checkAgain] = useState(initialCheck ? 1 : 0)
-  const [state, set] = useState<'loading' | 'paid' | 'refunded' | 'processing' | 'paid-awaiting-notice' | 'waiting' | 'failed' | ''>('')
+  const [state, set] = useState<'loading' | 'paid' | 'canceled' | 'refunded' | 'processing' | 'paid-awaiting-notice' | 'waiting' | 'failed' | ''>('')
   useEffect(() => {
     if (!attempt) return
     let active = true
@@ -173,7 +173,7 @@ function ReturnedPayment({ id, initialCheck = false }: { id: string; initialChec
       if (!active) return
       const status = result.status
       if (['paid','canceled','refunded','processing','unconfirmed'].includes(status)) await refresh()
-      if (active) set(status === 'paid' || status === 'refunded' || status === 'processing' || status === 'paid-awaiting-notice' ? status : 'waiting')
+      if (active) set(status === 'paid' || status === 'canceled' || status === 'refunded' || status === 'processing' || status === 'paid-awaiting-notice' ? status : 'waiting')
     }).catch(() => { if (active) set('failed') })
     return () => { active = false }
   }, [id, attempt])
@@ -183,6 +183,7 @@ function ReturnedPayment({ id, initialCheck = false }: { id: string; initialChec
     </Button>
     {state && state !== 'loading' && <small role="status" className="text-muted-foreground">
       {state === 'paid' ? t('支付已确认，权益已入账。', 'Payment confirmed. Benefits have been recorded.')
+        : state === 'canceled' ? t('订单已取消。','This order has been canceled.')
         : state === 'processing' ? t('付款正在处理中，请勿重复支付。', 'Your payment is processing. Please do not pay again.')
         : state === 'refunded' ? t('此订单已退款。', 'This order has been refunded.')
         : state === 'paid-awaiting-notice' ? t('渠道已查到付款，本站仍需核对回执再发放权益。请勿重复支付。','The provider found your payment. Benefits are pending confirmation; do not pay again.')
@@ -203,25 +204,43 @@ export function Billing() {
     run,
     t,
     en,
-    pay,
-  } = useUi()
+    pay, busy,
+  } = useUi('billing.renew', 'billing.cancel', 'payments/')
   const renewing = plans?.find((p) => p.id === s?.planId)
+  const subscriptions = !product.lifetime && (s || plans?.some(plan => plan.interval !== 'once'))
+  const owned = lifetimeOrder?.status === 'paid'
+  const pending = lifetimeOrder?.status === 'pending'
+  const member = membership?.status === 'active' && membership.planId === product.lifetime?.id ? membership : null
   return (
     <Layout
       title={product.lifetime ? t('会员与账单','Membership & billing') : t('会员与账单', 'Billing')}
       action={
-        product.externalApp ? <a className={buttonVariants()} href={product.externalApp.home[en?1:0]}>{t('返回应用','Back to app')}</a> :
-        providers.salesPaused || (product.lifetime && lifetimeOrder?.status === 'paid') ? null :
+        product.externalApp || providers.salesPaused || (product.lifetime && (owned || pending)) ? null :
         <Link to="/pricing" className={buttonVariants()}>{product.lifetime ? t('购买永久版','Get lifetime access') : t('充值', 'Get credits')}</Link>
       }
     >
       <div className="grid min-w-0 gap-6">
-        <div className="grid min-w-0 gap-4 md:grid-cols-2">
+        <div className={subscriptions ? 'grid min-w-0 gap-4 md:grid-cols-2' : 'grid min-w-0 gap-4'}>
           <div className="flex min-w-0 flex-col gap-5 rounded-card border border-border bg-card p-5 sm:p-6">
             {product.lifetime ? <>
-              <h2 className="text-xl font-bold">{lifetimeOrder?.status==='paid' ? product.lifetime.name+' · '+t('永久版','Lifetime')
-                : membership?.status==='active' ? membership.name : t('免费版','Free')}</h2>
-              {product.externalApp && lifetimeOrder?.status!=='paid' && <a className="underline" href={product.externalApp.pricing[en?1:0]}>{t('查看价格与权益','View pricing and benefits')}</a>}
+              <div className="grid gap-2">
+                <p className="text-sm text-muted-foreground">{t('当前方案','Current plan')}</p>
+                <h2 className="text-2xl font-bold">{owned ? product.lifetime.name+' · '+t('永久版','Lifetime')
+                  : member?.name ?? t('免费版','Free')}</h2>
+                {owned && <p>{t('永久有效，无需续费。','Lifetime access, no renewal required.')}</p>}
+                {!owned && member && <p>{member.source === 'trial' ? t('试用至','Trial ends') : t('有效期至','Valid until')} {stamp(member.expiresAt)}</p>}
+                {!owned && !member && !pending && product.externalApp && <p className="text-sm text-muted-foreground">
+                  {t('永久版一次付费，无需续费。','Lifetime access is a one-time purchase.')}
+                </p>}
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                {pending && <Link className={buttonVariants()} to="/settings/payments" search={{order:lifetimeOrder.id}}>
+                  {lifetimeOrder.paymentProcessing ? t('付款处理中，查看订单','Payment processing. View order') : t('查看待付款订单','View pending order')}
+                </Link>}
+                {product.externalApp && !owned && !pending && <a className={buttonVariants()} href={product.externalApp.pricing[en?1:0]}>{t('查看价格与权益','View pricing and benefits')}</a>}
+                {enabled('redeem') && !owned && !pending && <Link to="/settings/redeem" className={buttonVariants({variant:'outline'})}>{t('使用兑换码','Redeem a code')}</Link>}
+                <Link to="/settings/payments" className={buttonVariants({variant:'ghost'})}>{t('订单记录','Payments')}</Link>
+              </div>
             </> : <><small className="block text-sm leading-relaxed text-muted-foreground">
               {t('可用积分', 'Available credits')}
             </small>
@@ -231,22 +250,19 @@ export function Billing() {
             <small className="block text-sm leading-relaxed text-muted-foreground">
               {t('预占积分', 'Reserved credits')} {reserved}
             </small></>}
-            <div className="flex flex-wrap gap-4 font-semibold text-accent-foreground">
-              {!product.lifetime && <Link to="/settings/credits">{t('查看明细','Credit history')}</Link>}
+            {!product.lifetime && <div className="flex flex-wrap gap-4 font-semibold text-accent-foreground">
+              <Link to="/settings/credits">{t('查看明细','Credit history')}</Link>
               <Link to="/settings/payments">{t('订单记录','Payments')}</Link>
-              {enabled('redeem') && <Link to="/settings/redeem">{t('使用兑换码','Redeem a code')}</Link>}
-            </div>
+              {enabled('redeem') && !owned && <Link to="/settings/redeem">{t('使用兑换码','Redeem a code')}</Link>}
+            </div>}
           </div>
-          <div className="flex min-w-0 flex-col gap-5 rounded-card border border-border bg-card p-5 sm:p-6">
-            {product.lifetime ? <>
-              <h2 className="text-xl font-semibold">{t('永久会员','Lifetime membership')}</h2>
-              <p>{t('永久版只需一次付款，不会自动续费。','Lifetime access is a one-time purchase with no automatic renewal.')}</p>
-            </> : <><h2 className="text-xl leading-tight font-semibold tracking-tight">{t('订阅', 'Subscription')}</h2>
+          {subscriptions && <div className="flex min-w-0 flex-col gap-5 rounded-card border border-border bg-card p-5 sm:p-6">
+            <h2 className="text-xl leading-tight font-semibold tracking-tight">{t('订阅', 'Subscription')}</h2>
             {s ? (
               <>
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
                   {renewing?.name ?? s.planId}
-                  <Status value={s.status} />
+                  <Status value={s.status === 'canceled' ? 'ending' : s.status} />
                 </div>
                 <span>
                   {t('有效期至', 'Valid until')} {date(s.expiresAt)}
@@ -255,7 +271,7 @@ export function Billing() {
                   {!providers.salesPaused && (!s.automatic || (s.status === 'expired' && s.cancelRequested)) && (
                     <Button
                       variant="outline"
-                      disabled={!renewing || !paymentOptions(providers, sandbox, renewing, s.status !== 'expired').price}
+                      disabled={busy || !renewing || !paymentOptions(providers, sandbox, renewing, s.status !== 'expired').price}
                       onClick={() =>
                         renewing && run('billing.renew', expected(renewing), (r) => pay(r.orderId!, r.order))
                       }
@@ -266,6 +282,7 @@ export function Billing() {
                   {s.automatic ? (
                     !s.cancelRequested ? (
                       <Button
+                        disabled={busy}
                         variant="outline"
                         onClick={async () =>
                           (await ask(t('确认停止渠道自动续费？', 'Stop automatic renewal at the payment provider?'))) &&
@@ -282,6 +299,7 @@ export function Billing() {
                   ) : (
                     s.status === 'active' && (
                       <Button
+                        disabled={busy}
                         variant="outline"
                         onClick={async () =>
                           (await ask(
@@ -308,11 +326,9 @@ export function Billing() {
                 {t('查看订阅方案', 'View plans')}
               </Link>
             )}
-            </>}
-          </div>
+          </div>}
         </div>
-        <Rights />
-        {membership && (
+        {!product.lifetime && membership && (
           <article className="flex min-w-0 flex-col gap-5 rounded-card border border-border bg-card p-5 sm:p-6">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl leading-tight font-semibold tracking-tight">
@@ -326,97 +342,109 @@ export function Billing() {
               <Status value={membership.status} />
             </div>
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-              {!product.lifetime && <span>
+              <span>
                 {t('本次发放', 'Latest grant')} {membership.credits} {t('积分', 'credits')}
-              </span>}
+              </span>
               <span>
                 {t('有效期至', 'Valid until')} {stamp(membership.expiresAt)}
               </span>
             </div>
           </article>
         )}
+        <Rights />
       </div>
     </Layout>
   )
+}
+
+function OrderSummary({ order, returned }: { order: Order; returned: string }) {
+  const { state: { providers, sandbox }, t, run, pay, busy, notify } = useUi('payments/cancel')
+  const ask = useConfirmation()
+  const pending = order.status === 'pending'
+  const price = pending ? paymentOptions(providers, sandbox, order).price : money(order.amount, order.currency)
+  const canCancel = pending && order.planId === product.lifetime?.id && !order.paymentProvider && !order.paymentProcessing
+  async function cancel() {
+    if (!await ask(t('确认取消这笔待付款订单？','Cancel this unpaid order?'))) return
+    await run('payments/cancel', { orderId: order.id }, result => {
+      notify(result.status === 'canceled' ? t('订单已取消','Order canceled')
+        : t('订单状态已变化，请核对最新记录。','The order status changed. Check the latest details.'))
+    })
+  }
+  return <div className="flex min-w-0 flex-wrap items-center gap-3">
+    <div className="min-w-36 flex-1">
+      <b>
+        {order.planName ?? order.planId} · {price || money(order.amount, order.currency)}
+      </b>
+      <small className="block text-sm leading-relaxed text-muted-foreground">
+        {stamp(order.createdAt)}
+      </small>
+      <div className="flex items-center gap-1">
+        <small className="break-all text-xs text-muted-foreground">{order.id}</small>
+        <Copy value={order.id} />
+      </div>
+    </div>
+    {order.paymentProcessing ? <small>{t('付款处理中', 'Payment processing')}</small>
+      : <Status value={pending ? 'unpaid' : order.status} />}
+    {!sandbox && order.id !== returned && pending && order.paymentProvider &&
+      ['stripe', 'creem', 'paypal', 'wechat', 'alipay'].includes(order.paymentProvider) && <ReturnedPayment id={order.id} />}
+    {pending && !order.paymentProcessing && <div className="flex flex-wrap items-center gap-2">
+      {price ? <Button disabled={busy} onClick={() => pay(order.id, order)}>{t('继续支付', 'Pay')}</Button>
+        : <small className="text-muted-foreground">{t('在线支付暂未开放。','Payments are currently unavailable.')}</small>}
+      {canCancel && <Button variant="outline" disabled={busy} onClick={cancel}>{t('取消订单','Cancel order')}</Button>}
+    </div>}
+  </div>
 }
 
 export function Payments() {
-  const {state: {providers, sandbox}, t, pay, refresh} = useUi()
+  const {state, t, refresh} = useUi()
   const orderParam = useLocation({select:l=>new URLSearchParams(l.searchStr).get('order')})
   const focusedOrder = orderParam && /^[a-zA-Z0-9_-]{1,128}$/.test(orderParam) ? orderParam : ''
-  const focused = useRemote<Order>(focusedOrder ? 'actions/billing.order' : '',{orderId:focusedOrder})
-
-  const { items: orders, pager: orderPager, loading } = useHistoryPage('orders', t('订单', 'Orders'))
+  const focused = useRemote<Order>(focusedOrder ? 'actions/billing.order' : '',{orderId:focusedOrder},state)
   const checkout = useLocation({ select: location => new URLSearchParams(location.searchStr).get('checkout') })
-  const returned = !sandbox && checkout && /^[a-zA-Z0-9_-]{1,128}$/.test(checkout) ? checkout : ''
+  const returned = !state.sandbox && checkout && /^[a-zA-Z0-9_-]{1,128}$/.test(checkout) ? checkout : ''
   return (
-    <Layout title={t('订单记录', 'Payments')}>
+    <Layout title={t('订单记录', 'Payments')} action={focusedOrder ?
+      <Link className={buttonVariants({variant:'outline'})} to="/settings/payments">{t('全部订单','All orders')}</Link> :
+      <Button variant="outline" onClick={refresh}>{t('刷新', 'Refresh')}</Button>}>
       {returned && <section className="grid gap-2 rounded-card border border-border bg-card p-5">
-        <h2 className="font-semibold">{t('支付回跳核对', 'Checkout return')}</h2>
+        <h2 className="font-semibold">{t('确认付款状态', 'Check payment status')}</h2>
         <code className="break-all text-xs">{returned}</code>
         <ReturnedPayment key={returned} id={returned} initialCheck />
       </section>}
-      {focusedOrder && <section className="grid gap-2 rounded-card border border-border bg-card p-5">
+      {focusedOrder ? <section className="grid gap-2 rounded-card border border-border bg-card p-5">
         <h2 className="font-semibold">{t('订单详情','Order details')}</h2>
-        {focused.value ? <div><code>{focused.value.id}</code> · <Status value={focused.value.status}/></div> : <p>{focused.error ?
-          t('无法查看该订单。','That order is not available.') : t('正在读取…','Reading…')}</p>}
-      </section>}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl leading-tight font-semibold tracking-tight">{t('订单', 'Orders')}</h2>
-        <Button variant="outline" onClick={refresh}>
-          {t('刷新', 'Refresh')}
-        </Button>
-      </div>
-      <ul
-        aria-label={t('订单', 'Orders')}
-        className="min-w-0 divide-y divide-border overflow-hidden rounded-card border border-border bg-card"
-      >
-        {orders.length
-          ? orders.map((o) => {
-              const price = o.status === 'pending' ? paymentOptions(providers, sandbox, o).price : money(o.amount, o.currency)
-              return (
-              <li className="flex min-w-0 flex-wrap items-center gap-3 px-4 py-3 sm:px-6" key={o.id}>
-                <div className="min-w-36 flex-1">
-                  <b>
-                    {o.planName ?? o.planId} ·{' '}
-                    {price || (o.paymentProvider ? money(o.amount, o.currency) : t('暂未开放', 'Currently unavailable'))}
-                  </b>
-                  <small className="block text-sm leading-relaxed text-muted-foreground">
-                    {stamp(o.createdAt)} · {o.id}
-                  </small>
-                </div>
-                <Status value={o.status} />
-                {!sandbox && o.id !== returned && o.status === 'pending' && o.paymentProvider &&
-                  ['stripe', 'creem', 'paypal', 'wechat', 'alipay'].includes(o.paymentProvider) && <ReturnedPayment id={o.id} />}
-                {o.paymentProcessing && <small>{t('付款处理中', 'Payment processing')}</small>}
-                {o.status === 'pending' && price && !o.paymentProcessing && (
-                  <Button variant="outline" onClick={() => pay(o.id, o)}>
-                    {t('继续支付', 'Pay')}
-                  </Button>
-                )}
-              </li>
-              )
-            })
-          : !loading && (
-              <li>
-                <Empty />
-              </li>
-            )}
-      </ul>
-      {orderPager}
+        {focused.value ? <OrderSummary order={focused.value} returned={returned} />
+          : focused.error ? <Retry {...focused} /> : <Busy />}
+      </section> : <OrderHistory returned={returned} />}
     </Layout>
   )
 }
 
+function OrderHistory({ returned }: { returned: string }) {
+  const { t } = useUi()
+  const { items, pager, loading } = useHistoryPage('orders', t('订单', 'Orders'))
+  return <>
+    {items.length ? <ul
+      aria-label={t('订单', 'Orders')}
+      className="min-w-0 divide-y divide-border rounded-card border border-border bg-card"
+    >
+      {items.map(order => <li className="min-w-0 px-4 py-3 sm:px-6" key={order.id}>
+        <OrderSummary order={order} returned={returned} />
+      </li>)}
+    </ul> : !loading && <Empty>{t('暂无订单。','No orders yet.')}</Empty>}
+    {pager}
+  </>
+}
+
 export function Credits() {
-  const {state:{data:{balance, reserved}}, t} = useUi()
+  const {state:{data:{balance, reserved}, providers}, t} = useUi()
   const {
     items: ledger,
     pager: ledgerPager,
     loading: ledgerLoading,
   } = useHistoryPage('ledger', t('积分明细', 'Credit history'))
   return (
-    <Layout title={t('积分明细','Credit history')} action={<Link to="/pricing" className={buttonVariants()}>{t('充值','Get credits')}</Link>}>
+    <Layout title={t('积分明细','Credit history')} action={!providers.salesPaused && <Link to="/pricing" className={buttonVariants()}>{t('充值','Get credits')}</Link>}>
       <section className="grid gap-2 rounded-card border border-border bg-card p-5 sm:p-6">
         <h2 className="text-sm text-muted-foreground">{t('可用积分', 'Available credits')}</h2>
         <div className="flex items-center gap-2 text-3xl font-semibold tabular-nums">
@@ -433,7 +461,7 @@ export function Credits() {
       >
         {!ledger.length && !ledgerLoading && (
           <li>
-            <Empty />
+            <Empty>{t('暂无积分变动。','No credit activity yet.')}</Empty>
           </li>
         )}
         {ledger.map((item) => (

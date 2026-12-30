@@ -1,3 +1,4 @@
+import { enabled, product } from '../product'
 import { Input, Textarea } from '../components/ui/input'
 import { Switch } from '../components/ui/switch'
 import { adminStyle as ui, AdminButton, AdminSelect } from '../components/blocks/admin-controls'
@@ -25,6 +26,12 @@ function Editor({ initial, reload }: { initial: SiteEditor; reload: () => void }
   const [saving, pending] = useState(false)
   const [stale, conflict] = useState(false)
   const [status, report] = useState('')
+  const surfaces = ([
+    ['content','journalVisible',t('博客和案例','Journal and cases')],
+    ['showcase','showcaseVisible',t('项目目录','Project directory')],
+    ['ai','chatVisible',t('AI 对话页','AI chat page')],
+    ['agents','explorerVisible',t('API 控制台','API console')],
+  ] as const).filter(([feature]) => enabled(feature))
   const dirty = (Object.keys(draft) as (keyof SitePresentation)[]).some(k => draft[k] !== saved.values[k])
   function change<K extends keyof SitePresentation>(key: K, value: SitePresentation[K]) {
     edit(s => ({ ...s, [key]: value }))
@@ -51,6 +58,7 @@ function Editor({ initial, reload }: { initial: SiteEditor; reload: () => void }
   }}>
     <fieldset className={ui.section} disabled={saving}>
       <legend className="px-2 text-lg font-semibold">{t('品牌与外观', 'Brand and appearance')}</legend>
+      {product.externalApp && <p className={ui.note}>{t('外观和公告应用于账户、帮助中心与后台。首页和定价页使用独立的界面设置。', 'Appearance and notices apply to accounts, help and administration. The home and pricing pages use their own settings.')}</p>}
       <label className={ui.label}>{t('站点名称', 'Site name')}<Input name="brand" required maxLength={64} value={draft.brand} onChange={e => change('brand', e.target.value)} /></label>
       <label className={ui.label}>{t('中文别名（可选）', 'Chinese alias (optional)')}<Input name="brandZh" maxLength={64} value={draft.brandZh} onChange={e => change('brandZh', e.target.value)} /></label>
       <AdminSelect label={t('访客初始主题','Initial visitor theme')} name="defaultTheme" disabled={saving} value={draft.defaultTheme}
@@ -85,12 +93,12 @@ function Editor({ initial, reload }: { initial: SiteEditor; reload: () => void }
         options={[10,20,40].map(size => ({value:String(size),label:String(size)}))}
         onChange={value => change('listPageSize',Number(value) as SitePresentation['listPageSize'])}/>
     </fieldset>
-    <fieldset className={ui.section} disabled={saving}>
-      <legend className="px-2 text-lg font-semibold">{t('公开功能入口','Public surfaces')}</legend>
-      <p className={ui.note}>{t('关闭后，导航与直接访问均隐藏此页面；不会删除数据或吊销服务账号。','Hiding a page removes its links and direct page access. Stored records and service account permissions do not change.')}</p>
-      {([['journalVisible',t('博客和案例','Journal and cases')],['showcaseVisible',t('项目目录','Project directory')],['chatVisible',t('AI 对话页','AI chat page')],['explorerVisible',t('API 浏览器','API explorer')]] as const).map(([key,label])=>
+    {surfaces.length > 0 && <fieldset className={ui.section} disabled={saving}>
+      <legend className="px-2 text-lg font-semibold">{t('页面可见性','Page visibility')}</legend>
+      <p className={ui.note}>{t('关闭后，导航和直接访问均不可用。开启后仍需满足原有访问权限。', 'Hiding a page removes its links and blocks direct visits. Existing permissions still apply when it is visible.')}</p>
+      {surfaces.map(([,key,label])=>
         <div className="flex items-center justify-between gap-3" key={key}><span>{label}</span><Switch label={label} checked={draft[key]} onCheckedChange={checked=>change(key,checked)}/></div>)}
-    </fieldset>
+    </fieldset>}
     <fieldset className={ui.section} disabled={saving}>
       <legend className="px-2 text-lg font-semibold">{t('可选的第三方服务','Optional third-party services')}</legend>
       <p className={ui.note}>{t('仅填公开 ID，不要填写密钥。留空即停用。访客可以分别拒绝统计、会话回放、广告和客服。广告另需认证的同意平台。','Use public identifiers only, never secrets. Leave an ID blank to disable it. Visitors choose each service separately. Ads also require a certified consent platform.')}</p>

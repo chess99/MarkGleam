@@ -10,7 +10,7 @@ import type { ProviderAudit } from '../providers/types.ts'
 import { action, identify, permitted } from './actions.ts'
 import { finishCredentialUsage } from './actions.ts'
 import { services as serviceStatus } from './admin.ts'
-import { recordPublicEvent, saveChoices } from './acquisition.ts'
+import { choices, recordPublicEvent, saveChoices } from './acquisition.ts'
 import { auth, sessionDigest, sessionUser } from './auth.ts'
 import { check, context, requestOrigin, object, record, sandbox, throttle, type Settings } from './model.ts'
 import { cloudflareAdminEnabled, requestSettings, settingsEnabled, changeSetting, probeSettingDraft } from './settings.ts'
@@ -76,7 +76,10 @@ async function handle(store: RelationalDb, env: Settings, req: Request, address:
     }
     if (media) throw new HttpError(404, '接口不存在')
   }
-  if (path === '/api/acquisition/preferences') return saveChoices(req,origin)
+  if (path === '/api/acquisition/preferences') {
+    if (req.method === 'GET') return Response.json(choices(req), {headers: {'cache-control':'private, no-store'}})
+    return saveChoices(req,origin)
+  }
   if (path === '/api/events') return recordPublicEvent(store,req,origin,Date.now(),()=>throttle(store,'public-events:'+address,90))
   if (req.method === 'GET') {
     const start=/^\/api\/auth\/oauth\/(google|github)$/.exec(path), callback=/^\/api\/identity\/callback\/(google|github)$/.exec(path)
@@ -205,10 +208,15 @@ async function handle(store: RelationalDb, env: Settings, req: Request, address:
     req.headers.get('idempotency-key'), req.headers.get('x-preview') === 'true'))
 }
 
+// SSR 与会话 API 都使用当前运行环境的存储绑定，不在页面加载时探测存储桶。
+export function withFileChecks(env: Settings, files: FileStores): Settings {
+  return {...env,fileReadChecks:Object.fromEntries(Object.entries(files).filter(([,storage])=>!!storage).map(([key,storage])=>
+    [key,async()=>{ await storage.get(crypto.randomUUID()) }]))}
+}
+
 export function createApi(db: RelationalDb, env: Settings, options: { files?: FileStores; defer?: (task: Promise<void>) => void } = {}) {
   const { files = {}, defer } = options
-  env={...env,fileReadChecks:Object.fromEntries(Object.entries(files).filter(([,storage])=>!!storage).map(([key,storage])=>
-    [key,async()=>{ await storage.get(crypto.randomUUID()) }]))}
+  env = withFileChecks(env, files)
   const store = isolated(db, env)
   if (store.policy && defer) store.policy.afterCommit = ids => defer(
     flush(store, env, ids).catch(() => { console.error('通知投递等待定时重试') }),

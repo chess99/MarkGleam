@@ -10,6 +10,8 @@ export type ProductConfig = { brand: string; brandZh: string; supportEmail?: str
   /** 可选的单商品买断站。价格只用于首次初始化目录，后续以后台报价为准。 */
   lifetime?: { id: string; name: string; price: number; regular?: number; cnyPrice?: number; cnyRegular?: number }
   paymentChannels?: string[]
+  /** 仅向最终用户提供自动化接口的站点才开启。 */
+  personalApiKeys?: boolean
   emailOtp?: boolean
   selfServiceDeletion?: boolean
   externalApp?: { home: string[]; pricing: string[]; privacy: string[]; terms: string[] }
@@ -19,7 +21,12 @@ export const product: ProductConfig = config
 export type Feature = 'ai' | 'billing' | 'redeem' | 'content' | 'showcase' | 'affiliate' | 'support' | 'agents'
 export const enabled = (feature: string) => Object.hasOwn(projectModules, feature) || product.features.includes(feature)
 
+export function canUseAgents(user?: {role: string} | null) {
+  return enabled('agents') && (user?.role === 'admin' || (product.personalApiKeys === true && user?.role === 'user'))
+}
+
 export function visible(path: string) {
+  if (product.lifetime && path === '/settings/credits') return false
   const section = path.startsWith('/blog/') ? '/blog' : path
   const owner = Object.keys(catalog).find(key => catalog[key].routes.includes(section))
   return !owner || enabled(owner)
@@ -36,7 +43,7 @@ export function validateProduct(config: ProductConfig) {
   validateProjectDependencies(projectModules, allModules, config.features)
   if ([config.brand, config.brandZh].some(name => typeof name !== 'string' || name.length > 64 || /[\x00-\x1f\x7f<>]/.test(name)) || !config.brand.trim())
     throw Error('请填写品牌名称，品牌与中文别名各限 64 个字符，使用纯文本')
-  for (const field of ['showPoweredBy', 'emailOtp', 'selfServiceDeletion'] as const) {
+  for (const field of ['showPoweredBy', 'personalApiKeys', 'emailOtp', 'selfServiceDeletion'] as const) {
     if (config[field] !== undefined && typeof config[field] !== 'boolean') throw Error(field + ' 必须是布尔值')
   }
   if (config.supportEmail !== undefined && (typeof config.supportEmail !== 'string' || config.supportEmail.length > 254 ||

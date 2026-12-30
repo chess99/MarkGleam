@@ -32,7 +32,7 @@ const labels: Record<string, [string, string]> = {
 }
 export function Rights({ userId }: { userId?: string }) {
   const ask = useConfirmation()
-  const { t, run, state } = useUi()
+  const { t, run, state, busy } = useUi('trial.accept', 'trial.revoke')
   const [inviting, set] = useState(false)
   const formId = useId()
   const plans = (state.data.admin?.plans ?? state.data.plans ?? []).filter(
@@ -45,7 +45,7 @@ export function Rights({ userId }: { userId?: string }) {
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl leading-tight font-semibold tracking-tight">{t('权益记录', 'Benefit history')}</h2>
-        {userId && (
+        {userId && plans.length > 0 && (
           <Button
             variant="outline"
             aria-expanded={inviting}
@@ -83,7 +83,10 @@ export function Rights({ userId }: { userId?: string }) {
         operation={userId ? 'billing.rights' : 'my.rights'}
         userId={userId}
         pageSize={6}
-        placeholder={t('搜索权益或记录编号', 'Search benefits or record ID')}
+        empty={!userId && <p className="text-sm text-muted-foreground">
+          {t('还没有权益变动。购买、试用和赠送记录会显示在这里。','Purchases, trials and gifts will appear here.')}
+        </p>}
+        placeholder={userId ? t('搜索权益或记录编号', 'Search benefits or record ID') : undefined}
         render={(items) => (
           <div className="min-w-0 divide-y divide-border">
             {items.map((v) => {
@@ -94,19 +97,19 @@ export function Rights({ userId }: { userId?: string }) {
                 : product.lifetime && v.kind==='refunded' ? ['买断退款','Lifetime refund'] : labels[v.kind]
               return (
                 <div
-                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3"
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 px-4 py-3"
                   key={v.kind + v.id}
                 >
                   <div>
                     <b>{name ? t(...name) : v.kind}</b> · {v.label}
-                    {v.memberDays && (
+                    {v.kind === 'invite' && v.memberDays && (
                       <small className="block text-sm leading-relaxed text-muted-foreground">
                         {v.memberDays} {t('天试用，不自动续费', 'trial days, no automatic renewal')}
                       </small>
                     )}
                     <small className="block text-sm leading-relaxed text-muted-foreground">
                       {stamp(v.createdAt)}
-                      {v.endsAt ? <> · {t('截至', 'Until')} {stamp(v.endsAt)}</> : null}
+                        {v.endsAt ? <> · {v.kind === 'invite' ? t('领取截止', 'Claim by') : t('截至', 'Until')} {stamp(v.endsAt)}</> : null}
                     </small>
                     {!product.lifetime && v.amount !== undefined && (
                       <small className="block text-sm leading-relaxed text-muted-foreground">
@@ -118,11 +121,12 @@ export function Rights({ userId }: { userId?: string }) {
                     (userId ? (
                       <Button
                         variant="outline"
+                        disabled={busy}
                         className="text-destructive"
                         onClick={async () => {
                           if (
                             (await ask(
-                              t(
+                              product.lifetime ? t('撤销这个邀请或试用？其他会员权益不受影响。', 'End this invitation or trial? Other benefits will be kept.') : t(
                                 '撤销这个邀请或试用？仅收回本次剩余可用积分，已花积分和其他权益不变。',
                                 'End this invitation or trial? Only its unused available credits are removed. Spent credits and other benefits are unchanged.',
                               ),
@@ -135,7 +139,7 @@ export function Rights({ userId }: { userId?: string }) {
                       </Button>
                     ) : (
                       v.kind === 'invite' && (
-                        <Button onClick={() => void run('trial.accept', { id: v.id })}>
+                        <Button disabled={busy} onClick={() => void run('trial.accept', { id: v.id })}>
                           {t('领取试用', 'Accept trial')}
                         </Button>
                       )

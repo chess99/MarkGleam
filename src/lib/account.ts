@@ -115,7 +115,6 @@ export async function startSocialSignIn(
 }
 
 export const signOut = () => request('auth/logout', {})
-export const deleteAccount = (email: string) => request('auth/delete', { email })
 
 export const formatMembershipDate = (timestamp: number, locale: Locale) =>
   new Intl.DateTimeFormat(locale === 'zh-CN' ? 'zh-CN' : locale === 'ja' ? 'ja-JP' : 'en-US', {

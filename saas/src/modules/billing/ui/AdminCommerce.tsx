@@ -11,15 +11,19 @@ import { Modal, Send, money, useUi, values } from '../../../ui/common'
 import { AdminList, Table } from '../../../ui/AdminList'
 
 const cents = (text: string) => Math.round(Number(text) * 100)
+export function membershipPlans(plans: Plan[] = []) {
+  return plans.filter(p => p.enabled && (p.interval !== 'once' || p.id === product.lifetime?.id))
+}
+
 export function MemberFields() {
   const {
     state: { data },
     t,
   } = useUi()
-  const plans = (data.plans ?? []).filter((p) => (p.interval !== 'once' || p.id === product.lifetime?.id) && p.enabled !== false)
+  const plans = membershipPlans(data.plans)
   return (
     <>
-      <ChoiceField label={t('会员套餐', 'Membership plan')} name="planId" required placeholder={plans.length ? t('选择套餐', 'Choose plan') : t('当前无可用会员套餐', 'No membership plans available')} choices={plans.map(p => ({value:p.id,label:p.name+' · '+p.id+(p.credits?' · '+p.credits+' '+t('积分','credits'):'')}))} />
+      <ChoiceField label={t('会员套餐', 'Membership plan')} name="planId" required defaultValue={plans.length === 1 ? plans[0].id : undefined} placeholder={plans.length ? t('选择套餐', 'Choose plan') : t('当前无可用会员套餐', 'No membership plans available')} choices={plans.map(p => ({value:p.id,label:p.name+' · '+p.id+(p.credits?' · '+p.credits+' '+t('积分','credits'):'')}))} />
       <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
         {t('会员有效期（天）', 'Membership duration (days)')}
         <Input name="memberDays" type="number" min="1" max="3650" defaultValue={30} required />

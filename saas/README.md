@@ -1,13 +1,13 @@
 # 账户、订单与管理后台
 
-本目录以 [TenonBox v0.5.0](https://github.com/chess99/TenonBox/releases/tag/v0.5.0) 的应用源码为基线，已核对至上游提交 `0d918a7`，包含邀请制登录提示和 Creem 退款回执处理。上游代码随站点一起维护，首跑无需访问上游仓库。依赖由根目录 npm workspace 安装。
+本目录以 [TenonBox v0.5.0](https://github.com/chess99/TenonBox/releases/tag/v0.5.0) 的应用源码为基线，已同步至上游提交 `4fa7f26` 的账户、页面权限、交易后台和移动导航修复。编辑器入口、语言路径、主题偏好及产品文案由本站维护。首跑无需访问上游仓库，依赖由根目录 npm workspace 安装。
 
 ## 站点边界
 
 | 功能 | 入口 |
 | --- | --- |
 | 站点配置 | [product.json](src/product.json) 选择买断商品、支付渠道、邮箱验证码和公开页面。启用计费、兑换码、工单和推广。仅使用 Creem 收款 |
-| 开发者工具 | 仅管理员可使用访问令牌和 API 控制台。普通账户的历史令牌及其待审批请求无法执行，购买 PRO 不改变管理权限 |
+| 开发者工具 | 保留 `agents` 管理能力，不开启 `personalApiKeys`。仅管理员可使用访问令牌和 API 控制台。普通账户的历史令牌及其待审批请求无法执行，购买 PRO 不改变管理权限 |
 | 编辑器、预设、导出 | [前台源码](../src) 独立构建。三个语言版本共用同一账户与订单 |
 | 开发服务 | [编辑器入口](../scripts/editor-dev.ts) 与 TanStack Start 共用 Vite 服务。开发沙盒使用本机 SQLite |
 | 页面与发现 | [站点](src/site)、[文档](src/documents)、[路由](src/routes)。公开工具优先由 Worker 静态资源处理。账户页和后台提供中文与英文 |

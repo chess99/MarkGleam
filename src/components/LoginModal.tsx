@@ -34,6 +34,7 @@ export function LoginModal({
   const [connecting, setConnecting] = useState<AuthProvider>()
   const transfer = useRef<AbortController | null>(null)
   const inviteInput = useRef<HTMLInputElement>(null)
+  const codeInput = useRef<HTMLInputElement>(null)
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [preview, setPreview] = useState('')
@@ -59,7 +60,9 @@ export function LoginModal({
   }, [])
   useEffect(() => {
     if (error === 'invitation_required' || error === 'invite_invalid') inviteInput.current?.focus()
-  }, [error])
+    else if (!busy && sent && !error) codeInput.current?.focus()
+    else if (!busy && error === 'code') codeInput.current?.select()
+  }, [busy, error, sent])
   useEffect(() => {
     if (!seconds) return
     const timer = window.setTimeout(() => setSeconds(seconds - 1), 1000)
@@ -297,15 +300,17 @@ export function LoginModal({
                     '6桁のコード · 5分間有効',
                   )}
                   <input
+                    ref={codeInput}
+                    aria-invalid={error === 'code'}
                     autoComplete="one-time-code"
                     inputMode="numeric"
                     required
                     pattern="[0-9]{6}"
-                    maxLength={6}
+                    maxLength={12}
                     value={code}
                     disabled={busy}
                     onChange={(event) => {
-                      setCode(event.target.value.trim())
+                      setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))
                       if (error === 'code') setError(undefined)
                     }}
                   />
@@ -321,14 +326,14 @@ export function LoginModal({
             )}
             <button
               className="primary-button"
-              disabled={busy || ((!sent || error === 'rate') && seconds > 0)}
+              disabled={busy || (sent && code.length !== 6) || ((!sent || error === 'rate') && seconds > 0)}
             >
               {busy && !connecting
                 ? '…'
                 : sent
                   ? l('验证并登录', 'Verify & sign in', '確認してログイン')
                   : l('发送登录验证码', 'Email me a code', 'コードを送信')}
-              {!sent && seconds > 0 && ' ' + seconds + 's'}
+              {(!sent || error === 'rate') && seconds > 0 && ' ' + seconds + 's'}
             </button>
           </form>
         )}

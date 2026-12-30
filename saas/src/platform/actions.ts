@@ -9,7 +9,7 @@ import { historyKeys, queries, type Filter } from '../domain/queries.ts'
 import { historyPage, search } from './db/search.ts'
 import { changeRole, permissions, roleScopes } from './roles.ts'
 import { testService, updateUser } from './admin.ts'
-import { enabled } from '../product.ts'
+import { canUseAgents, enabled } from '../product.ts'
 import { available, featureFor } from './features.ts'
 import { operations, rulesFor, type User } from '../domain/index.ts'
 import { domainModules } from '../domain/modules.ts'
@@ -22,6 +22,7 @@ export function permitted(s: SelectedRecords, user: User, agent?: Agent) {
   const granted = permissions(s, user, agent)
   const serviceScopes = agent?.credentialVersion ? new Set(roleScopes().map(o => o.name)) : undefined
   return operations.filter(o => available(o.name) && o.role !== 'system' &&
+    (o.name !== 'my.agents' || canUseAgents(user)) &&
     (o.role === 'user' || user.role === 'admin' || granted.includes(o.name)) &&
     (!agent || (!o.browserOnly && agent.scopes.includes(o.name))) &&
     (!serviceScopes || (user.role === 'admin' && user.verified && serviceScopes.has(o.name))))
@@ -58,7 +59,7 @@ export async function identify(req: Request, bearerOnly = false) {
     return Object.assign((s: SelectedRecords): Actor => {
       const agent = s.agents.find(v => v.digest === digest && !v.revokedAt && v.expiresAt > Date.now() && !s.disabled[v.userId])
       const user = s.users.find(v => v.id === agent?.userId)
-      check(agent && user?.role === 'admin' && (!agent.credentialVersion || user.verified), '令牌无效或已撤销', 401)
+      check(agent && user && canUseAgents(user) && (!agent.credentialVersion || (user.role === 'admin' && user.verified)), '令牌无效或已撤销', 401)
       usedCredentials.set(req,{id:agent.id,digest,lastUsedAt:agent.lastUsedAt})
       return { user, agent }
     }, { bearer: digest })
@@ -86,7 +87,8 @@ function decide(s: SelectedRecords, env: Settings, input: Input, user: User) {
   if (input.approve) {
     const agent = s.agents.find(a => a.id === item.agentId && !a.revokedAt && a.expiresAt > Date.now() && !s.disabled[a.userId])
     const owner = s.users.find(u => u.id === agent?.userId)
-    check(agent && owner?.role === 'admin' && permitted(s, owner, agent).some(v => v.name === item.operation), '授权已失效', 403)
+    check(agent && owner && canUseAgents(owner) &&
+      (!agent.credentialVersion || (owner.role === 'admin' && owner.verified)) && permitted(s, owner, agent).some(v => v.name === item.operation), '授权已失效', 403)
     rulesFor(item.operation)?.checkApproval?.(s.domain, item.quote)
     const started=Date.now()
     const result = run(s, actionContext(s, env, owner, agent), item.operation, item.input)
@@ -214,7 +216,9 @@ async function perform(store:RelationalDb,env:Settings,req:Request,name:string,i
     const { user, agent } = identifyActor(q.s)
     check(user.id === actor.user.id && agent?.id === actor.agent?.id, '身份已变化', 401)
     if (operation) check(permitted(q.s, user, agent).includes(operation), '授权已失效', 403)
-    if (name.startsWith('role.') || featureFor(name) === 'agents' || ['user.update', 'delivery.retry'].includes(name))
+    if (name === 'agent.create' || name === 'agent.revoke')
+      check(!agent && canUseAgents(user), '需要管理员权限', 403)
+    if (name.startsWith('role.') || ['approval.decide', 'user.update', 'delivery.retry'].includes(name))
       check(user.role === 'admin' && !agent, '需要管理员权限', 403)
     if (!await q.receipt(receiptKey)) {
       await q.action(user.id, name, input)

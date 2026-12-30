@@ -6,7 +6,7 @@ import { Button, buttonVariants } from '../../../components/ui/button'
 import { Input, Textarea } from '../../../components/ui/input'
 import { Copy, Modal, date, siteFetch, useUi, values } from '../../../ui/common'
 import { AdminList, Table } from '../../../ui/AdminList'
-import { MemberFields } from '../../billing/ui/AdminCommerce'
+import { MemberFields, membershipPlans } from '../../billing/ui/AdminCommerce'
 
 type RedeemCode = {
   disabledAt?: number
@@ -33,7 +33,8 @@ type CampaignClaim = { userId: string; claimedAt: number; codeSuffix: string }
 type CodeClaim = { userId: string; claimedAt: number; status: 'active' | 'revoked' }
 
 export default function Codes() {
-  const { t, run, notify, busy } = useUi('redeem.create', 'redeem.revoke', 'redeem.codeState')
+  const { t, state, run, notify, busy } = useUi('redeem.create', 'redeem.revoke', 'redeem.codeState', 'redeem.campaignState')
+  const canGrantMembership = membershipPlans(state.data.plans).length > 0
   const [review, inspect] = useState<{
     input: object
     credits: number
@@ -62,16 +63,21 @@ export default function Codes() {
             'New batches default to one claim per account. You can also allow one claim per code.',
           )}
         </small>
-        <Button
-          variant="default"
-          onClick={() => {
-            setCampaignName('')
-            set(true)
-          }}
-        >
-          <Plus />
-          {t('生成兑换码', 'Create codes')}
-        </Button>
+        {product.lifetime && !canGrantMembership ? (
+          <p className="text-sm text-muted-foreground">{t('先上架会员套餐，再生成兑换码。', 'List a membership plan to create codes.')}</p>
+        ) : (
+          <Button
+            variant="default"
+            onClick={() => {
+              if (!canGrantMembership) choose(false)
+              setCampaignName('')
+              set(true)
+            }}
+          >
+            <Plus />
+            {t('生成兑换码', 'Create codes')}
+          </Button>
+        )}
       </div>
       <section className="grid min-w-0 gap-3" aria-labelledby="redeem-campaigns-heading">
         <h3 className="text-base font-semibold" id="redeem-campaigns-heading">
@@ -110,6 +116,7 @@ export default function Codes() {
                   </Button>
                   <Button
                     variant="outline"
+                    disabled={busy}
                     onClick={() =>
                       void run('redeem.campaignState', {
                         id: c.id,
@@ -212,10 +219,12 @@ export default function Codes() {
       {claimCode && revoke && (
         <Modal title={t('确认撤销一笔兑换', 'Confirm claim revocation')} close={() => chooseRevoke(undefined)}>
           <p className="break-all">{t('账户', 'Account')}：{revoke.userId} · {t('码尾号', 'Code suffix')} {claimCode.slice(-6)}</p>
-          <p className="text-sm text-muted-foreground">{t(
-            '仅收回此笔未使用积分并结束此笔未履行的会员时间。不追缴已使用积分，不取消进行中的任务，也不恢复领取次数。',
-            'Removes only unspent credits and remaining membership from this claim. Spent credits and in-flight tasks are unaffected; claim limits are not reset.',
-          )}</p>
+          <p className="text-sm text-muted-foreground">{product.lifetime
+            ? t('撤销后将收回本次兑换剩余的会员时长，领取次数不会恢复。', 'This removes the remaining access from this claim. The claim limit will not reset.')
+            : t(
+                '仅收回此笔未使用积分并结束此笔未履行的会员时间。不追缴已使用积分，不取消进行中的任务，也不恢复领取次数。',
+                'Removes only unspent credits and remaining membership from this claim. Spent credits and in-flight tasks are unaffected; claim limits are not reset.',
+              )}</p>
           <Button variant="destructive" disabled={busy} onClick={() => void run('redeem.revoke',
             { code: claimCode, userId: revoke.userId }, () => chooseRevoke(undefined))}>
             {t('确认撤销','Confirm revocation')}
@@ -266,7 +275,7 @@ export default function Codes() {
               <Input value={campaignName} maxLength={80} onChange={(e) => setCampaignName(e.target.value)} />
             </label>
             <ChoiceField label={t('领取规则', 'Claim rule')} name="campaignPolicy" defaultValue="once" choices={[{value:'once',label:t('每人每活动一次','Once per account per campaign')},{value:'per-code',label:t('每人每码一次','Once per account per code')}]} />
-            {!product.lifetime && <ChoiceField label={t('权益类型', 'Benefit')} value={member ? 'plan' : 'credits'} change={v=>choose(v === 'plan')} choices={[{value:'credits',label:t('积分','Credits')},{value:'plan',label:t('会员','Membership')}]} />}
+            {!product.lifetime && canGrantMembership && <ChoiceField label={t('权益类型', 'Benefit')} value={member ? 'plan' : 'credits'} change={v=>choose(v === 'plan')} choices={[{value:'credits',label:t('积分','Credits')},{value:'plan',label:t('会员','Membership')}]} />}
             {member ? (
               <MemberFields />
             ) : (

@@ -1,4 +1,5 @@
 import { delegable, operations, type User } from '../domain/index.ts'
+import { product } from '../product.ts'
 import { available } from './features.ts'
 import { check, nameOf, sandbox, type Agent, type Input, type Settings, type SelectedRecords } from './model.ts'
 
@@ -12,8 +13,12 @@ export type RoleGroup = {
   updatedAt: number
 }
 
+function canDelegate(name: string) {
+  return available(name) && !(product.lifetime && ['billing.creditLedger', 'billing.subscriptions'].includes(name))
+}
+
 export function roleScopes() {
-  return operations.filter(o => o.role === 'admin' && delegable.has(o.name) && available(o.name))
+  return operations.filter(o => o.role === 'admin' && delegable.has(o.name) && canDelegate(o.name))
     .map(({ name, description }) => ({ name, description }))
 }
 
@@ -28,7 +33,7 @@ function combined(s: SelectedRecords, id: string) {
 export function permissions(s: SelectedRecords, user: User | null, agent?: Agent) {
   if (!user || s.disabled[user.id]) return []
   const names = user.role === 'admin' ? roleScopes().map(o => o.name) : Array.from(combined(s, user.id))
-  return names.filter(name => available(name) && (!agent || agent.scopes.includes(name)))
+  return names.filter(name => canDelegate(name) && (!agent || agent.scopes.includes(name)))
 }
 
 export function revokeMemberships(s: SelectedRecords, userId: string) {

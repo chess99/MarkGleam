@@ -1,7 +1,7 @@
 import { configuredFiles } from './media-s3.ts'
 import { resumeTasks } from './jobs.ts'
 import { canFlush, flush } from './outbox.ts'
-import { createApi, isolated, type Settings } from './api.ts'
+import { createApi, isolated, withFileChecks, type Settings } from './api.ts'
 
 import { imageMime, uid, type ObjectStore } from './media-files.ts'
 import type { D1Database, R2Bucket } from '@cloudflare/workers-types'
@@ -68,5 +68,11 @@ export async function runtime(request: Request) {
   const env = cf?.env
   if (!cf || !env) throw new Error('缺少 Workers 运行环境')
   const store = await database(env)
-  return { store, settings: env, handle: createApi(store, env, { defer: cf.context ? task => cf.context!.waitUntil(deferInScope(task)) : undefined, files: configuredFiles(env,store.mode,{blog:bucket(env.JOURNAL_FILES,store.mode+'/journal'),tickets:bucket(env.TICKET_FILES,store.mode+'/tickets'),avatars:bucket(env.TICKET_FILES,store.mode+'/avatars')}) }), address: request.headers.get('CF-Connecting-IP') || 'unknown' }
+  const files = configuredFiles(env, store.mode, {
+    blog:bucket(env.JOURNAL_FILES,store.mode+'/journal'),
+    tickets:bucket(env.TICKET_FILES,store.mode+'/tickets'),
+    avatars:bucket(env.TICKET_FILES,store.mode+'/avatars'),
+  })
+  const handle = createApi(store, env, { defer: cf.context ? task => cf.context!.waitUntil(deferInScope(task)) : undefined, files })
+  return { store, settings: withFileChecks(env, files), handle, address: request.headers.get('CF-Connecting-IP') || 'unknown' }
 }

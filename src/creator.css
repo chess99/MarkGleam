@@ -692,8 +692,7 @@
 
 /* 支付与售后 */
 .payment-actions,
-.payment-actions code,
-.account-panel .otp-form {
+.payment-actions code {
   overflow-wrap: anywhere;
 }
 .payment-actions .change-order {
@@ -704,14 +703,6 @@
   text-decoration: underline;
   cursor: pointer;
   min-height: 32px;
-}
-.account-panel .otp-form p {
-  font-size: 14px;
-  line-height: 1.65;
-  margin: 0;
-}
-.account-panel .otp-form .danger:disabled {
-  opacity: 0.5;
 }
 .pricing-card a.refund-note {
   text-align: center;
@@ -943,8 +934,7 @@
   font-size: 14px;
   line-height: 1.65;
 }
-.brand-fields small,
-.account-panel .otp-form small {
+.brand-fields small {
   line-height: 1.6;
 }
 .preview-pane .pane-header:has(.end-preview) .preview-meta {
@@ -967,11 +957,13 @@
 .account-panel .account-links a {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--control-ink);
   border: 1px solid var(--line);
   border-radius: 8px;
-  min-height: 40px;
-  padding: 6px 8px;
+  min-height: 44px;
+  padding: 6px 12px;
   font-size: 13px;
   text-decoration: none;
 }
@@ -1009,7 +1001,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.account-panel .otp-form p, .payment-actions code, .order-detail code {
+.payment-actions code, .order-detail code {
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -1031,9 +1023,6 @@
 .login-modal-copy .account-link {
   justify-content: center;
 }
-.account-panel .danger {
-  color: var(--danger);
-}
 @media (max-width: 520px) {
   .account-panel {
     gap: 10px;
@@ -1044,4 +1033,65 @@
   .otp-form input {
     font-size: 16px;
   }
+}
+
+.privacy-preferences {
+  padding: 18px;
+  background: var(--panel-soft);
+  border-radius: 12px;
+}
+.privacy-preferences h2 {
+  margin-top: 0;
+}
+.privacy-preferences label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.privacy-preferences input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--coral);
+}
+.privacy-preferences button {
+  margin-top: 10px;
+}
+.privacy-preferences small {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+}
+.privacy-preferences [role='alert'] {
+  color: var(--danger);
+}
+
+.account-identity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.account-identity span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.account-panel .account-links svg {
+  flex: none;
+  color: var(--muted);
+}
+.account-panel .account-links .account-admin {
+  grid-column: 1 / -1;
+}
+.preset-confirm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.preset-confirm strong {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
 }

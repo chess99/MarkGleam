@@ -465,7 +465,15 @@ export const useAppStore = create<AppStore>()(
       setCodeLanguage: (codeLanguage) => set({ codeLanguage }),
       setLocale: (locale) => set({ locale, localePreference: locale }),
       syncLocale: (locale) => set({ locale }),
-      setAppearance: (appearance) => set({ appearance }),
+      setAppearance: (appearance) => {
+        // 账户页只读取独立的界面偏好，无需接触保存文稿的编辑器状态。
+        try {
+          localStorage.setItem('markgleam-appearance', appearance)
+        } catch {
+          // 无法持久化时仍可在当前页面切换。
+        }
+        set({ appearance })
+      },
       setThemeId: (themeId) =>
         set((state) => ({
           themeId,
@@ -621,10 +629,18 @@ export const useAppStore = create<AppStore>()(
         }
       },
       merge: (persisted, current) => {
-        const saved = persisted as Partial<PersistedAppState>
+        const saved = (persisted ?? {}) as Partial<PersistedAppState>
+        let appearance: string | null = null
+        try {
+          appearance = localStorage.getItem('markgleam-appearance')
+        } catch {
+          // 浏览器禁止访问本地存储时沿用已加载的偏好。
+        }
         return {
           ...current,
           ...saved,
+          appearance: appearance === 'dark' || appearance === 'light'
+            ? appearance : saved.appearance ?? current.appearance,
           locale: saved.localePreference ?? current.locale,
           drafts: { ...current.drafts, ...saved.drafts },
           canvas: { ...current.canvas, ...saved.canvas },

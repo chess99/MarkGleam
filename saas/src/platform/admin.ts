@@ -2,7 +2,7 @@ import { message } from '../contracts/messages.ts'
 import { configuredOrigin } from '../contracts/site-origin.ts'
 import { botEndpoint, secureURL } from './service-probes.ts'
 import { moduleStores } from './modules.ts'
-import { enabled } from '../product.ts'
+import { enabled, product } from '../product.ts'
 import { accountMail } from './account-mail.ts'
 import { revokeMemberships } from './roles.ts'
 import type { User } from '../domain/index.ts'
@@ -48,11 +48,9 @@ export function services(env: Settings) {
     status('email', accountMail(env).provider === 'cloudflare' ? 'Cloudflare Email' : 'Resend', accountMail(env).mode === 'configured'),
     status('google', 'Google OAuth', oauthNames(env).includes('google')),
     status('github', 'GitHub OAuth', oauthNames(env).includes('github')),
-    ...(enabled('billing') ? [status('stripe', 'Stripe', payments.includes('stripe'))] : []),
-    ...(enabled('billing') ? [status('paypal', 'PayPal', payments.includes('paypal'))] : []),
-    ...(enabled('billing') ? [status('creem', 'Creem', payments.includes('creem'))] : []),
-    ...(enabled('billing') ? [status('alipay', 'Alipay', payments.includes('alipay'))] : []),
-    ...(enabled('billing') ? [status('wechat', 'WeChat Pay', payments.includes('wechat'))] : []),
+    ...Object.entries({stripe:'Stripe',paypal:'PayPal',creem:'Creem',alipay:'Alipay',wechat:'WeChat Pay'})
+      .filter(([id]) => enabled('billing') && (!product.paymentChannels || product.paymentChannels.includes(id)))
+      .map(([id, name]) => status(id, name, payments.includes(id))),
     ...(enabled('ai') ? [status('openai', 'OpenAI', models.includes('openai'), !env.OPENAI_BASE_URL)] : []),
     ...(enabled('ai') ? [status('gemini', 'Gemini', models.includes('gemini'))] : []),
     ...(enabled('ai') ? [status('replicate','Replicate',env.REPLICATE_API_TOKEN)] : []),

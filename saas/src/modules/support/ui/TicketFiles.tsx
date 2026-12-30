@@ -25,7 +25,9 @@ export function TicketFiles({id, writable}: {id: string; writable: boolean}) {
               <Download aria-hidden="true" className="size-4"/>{t('下载截图', 'Download screenshot')} {i + 1} · {Math.ceil(v.size / 1024)} KB
             </a>
           </li>)}</ul> : <p className="text-sm text-muted-foreground">{t('暂无附件', 'No attachments yet')}</p>}
-        {writable && <ImageUploader url={'/api/'+path} label={t('添加截图','Add screenshot')} onUpload={()=>files.reload()}/>}
+        {writable && files.value && (files.value.items.length < 12
+          ? <ImageUploader url={'/api/'+path} label={t('添加截图','Add screenshot')} onUpload={()=>files.reload()}/>
+          : <p className="text-sm text-muted-foreground">{t('每个工单最多添加 12 张截图。','Each ticket can have up to 12 screenshots.')}</p>)}
       </div>}
     </div>
   </section>

@@ -919,6 +919,10 @@ test('keeps PDF controls and download reachable on mobile', async ({ page }, tes
   await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('.mobile-export').click()
 
+  // 弹窗打开时有缩放动画，等它停止后再比较三个按钮的实际宽度。
+  await page.locator('.modal').evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished))
+  })
   const [pngBox, visualPdfBox, printPdfBox] = await Promise.all([
     page.locator('[data-format="png"]').boundingBox(),
     page.locator('[data-format="pdf"]').boundingBox(),

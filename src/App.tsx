@@ -1,5 +1,6 @@
 import { useStylePreview, previewActive, endStylePreview } from './lib/stylePreview'
 import { localize } from './lib/copy'
+import { accountPath } from './lib/account'
 import { PolicyLinks } from './components/PolicyPage'
 import {
   lazy,
@@ -101,7 +102,10 @@ function App() {
       : storedLocale)
   const { pro } = useAccount()
   const previewing = useStylePreview(previewActive) && !pro
-  const markdown = useAppStore((state) => state.markdown)
+  const isBatch = resolvedPage?.page.id === 'batch-markdown-to-image'
+  const [batchPreview, setBatchPreview] = useState<string>()
+  const draft = useAppStore((state) => state.markdown)
+  const markdown = batchPreview ?? draft
   const inputKind = useAppStore((state) => state.inputKind)
   const appearance = useAppStore((state) => state.appearance)
   const canvas = useAppStore((state) => state.canvas)
@@ -214,6 +218,10 @@ function App() {
   }, [locale, resolvedPage])
 
   useEffect(() => {
+    if (changelogOpen) {
+      document.title = t(locale, 'changelogTitle')
+      return
+    }
     if (pricingLocale) {
       document.title = pricing.title[locale]
       document.querySelector('meta[name="description"]')?.setAttribute('content', pricing.description[locale])
@@ -274,6 +282,7 @@ function App() {
       )
   }, [
     applyRouteDefaults,
+    changelogOpen,
     locale,
     pricingLocale,
     resolvedPage,
@@ -352,15 +361,20 @@ function App() {
   }, [helpMenuOpen])
 
   useEffect(() => {
+    if (pricingLocale || changelogOpen || !resolvedPage) return
     const handleShortcut = (event: KeyboardEvent) => {
       const modifier = event.ctrlKey || event.metaKey
-      if (!modifier) return
+      if (!modifier || event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return
+      if (document.querySelector('[role="dialog"]')) {
+        if (['s', 'o', '/'].includes(event.key.toLowerCase())) event.preventDefault()
+        return
+      }
 
       if (event.key.toLowerCase() === 's') {
         event.preventDefault()
         setExportOpen(true)
       }
-      if (event.key.toLowerCase() === 'o') {
+      if (event.key.toLowerCase() === 'o' && inputKind === 'markdown') {
         event.preventDefault()
         importRef.current?.click()
       }
@@ -371,11 +385,31 @@ function App() {
     }
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
-  }, [])
+  }, [changelogOpen, inputKind, pricingLocale, resolvedPage])
 
   const openExport = () => {
     if (!exportSurface) return
     setExportOpen(true)
+  }
+
+  const replaceDraft = (next: string) => {
+    const previous = useAppStore.getState().markdown
+    if (next === previous) return
+    setMarkdown(next)
+    if (!previous) return
+    const l = localize(locale)
+    const message = next ? l('已替换当前内容', 'Content replaced', '内容を置き換えました') : l('已清空', 'Cleared', 'クリアしました')
+    showToast(message, 'success', {
+      label: t(locale, 'undo'),
+      onClick: () => {
+        if (useAppStore.getState().markdown !== next) {
+          showToast(localize(locale)('内容已编辑，保留最新版本。', 'New edits kept.', '編集後の内容を保持しました。'))
+          return
+        }
+        setMarkdown(previous)
+        advanceToast()
+      },
+    })
   }
 
   const changeLocale = (nextLocale: typeof locale) => {
@@ -510,8 +544,8 @@ function App() {
           <button
             className="icon-button desktop-panel-toggle"
             type="button"
-            aria-label={`${editorCollapsed ? t(locale, 'expand') : t(locale, 'collapse')} ${t(locale, 'markdown')}`}
-            title={`${editorCollapsed ? t(locale, 'expand') : t(locale, 'collapse')} ${t(locale, 'markdown')}`}
+            aria-label={`${editorCollapsed ? t(locale, 'expand') : t(locale, 'collapse')} ${editorLabel}`}
+            title={`${editorCollapsed ? t(locale, 'expand') : t(locale, 'collapse')} ${editorLabel}`}
             onClick={toggleEditor}
           >
             <PanelLeftClose size={18} />
@@ -560,6 +594,7 @@ function App() {
                   type="button"
                   role="menuitem"
                   onClick={() => {
+                    helpButtonRef.current?.focus()
                     setInfoModal('help')
                     setHelpMenuOpen(false)
                   }}
@@ -570,6 +605,7 @@ function App() {
                   type="button"
                   role="menuitem"
                   onClick={() => {
+                    helpButtonRef.current?.focus()
                     setInfoModal('privacy')
                     setHelpMenuOpen(false)
                   }}
@@ -580,6 +616,7 @@ function App() {
                   type="button"
                   role="menuitem"
                   onClick={() => {
+                    helpButtonRef.current?.focus()
                     setInfoModal('shortcuts')
                     setHelpMenuOpen(false)
                   }}
@@ -590,7 +627,13 @@ function App() {
               </div>
             )}
           </div>
-          <a className="pricing-link" href={pricingPath(locale)}>PRO</a>
+          <a
+            className="pricing-link"
+            href={pro ? accountPath(locale, '/settings/billing') : pricingPath(locale)}
+            aria-label={pro ? localize(locale)('PRO 会员与账单', 'PRO membership and billing', 'PRO 会員とお支払い') : undefined}
+          >
+            PRO
+          </a>
           <AccountMenu />
           <button className="primary-button top-export" type="button" onClick={openExport}>
             <ImageIcon size={17} />
@@ -605,8 +648,8 @@ function App() {
             <GitHubReadmeImporter
               locale={locale}
               initialUrl={getLocalizedPageContent(resolvedPage.page, locale).sample}
-              onImported={(source) => setMarkdown(source)}
-              onToast={showToast}
+              onImported={replaceDraft}
+              onToast={(message, kind) => { if (kind === 'error') showToast(message, kind) }}
             />
           </Suspense>
         )}
@@ -617,21 +660,23 @@ function App() {
           inspectorCollapsed ? 'inspector-collapsed' : ''
         } mobile-${mobilePane}`}
       >
-        {!editorCollapsed &&
-          (resolvedPage.page.id === 'batch-markdown-to-image' ? (
-            <Suspense fallback={null}>
-              <BatchPane
-                locale={locale}
-                onPreview={setMarkdown}
-                onToast={showToast}
-              />
-            </Suspense>
-          ) : (
-            <EditorPane
-              sample={getLocalizedEditorSample(resolvedPage.page, locale)}
+        {isBatch ? (
+          <Suspense fallback={null}>
+            <BatchPane
+              locale={locale}
+              inputRef={importRef}
+              onPreview={setBatchPreview}
               onToast={showToast}
             />
-          ))}
+          </Suspense>
+        ) : (
+          <EditorPane
+            inputRef={importRef}
+            sample={getLocalizedEditorSample(resolvedPage.page, locale)}
+            onReplace={replaceDraft}
+            onToast={showToast}
+          />
+        )}
 
         {editorCollapsed && (
           <button
@@ -666,6 +711,7 @@ function App() {
             </div>
           </header>
           <MarkdownPreview
+            source={batchPreview}
             surfaceRef={surfaceRef}
             onSurfaceReady={setExportSurface}
             onHeightChange={setOutputHeight}
@@ -684,17 +730,11 @@ function App() {
           </button>
         )}
 
-        {!inspectorCollapsed && (
-          <Inspector
-            onOpenExport={openExport}
-            onToast={showToast}
-            toolName={
-              resolvedPage.page.id === 'visual-workspace'
-                ? undefined
-                : currentPageCopy.h1
-            }
-          />
-        )}
+        <Inspector
+          onOpenExport={openExport}
+          onToast={showToast}
+          toolName={resolvedPage.page.id === 'visual-workspace' ? undefined : currentPageCopy.h1}
+        />
       </main>
 
       <footer className="statusbar">
@@ -714,8 +754,9 @@ function App() {
             `${canvas.width} × ${canvas.minHeight}+ px`}
         </div>
         <div className="saved-status">
-          <CheckCircle2 size={15} />
-          {t(locale, 'saved')}
+          {isBatch
+            ? localize(locale)('文件仅在当前标签页保留', 'Files stay in this tab only', 'ファイルはこのタブのみに保持されます')
+            : <><CheckCircle2 size={15} />{t(locale, 'saved')}</>}
         </div>
       </footer>
 
@@ -745,29 +786,10 @@ function App() {
         </button>
       </nav>
 
-      <input
-        ref={importRef}
-        hidden
-        type="file"
-        accept=".md,.markdown,text/markdown,text/plain"
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          if (file) {
-            void file
-              .text()
-              .then(setMarkdown)
-              .catch((error) => {
-                console.error(error)
-                showToast(t(locale, 'importFailed'), 'error')
-              })
-          }
-          event.target.value = ''
-        }}
-      />
-
       {exportOpen && exportSurface && (
         <Suspense fallback={null}>
           <ExportDialog
+            source={batchPreview}
             surface={exportSurface}
             onClose={() => setExportOpen(false)}
             onToast={showToast}
@@ -785,7 +807,7 @@ function App() {
           <div className="info-copy">
             {infoModal === 'help' ? (
               <>
-                <p>{t(locale, 'helpBody')}</p>
+                <ol>{currentPageCopy.steps.map(step => <li key={step}>{step}</li>)}</ol>
                 <section className="context-help-note">
                   <span>
                     {locale === 'zh-CN'
@@ -797,7 +819,7 @@ function App() {
                   <strong>{currentPageCopy.h1}</strong>
                   <p>{currentPageCopy.limitations}</p>
                 </section>
-                <ul>
+                {inputKind === 'markdown' && !isBatch && <ul>
                   <li>
                     {locale === 'zh-CN'
                       ? '需要强制分页时，请单独一行输入 <!-- pagebreak -->；--- 会保留为普通分隔线。'
@@ -805,11 +827,11 @@ function App() {
                         ? '強制改ページには <!-- pagebreak --> を単独の行に置いてください。--- は通常の区切り線として残ります。'
                         : 'Use <!-- pagebreak --> on its own line to force a page break; --- remains a thematic break.'}
                   </li>
-                </ul>
+                </ul>}
               </>
             ) : infoModal === 'shortcuts' ? (
               <div className="shortcut-list" role="list">
-                {shortcutItems.map((item) => (
+                {shortcutItems.filter(item => item.key !== 'O' || inputKind === 'markdown').map((item) => (
                   <div className="shortcut-row" role="listitem" key={item.key}>
                     <span className="shortcut-combo">
                       <kbd>Ctrl / ⌘</kbd>

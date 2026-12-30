@@ -33,6 +33,7 @@ export function PresetLibrary({
   const [items, setItems] = useState<SavedPreset[]>([])
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
+  const [confirming, setConfirming] = useState<{ item: SavedPreset; action: 'remove' | 'replace' }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -65,17 +66,9 @@ export function PresetLibrary({
       setOpen(false)
       onToast(l('已应用', 'Applied', '適用しました') + ' · ' + item.name)
     })
-  const save = () =>
+  const save = (id?: string) =>
     run(async () => {
-      const existing = items.find((item) => item.name === name.trim())
-      if (
-        existing &&
-        !confirm(
-          l('更新同名预设？', 'Replace the existing preset?', '同名のプリセットを更新しますか？'),
-        )
-      )
-        return
-      await storePreset(await capturePreset(name, useAppStore.getState()), existing?.id)
+      await storePreset(await capturePreset(name, useAppStore.getState()), id)
       setName('')
     })
   const download = (item: SavedPreset) => {
@@ -115,7 +108,9 @@ export function PresetLibrary({
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
-                  void save()
+                  const existing = items.find((item) => item.name === name.trim())
+                  if (existing) setConfirming({ item: existing, action: 'replace' })
+                  else void save()
                 }}
               >
                 <input
@@ -166,14 +161,7 @@ export function PresetLibrary({
                     className="icon-button"
                     aria-label={l('删除', 'Delete', '削除') + ' ' + item.name}
                     disabled={busy}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          l('删除预设？', 'Delete preset?', '削除しますか？') + ' ' + item.name,
-                        )
-                      )
-                        void run(() => removePreset(item.id))
-                    }}
+                    onClick={() => setConfirming({ item, action: 'remove' })}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -207,6 +195,26 @@ export function PresetLibrary({
                     })
                 }}
               />
+              {confirming && (
+                <Modal compact closeLabel={t(locale, 'close')} onClose={() => setConfirming(undefined)}
+                  title={confirming.action === 'remove'
+                    ? l('删除预设？', 'Delete preset?', 'プリセットを削除しますか？')
+                    : l('覆盖同名预设？', 'Replace preset?', '同名のプリセットを上書きしますか？')}>
+                  <div className="preset-confirm">
+                    <strong>{confirming.item.name}</strong>
+                    <button className="asset-button" onClick={() => setConfirming(undefined)}>
+                      {l('取消', 'Cancel', 'キャンセル')}
+                    </button>
+                    <button className="primary-button" onClick={() => {
+                      setConfirming(undefined)
+                      if (confirming.action === 'remove') void run(() => removePreset(confirming.item.id))
+                      else void save(confirming.item.id)
+                    }}>
+                      {confirming.action === 'remove' ? l('删除', 'Delete', '削除') : l('覆盖', 'Replace', '上書き')}
+                    </button>
+                  </div>
+                </Modal>
+              )}
               {error && (
                 <small role="alert">
                   {l(

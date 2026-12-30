@@ -43,7 +43,7 @@ export async function accessRoute({path, req, store, env: deployment}: HttpConte
     channel === 'creem' ? providers.creemOneTimePlans?.includes(plan.id)
       : ['wechat','alipay'].includes(channel) ? !!plan.cnyPrice : true)
   const result: AccessSnapshot = {
-    user: user && {id:user.id, email:user.email, name:user.name, avatarId:user.avatarId},
+    user: user && {id:user.id, email:user.email, name:user.name, avatarId:env.fileReadChecks?.avatars ? user.avatarId : undefined},
     operator:!!user && (user.role==='admin' || !!permissions(s,user)?.length),
     registration:policy(env), oauth:oauthNames(env), emailOtp:enabledEmailOtp(env),
     selfServiceDeletion:!!product.selfServiceDeletion,

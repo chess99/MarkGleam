@@ -29,7 +29,9 @@ export function EditorialDesk({Preview}: {Preview: Preview}) {
   const remote = useRemote<{items: Meta[]; total: number}>(publish ? 'editorial?' + new URLSearchParams({query, offset:String(page * 20)}) : '', undefined, undefined, query ? 180 : 0)
   if (!publish) return <AdminList<Meta> operation="post.list" render={items => items.map(p =>
     <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-3">
-      <Link className="font-semibold text-accent-foreground hover:underline" to={'/blog/' + encodeURIComponent(p.slug)}>{p.title}</Link>
+      {state.site.journalVisible
+        ? <Link className="font-semibold text-accent-foreground hover:underline" to={'/blog/' + encodeURIComponent(p.slug)}>{p.title}</Link>
+        : <strong>{p.title}</strong>}
       {remove && <Button variant="outline" size="sm" className="text-destructive" onClick={async () =>
         (await ask(t('移除文章？', 'Remove article?'))) && run('post.remove', {id:p.id})}>{t('移除', 'Remove')}</Button>}
     </div>)}/>
@@ -68,7 +70,7 @@ function Editor({id, ...rest}: EditorProps & {id: string}) {
 
 function Form({initial, Preview, changed, close, canArchive}: EditorProps & {initial?: Draft}) {
   const ask = useConfirmation()
-  const {t} = useUi()
+  const {t, state: { uploads }} = useUi()
   const [id, setId] = useState(initial?.id ?? ''), [version, ver] = useState(initial?.version), [head, setHead] = useState(initial?.head ?? 0)
   const [title, setTitle] = useState(initial?.title ?? ''), [slug, setSlug] = useState(initial?.slug ?? ''), [category, setCategory] = useState(initial?.category ?? '')
   const [body, setBody] = useState(initial?.body ?? ''), [cover, setCover] = useState(initial?.cover ?? ''), [images, setImages] = useState<ImageRef[]>(initial?.images ?? [])
@@ -153,7 +155,7 @@ function Form({initial, Preview, changed, close, canArchive}: EditorProps & {ini
           <Preview value={body} previewId={id}/>
         </article>}
       </div>
-      <section className="grid min-w-0 gap-3 rounded-control border border-border p-4">
+      {uploads.blog && <section className="grid min-w-0 gap-3 rounded-control border border-border p-4">
         <h3 className="font-bold">{t('文章图片', 'Article images')}</h3>
         {!persisted ? <p className="text-sm text-muted-foreground">{t('先保存草稿，即可添加封面和正文插图。', 'Save a draft to add a cover and inline illustrations.')}</p> :
           <><ImageUploader label={t('上传文章图片','Upload article image')} url={'/api/editorial/'+id+'/images'} onUpload={data=>{
@@ -166,7 +168,7 @@ function Form({initial, Preview, changed, close, canArchive}: EditorProps & {ini
               {cover === v.id ? t('移除封面', 'Remove cover') : t('设为封面', 'Use as cover')}
             </Button>
           </div>)}</>}
-      </section>
+      </section>}
       {history.length > 0 && <ChoiceField label={t('历史修订', 'Revision history')} value="" change={loadRevision}
         choices={[{value:'', label:t('选择要查看的版本', 'Choose a revision')}, ...history.map(v => ({value:String(v.seq), label:'v' + v.seq + ' · ' + v.title}))]}/>}
       <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">

@@ -1,3 +1,4 @@
+import { canUseAgents, product } from '../product.ts'
 import { choices } from './acquisition.ts'
 import { check, cookieValue, requestOrigin, sandbox, type Settings } from './model.ts'
 import { jsonLd, pageInfo, publicCollections, publicPageData } from './seo.ts'
@@ -45,6 +46,8 @@ export async function loadPage(
   const signed =
     cookieValue(pageRequest, 'better-auth.session_token') || cookieValue(pageRequest, '__Secure-better-auth.session_token')
   const { state, info, ...lists } = await (signed ? personal() : publicPageData(url, store, env))
+  if ((info.route === '/settings/api-keys' || info.route === '/api-explorer') &&
+      !product.personalApiKeys && !canUseAgents(state.user)) info.available = false
   return {
     ...state,
     page: { ...lists, info, schema: jsonLd(info), choices: info.route === '/privacy' ? choices(pageRequest) : undefined },

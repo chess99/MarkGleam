@@ -61,7 +61,8 @@
     </script>
     <script>
       try {
-        if (JSON.parse(localStorage.getItem('md2img-state-v1'))?.state?.appearance === 'dark') document.documentElement.dataset.appearance = 'dark'
+        const appearance = localStorage.getItem('markgleam-appearance') || JSON.parse(localStorage.getItem('md2img-state-v1'))?.state?.appearance
+        if (appearance === 'dark') document.documentElement.dataset.appearance = 'dark'
       } catch {}
     </script>
     <style>

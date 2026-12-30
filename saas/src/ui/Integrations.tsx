@@ -12,8 +12,9 @@ export function Footer() {
       <b className="max-w-full text-base font-bold tracking-tight text-foreground [overflow-wrap:anywhere]">{site.brand}</b>
       <PoweredBy className="inline-flex min-h-6 items-center text-xs hover:text-foreground hover:underline underline-offset-4" />
     </div>
+    {enabled('support') && path !== '/settings/tickets' && <Link to="/settings/tickets">{t('联系客服','Support')}</Link>}
     {product.externalApp ? <>
-      {enabled('support') && <Link to="/settings/tickets">{t('联系客服','Support')}</Link>}
+      <Link to="/docs">{t('使用指南','Guide')}</Link>
       <a href={product.externalApp.privacy[en?1:0]}>{t('隐私政策','Privacy')}</a>
       <a href={product.externalApp.terms[en?1:0]}>{t('服务条款','Terms')}</a>
     </> : <><Link to="/help">{t('帮助中心','Help')}</Link>

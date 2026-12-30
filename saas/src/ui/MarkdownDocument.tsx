@@ -7,7 +7,7 @@ import { useUi } from './common'
 import { DocumentPage, documentPanel } from '../components/blocks/document-page'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
-import { enabled } from '../product'
+import { enabled, product } from '../product'
 import docsEn from '../documents/docs.en.md?raw'
 import docsZh from '../documents/docs.zh.md?raw'
 import { policyDocument } from '../site/policy'
@@ -77,10 +77,13 @@ export function MarkdownDocument(){
   const {title,sections}=useMemo(()=>parse(raw),[raw]),[query,search]=useState('')
   const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const found=sections.filter(x=>terms.every(term=>(x.title+' '+x.body).toLowerCase().includes(term)))
+  const app = product.externalApp!
+  const index = en ? 1 : 0
+  const targets = [null,app.privacy[index],app.terms[index],app.home[index]+'#/changelog']
   const labels=[t('文档','Docs'),t('隐私','Privacy'),t('约定','Terms'),t('更新日志','Changelog')]
   return <DocumentPage title={title}>
     <nav className="flex flex-wrap items-center gap-3" aria-label={t('文档页面','Document pages')}>
-      {routes.map((url,i)=><Link key={url} to={url} aria-current={url===path?'page':undefined} className="rounded-control border border-border px-3 py-2 text-sm hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:font-bold">{labels[i]}</Link>)}
+      {routes.map((url,i)=>targets[i] ? <a key={url} href={targets[i]!} className="rounded-control border border-border px-3 py-2 text-sm hover:text-accent-foreground">{labels[i]}</a> : <Link key={url} to={url} aria-current={url===path?'page':undefined} className="rounded-control border border-border px-3 py-2 text-sm hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:font-bold">{labels[i]}</Link>)}
     </nav>
     <div className="grid min-w-0 items-start gap-5 min-[800px]:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className={documentPanel+' min-[800px]:sticky min-[800px]:top-5'}>
@@ -94,13 +97,16 @@ export function MarkdownDocument(){
       </aside>
       <article className={documentPanel}>
         {path==='/privacy'&&<Preferences/>}
-        {!found.length&&<p role="status">{t('没有匹配的章节。','No matching sections.')}</p>}
+        {!found.length&&<div className="grid justify-items-start gap-2">
+          <p role="status">{t('没有匹配的章节。','No matching sections.')}</p>
+          <Button variant="outline" onClick={() => search('')}>{t('清除搜索','Clear search')}</Button>
+        </div>}
         {found.map(({id,title,body})=><section key={id} className="grid gap-2">
           <h2 id={id} className="scroll-mt-24 text-xl font-bold tracking-tight">{title}</h2>
           <div className="max-w-[80ch] min-w-0 space-y-3 leading-[1.85] text-muted-foreground [&_ul]:list-disc [&_ol]:list-decimal [&_ol]:ps-6 [&_ul]:ps-6 [&_pre]:overflow-x-auto">
             <Markdown skipHtml disallowedElements={['img','h1','h2']} unwrapDisallowed
               components={{a:({href,children})=>href?.startsWith('/')&&!href.startsWith('//')&&!href.includes('\\')
-                ? <Link to={href} className="text-accent-foreground underline">{children}</Link>
+                ? <a href={href} className="text-accent-foreground underline">{children}</a>
                 : href?<a href={href} rel="noreferrer" className="text-accent-foreground underline">{children}</a>:<>{children}</>}}>{body}</Markdown>
           </div>
         </section>)}

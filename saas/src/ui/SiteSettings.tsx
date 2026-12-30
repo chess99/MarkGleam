@@ -66,6 +66,8 @@ export function SiteSettings() {
                   {accountMail==='unavailable'?t('请先配置发信服务。','Set up account email first.'):t('请检查认证配置。','Check authentication settings.')}
                 </p>}
                 <small className={ui.note}>{f.id}</small>
+                {f.legacyPayment &&
+                  <small className={ui.note}>{t('仅用于历史订单', 'Existing orders only')}</small>}
               </div>,
               <Badge tone={f.configured ? 'success' : 'neutral'}>{sources[f.source]}</Badge>,
               f.source === 'environment' ? (

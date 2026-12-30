@@ -1,6 +1,6 @@
 import { projectPages } from '../contracts/capabilities.ts'
 import { surfaceVisible } from '../contracts/site-presentation.ts'
-import { enabled, visible } from '../product.ts'
+import { enabled, product, visible } from '../product.ts'
 import { moduleStores } from './modules.ts'
 import { publicPresentation, readPresentation } from './site-presentation.ts'
 import type { RelationalDb } from './storage.ts'
@@ -28,7 +28,7 @@ export async function discovery(store: RelationalDb, path: string, origin: strin
   const locales = (path:string) => [origin + path, origin + '/zh' + path]
   if (path === '/llms.txt') {
     let guide = ''
-    if (enabled('agents')) guide = '\n## Agents\n\n- [Agent guide]('+origin+'/api/agents/SKILL.md)\n'
+    if (enabled('agents') && product.personalApiKeys) guide = '\n## Agents\n\n- [Agent guide]('+origin+'/api/agents/SKILL.md)\n'
     return new Response('# '+site.brand+'\n\n## Public pages / 公开页面\n\n'+pages.flatMap(p => locales(p).map((url,i) => '- ['+p+' ('+(i ? 'zh-CN':'en')+')]('+url+')')).join('\n')+'\n'+guide,{headers:{'content-type':'text/plain; charset=utf-8'}})
   }
   const xml = (s:string) => s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')

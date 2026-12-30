@@ -26,10 +26,10 @@ export function Invitations() {
       <section className={ui.section}>
         <h2 className="text-lg font-bold">{t('签发邀请码', 'Issue registration invitations')}</h2>
         <p>
-          {t(
-            '邀请码仅用于首次建号。须私下交给受邀人；明文仅在签发时显示。',
-            'Only new registrations use a slot. Share codes privately; you can see them only when issued.',
-          )}
+          {state.registration === 'invite'
+            ? t('新用户首次注册需要邀请码。','New accounts require an invitation.')
+            : t('目前开放注册。切换到邀请制后才会核验邀请码。','Registration is open. Codes are checked only when invite-only registration is enabled.')}
+          {t('请私下分享，邀请码仅在签发时显示。',' Share codes privately. You can view them only when issued.')}
         </p>
         <form
           className="flex flex-wrap items-end gap-3"

@@ -1,3 +1,4 @@
+import { product } from '../../../product'
 import { useState } from 'react'
 import { AdminButton, AdminSelect } from '../../../components/blocks/admin-controls'
 import { Alert } from '../../../components/ui/feedback'
@@ -106,14 +107,15 @@ function Cohorts() {
                 t('全部 / 已满 / 未满', 'All / mature / pending'),
                 t('创建订单', 'Checkout'),
                 t('已付款', 'Paid'),
-                t('付费订阅', 'Paid subscription'),
+                ...(!product.lifetime ? [t('付费订阅', 'Paid subscription')] : []),
                 t('仍有未全退订单', 'Retained payer'),
-                t('完成积分消费', 'Credit use'),
+                ...(!product.lifetime ? [t('完成积分消费', 'Credit use')] : []),
               ]}
               rows={value.cohorts.map((c) => [
                 c.signupDate,
                 [c.registered, c.eligible, c.registered - c.eligible].join(' / '),
-                ...[c.checkout, c.paid, c.subscribed, c.retained, c.consumed].map((n) => ratio(n, c.eligible)),
+                ...(product.lifetime ? [c.checkout, c.paid, c.retained] :
+                  [c.checkout, c.paid, c.subscribed, c.retained, c.consumed]).map(n => ratio(n, c.eligible)),
               ])}
             />
           ) : (
@@ -123,9 +125,10 @@ function Cohorts() {
       )}
       <p className="text-sm text-muted-foreground">
         {t(
-          '漏斗：建单 → 非零付款 → 有订阅编号的周期性付款。已付款包括后来退款；保留付款看观察窗结束时是否仍有一笔未全退的付款。积分消费单独统计成功结算，不要求曾经付款。各列按人数统计，不换汇，不代表收入。',
-          'Funnel: order created → positive payment → recurring payment linked to a subscription. Paid includes later refunds; retained means at least one payment was not fully refunded by the window cutoff. Credit use is a separate settled-use metric, not a purchasing stage. These are account counts, not revenue; no FX conversion.',
+          '已付款人数包含后来退款的账户。观察期结束时仍有一笔未全额退款的订单，即计入保留人数。',
+          'Paid includes customers who later received a refund. Retained payers have at least one order that was not fully refunded by the end of the window.',
         )}
+        {!product.lifetime && t('付费订阅按关联订阅的周期性付款统计。积分消费按成功结算人数单独统计。', ' Paid subscriptions count recurring payments linked to a subscription. Credit use counts accounts with settled usage separately.')}
       </p>
     </section>
   )

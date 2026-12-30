@@ -17,7 +17,7 @@ import { field, textLink, sandboxZh, sandboxEn, unavailableZh, unavailableEn } f
 export function Auth() {
   const {
     t,
-    state: { registration, data, accountMail, emailOtpEnabled },
+    state: { user, registration, data, accountMail, emailOtpEnabled },
     en,
     busy,
     path,
@@ -34,7 +34,7 @@ export function Auth() {
   const inviteOnly = register && registration === 'invite'
   const [invite, setInvite] = useState('')
   const [email, setEmail] = useState('')
-  const [useCode, setUseCode] = useState(false)
+  const [useCode, setUseCode] = useState(product.emailOtp === true)
   const [otpPending, setOtpPending] = useState(false)
   const canUseCode = (login || register) && emailOtpEnabled && accountMail !== 'unavailable'
   const otp = canUseCode && useCode
@@ -67,6 +67,24 @@ export function Auth() {
   const query = new URLSearchParams(search)
   const ref = query.get('ref') || undefined,
     token = query.get('token')
+  if ((login || register) && user) return (
+    <main className="mx-auto my-14 grid w-[min(92%,28rem)] gap-5 rounded-card border border-border bg-card p-6">
+      <h1 className={titleStyle}>{t('已登录', 'You’re signed in')}</h1>
+      <p className="[overflow-wrap:anywhere]">{user.email}</p>
+      {after.callbackUrl
+        ? <button className={buttonVariants()} onClick={() => signedIn({})}>{t('继续', 'Continue')}</button>
+        : <Link className={buttonVariants()} to="/settings">{t('账户概览', 'Account overview')}</Link>}
+    </main>
+  )
+  if ((verify || reset) && !token?.trim()) return (
+    <main className="mx-auto my-14 grid w-[min(92%,28rem)] gap-5 rounded-card border border-border bg-card p-6">
+      <h1 className={titleStyle}>{title}</h1>
+      <Alert>{t('链接不完整。请打开最新邮件中的完整链接。', 'This link is incomplete. Open the full link in your latest email.')}</Alert>
+      {reset && accountMail !== 'unavailable'
+        ? <Link className={textLink} to="/forgot-password" search={after}>{t('重新获取重置链接', 'Request a new reset link')}</Link>
+        : <Link className={textLink} to="/settings/profile">{t('前往个人资料', 'Go to profile')}</Link>}
+    </main>
+  )
   const invitationField = <label className={field}>
     {t('邀请码','Invitation code')}
     <Input id="auth-invite" value={invite} onChange={e=>setInvite(e.target.value)} autoComplete="off"
@@ -171,13 +189,13 @@ export function Auth() {
                 autoComplete={login ? 'current-password' : 'new-password'}
                 minLength={10}
                 maxLength={128}
-                placeholder={t('至少 10 个字符', '10 or more characters')}
+                placeholder={login ? undefined : t('至少 10 个字符', '10 or more characters')}
                 required
               />
             </label>
           )}
           {login && accountMail !== 'unavailable' && (
-            <Link className={textLink} to="/forgot-password">
+            <Link className={textLink} to="/forgot-password" search={after}>
               {t('忘记密码？', 'Forgot password?')}
             </Link>
           )}

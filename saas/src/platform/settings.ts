@@ -68,9 +68,15 @@ const bilingualLabels:Record<string,[string,string]>={
 }
 export function settingsSummary(s: SelectedRecords, env: Settings, user: User | null,language:'en'|'zh'='zh',effective:Settings=env) {
   if (!settingsEnabled(env) || !isOwner(s, env, user)) return undefined
+  const legacyPayment = (service: string, module: string) => module === 'billing' &&
+    !!product.paymentChannels && !product.paymentChannels.includes(service.toLowerCase())
   return {
     cloudflare: cloudflareAdminEnabled(env),
-    fields: active(env).map(([id, service, label]) => ({
+    // 不引导新增未开放渠道的凭据。保留既有配置的维护入口，历史订单仍按原渠道处理。
+    fields: active(env).filter(([id, service, , module]) =>
+      !legacyPayment(service, module) || env[id] !== undefined || s.credentials?.[id]
+    ).map(([id, service, label, module]) => ({
+      ...(legacyPayment(service, module) && { legacyPayment:true }),
       ...(id==='EMAIL_OTP_ENABLED' && {enabled:effective.EMAIL_OTP_ENABLED===undefined?!!product.emailOtp:effective.EMAIL_OTP_ENABLED==='true'}),
       ...(id==='GOOGLE_ONE_TAP' && {enabled:effective.GOOGLE_ONE_TAP==='true'}),
       id, service, label:bilingualLabels[label]?.[language==='en'?1:0]??label,

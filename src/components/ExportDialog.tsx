@@ -46,14 +46,15 @@ const formatMeta: {
 ]
 
 interface ExportDialogProps {
+  source?: string
   surface: HTMLElement
   onClose: () => void
   onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
-export function ExportDialog({ surface, onClose, onToast }: ExportDialogProps) {
+export function ExportDialog({ source, surface, onClose, onToast }: ExportDialogProps) {
   const locale = useAppStore((state) => state.locale)
-  const markdown = useAppStore((state) => state.markdown)
+  const markdown = useAppStore((state) => source ?? state.markdown)
   const config = useAppStore((state) => state.export)
   const { pro, loading } = useAccount()
   const preview = useStylePreview(previewActive)

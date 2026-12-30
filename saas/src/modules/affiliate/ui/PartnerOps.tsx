@@ -25,19 +25,13 @@ type Portal = {
   stats: Record<string, { signups: number; orders: number; buyers: number }>
 }
 export function PartnerPortal() {
-  const { t, run, state, origin, en } = useUi()
+  const { t, run, state, origin, en, busy } = useUi('affiliate.channelState')
   const { value: p, error, reload } = useRemote<Portal>('actions/affiliate.portal', {}, state)
   return (
     <section
       className="flex min-w-0 flex-col gap-5 rounded-card border border-border bg-card p-5 sm:p-6"
     >
       <h2 className="text-xl leading-tight font-semibold tracking-tight">{t('渠道推广', 'Partner channels')}</h2>
-      <p>
-        {t(
-          '需要区分不同渠道的注册和购买？申请专属链接。上面的个人邀请链接照常可用。',
-          'Apply for named links to distinguish signups and sales by channel. Your personal referral link still works.',
-        )}
-      </p>
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-destructive">
           {error.message}
@@ -52,19 +46,25 @@ export function PartnerPortal() {
         </p>
       )}
       {p && (!p.application || p.application.status === 'rejected') && (
-        <form
-          className="grid min-w-0 gap-4"
-          onSubmit={(e) => {
-            const { reason } = values(e)
-            void run('affiliate.apply', { reason })
-          }}
-        >
-          <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
-            {t('准备在哪些渠道推广？', 'Where will you promote?')}
-            <Textarea name="reason" required maxLength={400} />
-          </label>
-          <Send operation="affiliate.apply">{t('提交渠道申请', 'Apply for channel links')}</Send>
-        </form>
+        <details>
+          <summary className="cursor-pointer font-semibold text-accent-foreground">{t('申请专属渠道链接','Apply for partner links')}</summary>
+          <p className="my-3 text-sm text-muted-foreground">
+            {t('专属链接可分别统计不同渠道的注册和购买。个人邀请链接无需申请。','Track signups and purchases by channel. Your personal referral link needs no application.')}
+          </p>
+          <form
+            className="grid min-w-0 gap-4"
+            onSubmit={(e) => {
+              const { reason } = values(e)
+              void run('affiliate.apply', { reason })
+            }}
+          >
+            <label className="grid min-w-0 gap-1.5 text-sm font-semibold">
+              {t('准备在哪些渠道推广？', 'Where will you promote?')}
+              <Textarea name="reason" required maxLength={400} />
+            </label>
+            <Send operation="affiliate.apply">{t('提交渠道申请', 'Apply for channel links')}</Send>
+          </form>
+        </details>
       )}
       {p?.application?.status === 'approved' && (
         <>
@@ -116,6 +116,7 @@ export function PartnerPortal() {
                 )}
                 <Button
                   variant="outline"
+                  disabled={busy}
                   onClick={() => void run('affiliate.channelState', { id: c.id, active: c.status !== 'active' })}
                 >
                   {c.status === 'active' ? t('暂停链接', 'Pause link') : t('恢复链接', 'Resume link')}
@@ -125,12 +126,12 @@ export function PartnerPortal() {
           })}
         </>
       )}
-      <small className="block text-sm leading-relaxed text-muted-foreground">
+      {p?.application?.status === 'approved' && <small className="block text-sm leading-relaxed text-muted-foreground">
         {t(
-          '可将 ?ref= 后的邀请码放在站内页面链接上。访客首次有效邀请保留 30 天；邮箱注册或第三方首次登录时确认。暂停渠道不影响已归属的账户。不统计点击。',
-          'Append ?ref= and your code to a page link. The first valid invitation lasts 30 days and is checked at email or social signup. Pausing preserves existing referrals. Clicks are not counted.',
+          '首次有效邀请保留 30 天，注册时确认。暂停渠道不影响已邀请的账户。',
+          'The first valid referral is kept for 30 days and confirmed at signup. Pausing a link preserves existing referrals.',
         )}
-      </small>
+      </small>}
     </section>
   )
 }
@@ -229,7 +230,7 @@ export function CommissionLines({ mine = false }: { mine?: boolean }) {
     >
       <h2 className="text-xl leading-tight font-semibold tracking-tight">{t('佣金明细', 'Commission lines')}</h2>
       <small className="block text-sm leading-relaxed text-muted-foreground">
-        {t(
+        {mine ? t('订单退款时会扣回对应佣金。已打款的部分从可提现余额中抵扣。','Refunds reverse the commission. Amounts already paid out are deducted from your available balance.') : t(
           '每个订单对应一项商品。已打款仅含有分摊凭据的金额；旧打款只在提现记录中显示。已打款后退款仍保留打款记录，从同币种余额抵扣。',
           'One product per order. Paid out shows documented allocations only; older unallocated payouts stay in payout history. Refunded commissions already paid are offset in the same currency.',
         )}

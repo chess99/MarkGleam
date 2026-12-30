@@ -4,6 +4,7 @@ import { routeTree } from './routeTree.gen'
 export function getRouter(): AnyRouter {
   return createRouter({
     routeTree,
+    caseSensitive: true,
     trailingSlash: 'preserve',
     // Keep only the active view. Back navigation must re-check the current session.
     defaultGcTime: 0,

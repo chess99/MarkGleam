@@ -23,6 +23,11 @@ export function browserView(s: SelectedRecords, env: Settings, user: User | null
   localizedResults('state', data, lang)
   return {
     user, data,
+    uploads: {
+      avatars: !!user && !!env.fileReadChecks?.avatars,
+      tickets: !!user && !!env.fileReadChecks?.tickets,
+      blog: !!user && !!env.fileReadChecks?.blog,
+    },
     sandbox: sandbox(env),
     oauth: oauthNames(env),
     accountMail: accountMail(env).mode,

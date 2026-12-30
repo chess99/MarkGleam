@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { enabled } from '../product.ts'
+import { enabled, product } from '../product.ts'
 import { unprefixed } from '../locale.ts'
 import type { RelationalDb } from './storage.ts'
 import { access, readOnly, type Repo } from './db/repo.ts'
@@ -23,7 +23,7 @@ export type Intake = { ref?:string; refUntil?:number; origin?:Origin; originUnti
 export const refCode = (v:unknown) => typeof v === 'string' && /^(?:[0-9a-f]{16}|CH-[0-9a-f]{32})$/i.test(v) ? v.toUpperCase() : undefined
 export function choices(req:Request) {
   const value = cookieValue(req,names.prefs)
-  return { measure: (value === undefined || value === '' || value === '10' || value === '11') && req.headers.get('sec-gpc') !== '1',
+  return { explicit: /^[01]{2}$/.test(value ?? ''), measure: (value === undefined || value === '' || value === '10' || value === '11') && req.headers.get('sec-gpc') !== '1',
     referral: value !== '00' && value !== '10' }
 }
 
@@ -37,9 +37,12 @@ export async function saveChoices(req:Request, origin:string) {
   check(raw.length < 128,'无效表单')
   const p = new URLSearchParams(raw)
   const [measure, referral, lang] = ['measure','referral','lang'].map(k => p.get(k))
-  check([measure,referral].every(v => v === '1' || v === '0') && (lang === 'zh' || lang === 'en'),'无效表单')
+  const privacy = product.externalApp?.privacy
+  const location = lang === 'zh' ? privacy?.[0] ?? '/zh/privacy'
+    : lang === 'en' ? privacy?.[1] ?? '/privacy' : lang === 'ja' ? privacy?.[2] : undefined
+  check(location && [measure,referral].every(v => v === '1' || v === '0'),'无效表单')
   const metrics = measure === '1' && req.headers.get('sec-gpc') !== '1'
-  const headers = new Headers({location: lang === 'zh' ? '/zh/privacy' : '/privacy','cache-control':'no-store','referrer-policy':'no-referrer'})
+  const headers = new Headers({location,'cache-control':'no-store','referrer-policy':'no-referrer'})
   headers.append('set-cookie',cookie(req,names.prefs,(metrics ? '1':'0')+referral,365*day/1000))
   if (!metrics) headers.append('set-cookie',cookie(req,names.origin,'',0))
   if (referral === '0') headers.append('set-cookie',cookie(req,names.ref,'',0))

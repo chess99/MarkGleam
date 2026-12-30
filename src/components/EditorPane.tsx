@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react'
 import {
   FileImage,
   FileUp,
@@ -47,9 +47,13 @@ const useMobileEditor = () => {
 
 export function EditorPane({
   sample,
+  inputRef,
+  onReplace,
   onToast,
 }: {
   sample: string
+  inputRef: RefObject<HTMLInputElement | null>
+  onReplace: (source: string) => void
   onToast: (message: string, kind?: 'success' | 'error') => void
 }) {
   const markdown = useAppStore((state) => state.markdown)
@@ -59,7 +63,6 @@ export function EditorPane({
   const codeLanguage = useAppStore((state) => state.codeLanguage)
   const setMarkdown = useAppStore((state) => state.setMarkdown)
   const setCodeLanguage = useAppStore((state) => state.setCodeLanguage)
-  const inputRef = useRef<HTMLInputElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
@@ -138,20 +141,11 @@ export function EditorPane({
       }
       // Commit a multi-file import once. Incremental preview rerenders can
       // revoke an earlier image's Blob URL before Firefox has decoded it.
-      if (changed) setMarkdown(nextMarkdown)
+      if (changed) onReplace(nextMarkdown)
     } catch (error) {
       console.error(error)
       onToast(t(locale, 'importFailed'), 'error')
     }
-  }
-
-  const clearDocument = () => {
-    const message = localeText(locale, {
-      'zh-CN': '确定清空当前 Markdown？本地自动保存的内容也会更新。',
-      en: 'Clear the current Markdown? The locally saved copy will also update.',
-      ja: '現在の Markdown を消去しますか？ローカルに自動保存された内容も更新されます。',
-    })
-    if (window.confirm(message)) setMarkdown('')
   }
 
   return (
@@ -237,7 +231,8 @@ export function EditorPane({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    setMarkdown(sample)
+                    onReplace(sample)
+                    menuButtonRef.current?.focus()
                     setMenuOpen(false)
                   }}
                 >
@@ -248,7 +243,8 @@ export function EditorPane({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    clearDocument()
+                    onReplace('')
+                    menuButtonRef.current?.focus()
                     setMenuOpen(false)
                   }}
                 >

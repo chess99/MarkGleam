@@ -25,7 +25,7 @@ export function authReturn(raw: string | null | undefined): string | undefined {
 
 export function authSearch(path: string, search = '') {
   const params = new URLSearchParams(search)
-  const target = ['/sign-in', '/sign-up'].includes(path)
+  const target = ['/sign-in', '/sign-up', '/forgot-password'].includes(path)
     ? authReturn(params.get('callbackUrl') ?? params.get('redirect'))
     : authReturn(path + search)
   return target && target !== '/' ? { callbackUrl: target } : {}
@@ -36,6 +36,7 @@ export function appReturn(target: string | undefined, lang: string) {
   const app = product.externalApp
   if (!app) return
   const index = lang === 'zh' ? 0 : lang === 'ja' ? 2 : 1
+  if (target && ['/docs', '/help', '/api-explorer', '/changelog'].includes(target)) return
   const pages = !target || target === '/' ? app.home : target === '/pricing' ? app.pricing : undefined
   // MarkGleam 工具页使用独立的路径和尾斜线，认证后应保留当前编辑工具。
   const path = pages ? pages[index] ?? pages[1] : target && target + '/'

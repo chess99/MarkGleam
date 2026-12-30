@@ -24,7 +24,7 @@ function Connection({client,label}:{client:string;label:string}) {
 }
 
 export function Keys() {
-  const { state, t, run, busy, toast, notify } = useUi('agent.create', 'serviceAccount.create', 'agent.revoke', 'serviceAccount.rotate')
+  const { state, t, en, run, busy, toast, notify } = useUi('agent.create', 'serviceAccount.create', 'agent.revoke', 'serviceAccount.rotate')
   const [page, turn] = useState(0)
   const [status, filter] = useState('')
   const result = useRemote<{ items: Agent[]; total: number }>('actions/my.agents',
@@ -33,13 +33,18 @@ export function Keys() {
   useEffect(() => {
     if (page && agents && !agents.length) turn(page - 1)
   }, [agents, page])
-  const operations = useRemote<{ name: string; approval?: boolean; browserOnly?: boolean }[]>('operations', undefined, state.user?.id)
+  const operations = useRemote<{ name: string; description: string; approval?: boolean; browserOnly?: boolean }[]>('operations', undefined, state.user?.id)
+  const [scopes, selectScopes] = useState<string[]>([])
+  const [query, search] = useState('')
   const [token, reveal] = useState('')
   const [service, setService] = useState(false)
   const [rotateTarget, setRotateTarget] = useState<Agent>()
   const serviceAdmin = state.user?.role === 'admin' && state.user.verified
   const serviceScopes = new Set(state.permissions ?? [])
   const choices = operations.value?.filter(op => !op.browserOnly && (!service || serviceScopes.has(op.name)))
+  const term = query.trim().toLowerCase()
+  const shown = choices?.filter(op => !term || op.name.toLowerCase().includes(term) || op.description?.toLowerCase().includes(term))
+  const selected = choices?.filter(op => scopes.includes(op.name)) ?? []
   const [revoking, selectKey] = useState<Agent>()
   const formRef = useRef<HTMLFormElement>(null)
   const revokeTrigger = useRef<HTMLButtonElement | null>(null)
@@ -62,9 +67,17 @@ export function Keys() {
         ref={formRef} className={paperStyle + ' grid gap-5'}
         onSubmit={e => {
           const form = e.currentTarget, { name, days } = values(e)
-          const scopes = new FormData(form).getAll('scope')
-          void run(service ? 'serviceAccount.create' : 'agent.create', { name, scopes, expiresInDays: +days }, r => {
+          if (busy) return
+          if (!selected.length) {
+            notify(t('请至少选择一项操作权限。', 'Select at least one permission.'))
+            form.querySelector<HTMLInputElement>('input[type="search"]')?.focus()
+            return
+          }
+          void run(service ? 'serviceAccount.create' : 'agent.create', { name, scopes: selected.map(op => op.name), expiresInDays: +days }, r => {
             form.reset()
+            selectScopes([])
+            search('')
+            setService(false)
             filter('')
             turn(0)
             if (r.token) reveal(r.token)
@@ -73,28 +86,43 @@ export function Keys() {
       >
         <h2 className={heading}>{t('创建访问令牌', 'Create an API key')}</h2>
         <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-          <label className={field}>{t('令牌名称', 'Token name')}<Input name="name" required /></label>
+          <label className={field}>{t('令牌名称', 'Token name')}<Input name="name" maxLength={60} required /></label>
           <label className={field}>{t('有效期（天）', 'Valid for (days)')}
             <Input name="days" type="number" min="1" max="365" required defaultValue="90" />
           </label>
         </div>
         {serviceAdmin && <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={service} onChange={e => setService(e.currentTarget.checked)} className="mt-1 size-4 accent-primary"/>
+          <input type="checkbox" checked={service} onChange={e => { setService(e.currentTarget.checked); selectScopes([]); search('') }} className="mt-1 size-4 accent-primary"/>
           <span><strong>{t('服务账户', 'Service account')}</strong><br/>{t('为站点任务签发独立凭据，仅能使用选中的运营权限。轮换不改变账户编号。', 'Separate credentials for a site job. Choose only the operator permissions it needs. Rotation preserves its account ID.')}</span>
         </label>}
         <fieldset className="min-w-0">
           <legend className="mb-1 font-semibold">{t('授权范围', 'Permissions')}</legend>
-          <p className="mb-3 text-sm text-muted-foreground">{t('选择授权范围。带 * 的操作需要人工审批。', 'Select scopes. An asterisk indicates manual approval.')}</p>
+          <p className="mb-3 text-sm text-muted-foreground">{t('只选择需要的操作。标有「需审批」的请求要经管理员确认。', 'Select only the operations you need. Requests marked “Approval” need admin review.')}</p>
+          {!!choices?.length && <div className="mb-2 flex flex-wrap items-center gap-3">
+            <Input className="min-w-32 flex-1" type="search" aria-label={t('搜索权限','Search permissions')}
+              placeholder={t('搜索权限','Search permissions')} value={query} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} onChange={e => search(e.target.value)} />
+            <span role="status" className="text-sm tabular-nums">{t('已选 ' + selected.length + ' 项', selected.length + ' selected')}</span>
+            {!!scopes.length && <Button type="button" variant="ghost" size="sm" onClick={() => selectScopes([])}>{t('清空选择','Clear selection')}</Button>}
+          </div>}
           {operations.error ? <Retry {...operations} /> : !choices ? <Busy />
             : !choices.length ? <Alert>{t('当前账户没有可用操作。', 'No operations available for this account.')}</Alert>
-            : <div className="grid max-h-72 gap-1 overflow-y-auto overscroll-contain rounded-control border border-border p-2 sm:grid-cols-2 lg:grid-cols-3">
-              {choices.map(op => (
-                <label key={op.name} className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-muted focus-within:bg-muted">
-                  <input type="checkbox" value={op.name} name="scope" className="size-4 shrink-0 accent-primary" />
-                  <span className="font-mono">{op.name}{op.approval ? ' *' : ''}</span>
+            : !shown?.length ? <Empty>{t('没有匹配的权限','No matching permissions')}</Empty>
+            : <div className="grid max-h-72 gap-1 overflow-y-auto overscroll-contain rounded-control border border-border p-2 sm:grid-cols-2">
+              {shown.map(op => (
+                <label key={op.name} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted focus-within:bg-muted has-checked:bg-accent">
+                  <input type="checkbox" value={op.name} name="scope" aria-label={op.name} aria-describedby={'scope-' + op.name} checked={scopes.includes(op.name)}
+                    onChange={e => selectScopes(e.currentTarget.checked ? [...scopes, op.name] : scopes.filter(s => s !== op.name))}
+                    className="size-4 shrink-0 accent-primary" />
+                  <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{op.name}
+                    <span id={'scope-' + op.name} className="block font-sans text-muted-foreground">
+                      {!en && op.description}
+                      {op.approval && <Badge>{t('需审批','Approval')}</Badge>}
+                    </span>
+                  </span>
                 </label>
               ))}
             </div>}
+          {term && !!selected.length && <p className="mt-2 text-sm [overflow-wrap:anywhere]">{t('已选权限','Selected permissions')} · {selected.map(op => op.name).join(', ')}</p>}
         </fieldset>
         <div><Send operation={service ? 'serviceAccount.create' : 'agent.create'} disabled={!choices?.length}>{t('创建令牌', 'Create key')}</Send></div>
       </form>
@@ -121,7 +149,7 @@ export function Keys() {
                   <Badge>{t('服务账户', 'Service account')} · v{agent.credentialVersion}</Badge>
                   {!agent.revokedAt && !expired && serviceAdmin && <Button size="sm" variant="outline" disabled={busy} onClick={() => { notify(''); setRotateTarget(agent) }}>{t('轮换密钥', 'Rotate credential')}</Button>}
                 </>}
-                {agent.revokedAt ? <Badge>{t('已撤销', 'Revoked')}</Badge>
+                {expired && !agent.revokedAt ? <Badge>{t('已过期', 'Expired')}</Badge> : agent.revokedAt ? <Badge>{t('已撤销', 'Revoked')}</Badge>
                   : <Button size="sm" variant="outline" disabled={busy} onClick={e => {
                     revokeTrigger.current = e.currentTarget
                     setAttempted(false)

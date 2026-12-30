@@ -3,7 +3,7 @@ import { surfaceVisible } from '../../../contracts/site-presentation'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from '../../../ui/navigation'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import { enabled } from '../../../product'
+import { enabled, canUseAgents } from '../../../product'
 import { DocumentPage, paperStyle } from '../../../components/blocks/document-page'
 import { ChoiceField, SearchField } from '../../../components/blocks/editorial-fields'
 import { Button, buttonVariants } from '../../../components/ui/button'
@@ -18,6 +18,8 @@ const links = ['/', '/docs', '/help', '/pricing', '/sign-up', '/blog', '/showcas
 const textLink = 'inline-flex w-fit items-center gap-2 font-semibold text-accent-foreground underline-offset-4 hover:underline'
 function Action({ path, label }: { path: string; label: string }) {
   const {state}=useUi()
+  if (path === '/api-explorer' && !canUseAgents(state.user)) return null
+  if (path === '/sign-up' && state.user) return null
   return links.includes(path) && visible(path) && surfaceVisible(path,state.site) ? (
     <Link className={textLink} to={path}>{label}<ArrowRight aria-hidden="true" className="size-4"/></Link>
   ) : null

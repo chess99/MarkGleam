@@ -3,12 +3,12 @@ import { useConfirmation } from '../../../components/ui/confirmation'
 import { adminStyle as ui, AdminButton } from '../../../components/blocks/admin-controls'
 import { Input } from '../../../components/ui/input'
 import { product } from '../../../product'
-import { MemberFields } from './AdminCommerce'
+import { MemberFields, membershipPlans } from './AdminCommerce'
 import { Send, useUi, values } from '../../../ui/common'
 import type { UserToolProps } from '../../../ui/module'
 
 export function UserActions({ select }: UserToolProps) {
-  const { t } = useUi()
+  const { t, state } = useUi()
   return (
     <>
       {!product.lifetime && (
@@ -17,10 +17,10 @@ export function UserActions({ select }: UserToolProps) {
           {t('发放积分', 'Grant credits')}
         </AdminButton>
       )}
-      <AdminButton onClick={() => select('member')}>
+      {membershipPlans(state.data.plans).length > 0 && <AdminButton onClick={() => select('member')}>
         <Gift />
         {t('赠送会员', 'Gift membership')}
-      </AdminButton>
+      </AdminButton>}
     </>
   )
 }

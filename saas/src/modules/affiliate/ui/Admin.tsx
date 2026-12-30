@@ -88,10 +88,6 @@ export default function PartnerPanel({ initial }: PanelProps) {
   const { t } = useUi()
   return (
     <>
-      <PartnerReview />
-      <Commission />
-      <CommissionLines />
-      <PayoutExport />
       <h2 className="text-[17px] font-bold tracking-tight">{t('提现申请', 'Payout requests')}</h2>
       <AdminList<Withdrawal>
         operation="affiliate.withdrawals"
@@ -118,6 +114,10 @@ export default function PartnerPanel({ initial }: PanelProps) {
           </div>
         )}
       />
+      <PayoutExport />
+      <PartnerReview />
+      <CommissionLines />
+      <Commission />
     </>
   )
 }

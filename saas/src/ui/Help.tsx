@@ -4,7 +4,7 @@ import { PreferenceRadios } from '../components/ui/preference-radios'
 import { useState } from 'react'
 import { Link } from './navigation'
 import { ArrowRight, Search } from 'lucide-react'
-import { enabled, product } from '../product'
+import { canUseAgents, enabled, product } from '../product'
 import { Empty, useUi } from './common'
 import { ChoiceField } from '../components/blocks/editorial-fields'
 import { DocumentPage, documentPanel } from '../components/blocks/document-page'
@@ -13,7 +13,7 @@ import { Input } from '../components/ui/input'
 
 export function Help() {
   const {
-    t,
+    t, en,
     state: { sandbox, data, site, accountMail, user },
   } = useUi()
   const [query, search] = useState(''),
@@ -76,13 +76,13 @@ export function Help() {
                 'The preview is a composition guide. Online results depend on the model and prompt.',
               ),
         ],
-        [
+        ...(site.chatVisible ? [[
           t('如何继续或删除对话？', 'How do I continue or delete a chat?'),
           t(
             '打开对话页，从最近对话选择记录。当前回复完成后，使用删除按钮并确认。',
             'Choose a recent chat to continue. After the latest response finishes, press Delete and confirm to remove the thread.',
           ),
-        ],
+        ]] : []),
       ],
     },
     {
@@ -131,7 +131,7 @@ export function Help() {
     {
       name: t('账户授权与 API', 'API and access'),
       path: '/api-explorer',
-      enabled: enabled('agents') && user?.role === 'admin',
+      enabled: canUseAgents(user),
       questions: [
         [
           t('如何创建 API 令牌？', 'How do I create an API key?'),
@@ -157,17 +157,17 @@ export function Help() {
       ],
     },
     {
-      name: t('内容发布', 'Publishing'),
+      name: t('博客与文章', 'Blog and articles'),
       path: '/blog',
       enabled: enabled('content'),
       questions: [
-        [
+        ...(user?.role === 'admin' ? [[
           t('如何使用 Markdown？', 'How do I use Markdown?'),
           t(
             '在文章编辑器中用井号标记标题、双星号加粗，或使用反引号标记代码。可插入上传的图片并预览。',
             'Use # for headings, ** for bold text, and backticks for code. Insert uploaded images and preview the result before publishing.',
           ),
-        ],
+        ]] : []),
         [
           t('如何查找文章？', 'How do I find posts?'),
           t(
@@ -190,6 +190,14 @@ export function Help() {
           ),
         ],
       ],
+    },
+    {
+      name: t('兑换码', 'Redeem a code'),
+      path: '/settings/redeem',
+      enabled: enabled('redeem'),
+      questions: [[t('如何使用兑换码？', 'Where do I enter a code?'),
+        t('登录要使用权益的账户，在「兑换码」中粘贴完整代码。兑换后可在「会员与账单」查看结果。',
+          'Sign in to the account that should receive the benefit. Paste the full code in Redeem, then check Billing.')]],
     },
     {
       name: t('邀请与提现', 'Referrals'),
@@ -281,12 +289,16 @@ export function Help() {
                   <p className="max-w-[80ch] leading-[1.85] text-muted-foreground">{a}</p>
                 </article>
               ))}
-              <Link to={item.path} className="inline-flex w-fit items-center gap-2 text-accent-foreground hover:underline [&_svg]:size-4">
+              {product.externalApp && item.path === '/' ? (
+                <a href={product.externalApp.home[en ? 1 : 0]} className="inline-flex w-fit items-center gap-2 text-accent-foreground hover:underline">
+                  {t('打开编辑器','Open editor')}<ArrowRight aria-hidden className="size-4" />
+                </a>
+              ) : <Link to={item.path} className="inline-flex w-fit items-center gap-2 text-accent-foreground hover:underline [&_svg]:size-4">
                 {item.path === '/api-explorer'
                   ? t('打开 API 控制台', 'Open API console')
                   : t('前往', 'Open ') + item.name}
                 <ArrowRight />
-              </Link>
+              </Link>}
             </section>
           ))}
           {!results.length && (

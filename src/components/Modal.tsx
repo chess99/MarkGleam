@@ -2,6 +2,8 @@ import { createPortal } from 'react-dom'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
+const activeDialogs = new Set<HTMLElement>()
+
 interface ModalProps {
   title: string
   onClose: () => void
@@ -33,20 +35,25 @@ export function Modal({
     const previouslyFocused = document.activeElement as HTMLElement | null
     const dialog = dialogRef.current
     const focusableSelector =
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
-    dialog?.querySelector<HTMLElement>(focusableSelector)?.focus()
+      'button:not([disabled]), input:not([disabled],[hidden],[type="hidden"]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+    const background = document.getElementById('root')
+    if (!dialog) return
+    if (background) background.inert = true
+    for (const previous of activeDialogs) previous.inert = true
+    activeDialogs.add(dialog)
+    dialog.querySelector<HTMLElement>(focusableSelector)?.focus()
 
     const handleKey = (event: KeyboardEvent) => {
-      const dialogs = document.querySelectorAll('.modal[role="dialog"]')
-      if (dialogs[dialogs.length - 1] !== dialog) return
+      if (dialog.inert || event.defaultPrevented) return
       if (event.key === 'Escape') {
         event.preventDefault()
         onCloseRef.current()
         return
       }
-      if (event.key !== 'Tab' || !dialog) return
+      if (event.key !== 'Tab') return
 
       const focusable = [...dialog.querySelectorAll<HTMLElement>(focusableSelector)]
+        .filter(node => node.getClientRects().length > 0)
       if (focusable.length === 0) {
         event.preventDefault()
         dialog.focus()
@@ -65,7 +72,11 @@ export function Modal({
     window.addEventListener('keydown', handleKey)
     return () => {
       window.removeEventListener('keydown', handleKey)
-      previouslyFocused?.focus()
+      activeDialogs.delete(dialog)
+      const current = [...activeDialogs].at(-1)
+      if (current) current.inert = false
+      if (background) background.inert = !!current
+      if (previouslyFocused?.isConnected) previouslyFocused.focus()
     }
   }, [])
 

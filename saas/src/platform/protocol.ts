@@ -30,7 +30,7 @@ export function openapi(origin: URL) {
     return ['/api/actions/' + v.name, {
       post: {
         operationId:v.name, summary:v.description,
-        'x-role':v.role, 'x-write':v.write, 'x-browser-only':!token, 'x-requires-approval':needsApproval,
+        'x-role':v.name === 'my.agents' && !product.personalApiKeys ? 'admin' : v.role, 'x-write':v.write, 'x-browser-only':!token, 'x-requires-approval':needsApproval,
         security:[{session:[]}, ...(token ? [{bearer:[]}] : [])],
         parameters: [
           ...(v.write ? [{

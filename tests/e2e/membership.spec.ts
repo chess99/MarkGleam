@@ -278,21 +278,14 @@ test('an unbound order can be canceled on mobile before buying again', async ({ 
   await expect(page.getByRole('button', { name: '购买 $15' })).toBeVisible()
 })
 
-test('account deletion requires matching email and no pending payment', async ({ page }) => {
+test('账户菜单将删除账户引导至安全设置，不与退出登录并列', async ({ page }) => {
   await mock(page, 'pro')
   await page.goto('/en/pricing/')
   await page.locator('.account-trigger').click()
-  await page.getByText('Delete account', { exact: true }).click()
-  const deleteButton = page.getByRole('button', { name: 'Permanently delete account' })
-  await expect(deleteButton).toBeDisabled()
-  await page.getByLabel('Enter your account email to confirm').fill('other@example.com')
-  await expect(deleteButton).toBeDisabled()
-  await page.getByLabel('Enter your account email to confirm').fill(user.email)
-  await expect(deleteButton).toBeEnabled()
-  await page.route('**/api/auth/delete', (route) => route.fulfill({ json: { success: true } }))
-  const request = page.waitForRequest('**/api/auth/delete')
-  await deleteButton.click()
-  expect((await request).postDataJSON()).toEqual({ email: user.email })
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('link', { name: 'Security' })).toHaveAttribute('href', '/settings/security')
+  await expect(dialog.getByText('Delete account')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Sign out' })).toBeVisible()
 })
 
 test('pricing previews creator themes and links localized public policies', async ({ page }) => {

@@ -35,7 +35,7 @@ function Document({ children }: { children: ReactNode }) {
   return <html lang={page?.info.zh ? 'zh-CN' : 'en'} data-theme={page?.state.site.defaultTheme ?? 'light'} data-palette={page?.state.site.palette} data-font={page?.state.site.font}
     data-scale={page?.state.site.textScale} data-layout={page?.state.site.navigation} suppressHydrationWarning>
     <head>
-      <script dangerouslySetInnerHTML={{ __html: "try{const t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;else if(document.documentElement.dataset.theme==='system')document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch{}" }} />
+      <script dangerouslySetInnerHTML={{ __html: "try{const t=localStorage.getItem('markgleam-appearance')??localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;else if(document.documentElement.dataset.theme==='system')document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch{}" }} />
       <HeadContent />
     </head>
     <body><div id="root">{children}</div><Scripts /></body>

@@ -96,7 +96,7 @@ export function MarkdownPreview({
   const { pro } = useAccount()
   const fallback = !pro && isCreatorTheme(selectedTheme)
   const trial = useStylePreview()
-  const preview = pro || source !== undefined ? undefined : trial
+  const preview = pro || surfaceId === 'md2img-batch-export-surface' ? undefined : trial
   const themeId = preview?.theme ?? (fallback ? 'paper' : selectedTheme)
   const locale = useAppStore((state) => state.locale)
   const customCss = useAppStore((state) => state.customCss)

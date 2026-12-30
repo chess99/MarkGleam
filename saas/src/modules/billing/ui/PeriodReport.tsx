@@ -3,7 +3,7 @@ import { Alert } from '../../../components/ui/feedback'
 import { Button } from '../../../components/ui/button'
 import { Input } from '../../../components/ui/input'
 import { useId, useState } from 'react'
-import { money, useRemote, useUi } from '../../../ui/common'
+import { Busy, money, useRemote, useUi } from '../../../ui/common'
 import { Table } from '../../../ui/AdminList'
 
 export function usePeriod(endDaysAgo = 1) {
@@ -105,6 +105,7 @@ export function PeriodReport() {
           </Button>
         </Alert>
       )}
+      {valid && !r && !error && <Busy />}
       {r && (
         <>
           <p>
@@ -123,7 +124,7 @@ export function PeriodReport() {
               t('退款笔数 / 金额', 'Refunds / amount'),
               t('净收款', 'Net receipts'),
               t('较上期', 'Vs prior net'),
-              t('净佣金成本', 'Net commission'),
+              ...(r.contributionKnown ? [t('净佣金成本', 'Net commission')] : []),
             ]}
             rows={r.comparison.map((c) => {
               const b = r.current.currencies[c.currency],
@@ -135,7 +136,7 @@ export function PeriodReport() {
                 b.refunds + ' / ' + m(b.refunded),
                 m(b.net),
                 m(c.netChange) + (c.netChangePct === null ? '' : ' (' + c.netChangePct.toFixed(1) + '%)'),
-                r.contributionKnown ? m(b.netCommission) : t('未启用', 'Not enabled'),
+                ...(r.contributionKnown ? [m(b.netCommission)] : []),
               ]
             })}
           />
@@ -166,9 +167,10 @@ export function PeriodReport() {
           )}
           <small className="block text-sm leading-relaxed text-muted-foreground">
             {t(
-              '净收款 = 收款 − 退款。佣金按计提减冲回单列，打款不重复计费。支付手续费、模型和托管成本、税费未采集，不能据此计算利润。',
-              'Net receipts = paid minus refunded. Commission is accrued less reversed, not counted again at payout. Processing, model and hosting costs and taxes are not recorded; profit is unknown.',
+              '净收款为收款额减去退款额，未扣除支付手续费、运营成本和税费。',
+              'Net receipts are payments less refunds, before processing fees, operating costs and taxes.',
             )}
+            {r.contributionKnown && t('净佣金成本为计提额减去冲回额，打款时不再计费。', ' Net commission is accrued commission less reversals. Payouts are not counted twice.')}
           </small>
         </>
       )}

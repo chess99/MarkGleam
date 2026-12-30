@@ -54,6 +54,7 @@ type Remote = {
 }
 type Page<T> = { items: T[]; total: number }
 type Table<T> = (Local<T> | Remote) & {
+  empty?: ReactNode
   labels?: string[]
   placeholder?: string
   render: (page: T[]) => ReactNode
@@ -128,7 +129,7 @@ export function AdminList<T>(props: Table<T>) {
             signal: controller.signal,
           })
           const json = await response.json()
-          if (!response.ok) throw Error(json.error)
+          if (!response.ok) throw Error(json.error || response.statusText || String(response.status))
           if (!controller.signal.aborted) {
             set(json)
             if (json.categories) onCategories?.(json.categories)
@@ -158,6 +159,7 @@ export function AdminList<T>(props: Table<T>) {
   useEffect(() => {
     if (total !== undefined && page > last) update({page:last})
   }, [page, last, total])
+  if (!error && items?.length === 0 && !total && !q && !status && props.empty) return <>{props.empty}</>
   return (
     <section className="records min-w-0 rounded-card border border-border bg-card [&>.list]:px-4 [&>.list]:py-1">
       {(props.placeholder || props.labels) && (
@@ -186,7 +188,7 @@ export function AdminList<T>(props: Table<T>) {
       )}
       {error ? (
         <Empty>
-          <div className={ui.stack}>
+          <div className={ui.stack} role="alert">
             {error}
             <AdminButton onClick={() => repeat(retry + 1)}>{t('重试', 'Retry')}</AdminButton>
           </div>
@@ -210,10 +212,10 @@ export function AdminList<T>(props: Table<T>) {
           ) : undefined}
         </Empty>
       )}
-      {total !== undefined && (
+      {total !== undefined && (admin || last > 0) && (
         <div className="pager flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-sm">
-          <small className={ui.note}>{t('共 ' + total + ' 条', total === 1 ? '1 record' : total + ' records')}</small>
-          <div className={ui.group}>
+          <small className={ui.note} role="status">{t('共 ' + total + ' 条', total === 1 ? '1 record' : total + ' records')}</small>
+          {last > 0 && <div className={ui.group}>
             <AdminButton
               variant="ghost" size="icon"
               title={t('上一页', 'Previous page')}
@@ -231,7 +233,7 @@ export function AdminList<T>(props: Table<T>) {
             >
               <ChevronRight />
             </AdminButton>
-          </div>
+          </div>}
         </div>
       )}
     </section>

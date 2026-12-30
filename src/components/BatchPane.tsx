@@ -3,8 +3,10 @@ import { ProDialog } from './ProDialog'
 import { useAccount } from './AccountProvider'
 import { CleanExportControl } from './CleanExportControl'
 import JSZip from 'jszip'
-import { FileArchive, FilePlus2, LoaderCircle, Play, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { FileArchive, FilePlus2, Play, X } from 'lucide-react'
+import { useRef, useState, type RefObject } from 'react'
+import { localize } from '../lib/copy'
 import { downloadBlob } from '../lib/download'
 import { generateImageArtifact } from '../lib/export'
 import { sanitizeFilename } from '../lib/css'
@@ -106,11 +108,13 @@ const uniqueName = (preferred: string, used: Set<string>) => {
 
 export function BatchPane({
   locale,
+  inputRef,
   onPreview,
   onToast,
 }: {
   locale: Locale
-  onPreview: (source: string) => void
+  inputRef: RefObject<HTMLInputElement | null>
+  onPreview: (source: string | undefined) => void
   onToast: (message: string, kind?: 'success' | 'error') => void
 }) {
   const labels = batchCopy[locale]
@@ -123,43 +127,50 @@ export function BatchPane({
   const [running, setRunning] = useState(false)
   const [completed, setCompleted] = useState(0)
   const surfaceRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const l = localize(locale)
+  const [selected, select] = useState<string>()
+  const latestPreview = useRef<string | null>(null)
+  const showFile = async (item: BatchItem) => {
+    latestPreview.current = item.id
+    try {
+      const source = await item.file.text()
+      if (latestPreview.current !== item.id) return
+      select(item.id)
+      onPreview(source)
+      useAppStore.getState().setMobilePane('preview')
+    } catch {
+      onToast(l('文件读取失败', 'Could not read the file', 'ファイルを読み込めませんでした'), 'error')
+    }
+  }
+
+  const remove = (id: string) => {
+    if (latestPreview.current === id) latestPreview.current = null
+    if (selected === id) {
+      select(undefined)
+      onPreview(undefined)
+    }
+    setItems(current => current.filter(item => item.id !== id))
+  }
   const canceledRef = useRef(false)
 
   const addFiles = (files: File[]) => {
+    if (running) return
     const markdownFiles = files.filter(
       (file) =>
         /\.md(?:own)?$/i.test(file.name) ||
         file.type === 'text/markdown' ||
         file.type === 'text/plain',
     )
-    const candidates = [...items.map((item) => item.file), ...markdownFiles]
-    const accepted: File[] = []
-    let acceptedBytes = 0
-    for (const file of candidates) {
-      if (
-        accepted.length >= MAX_FILES ||
-        file.size > MAX_FILE_BYTES ||
-        acceptedBytes + file.size > MAX_TOTAL_BYTES
-      ) {
-        continue
-      }
-      accepted.push(file)
+    const accepted: BatchItem[] = []
+    let acceptedBytes = items.reduce((total, item) => total + item.file.size, 0)
+    for (const file of markdownFiles) {
+      if (items.length + accepted.length >= MAX_FILES ||
+          file.size > MAX_FILE_BYTES || acceptedBytes + file.size > MAX_TOTAL_BYTES) continue
+      accepted.push({ id: crypto.randomUUID(), file, status: 'ready' })
       acceptedBytes += file.size
     }
-    if (
-      markdownFiles.length !== files.length ||
-      accepted.length !== candidates.length
-    ) {
-      onToast(labels.limits, 'error')
-    }
-    setItems(
-      accepted.map((file, index) => ({
-        id: `${file.name}-${file.lastModified}-${index}`,
-        file,
-        status: 'ready' as const,
-      })),
-    )
+    if (accepted.length !== files.length) onToast(labels.limits, 'error')
+    setItems([...items, ...accepted])
   }
 
   const updateItem = (id: string, patch: Partial<BatchItem>) => {
@@ -210,13 +221,17 @@ export function BatchPane({
       if (!canceledRef.current) {
         if (errors.length) zip.file('errors.txt', errors.join('\n'))
         const blob = await zip.generateAsync({ type: 'blob' })
+        if (canceledRef.current) return
         downloadBlob(blob, 'markgleam-batch.zip')
         onToast(
           labels.complete(items.length - errors.length, errors.length),
           errors.length ? 'error' : 'success',
         )
       }
+    } catch {
+      onToast(l('打包失败，请减少文件后重试。', 'Could not create the ZIP. Try fewer files.', 'ZIP の作成に失敗しました。ファイルを減らして再試行してください。'), 'error')
     } finally {
+      if (canceledRef.current) onToast(l('已停止导出', 'Export stopped', '書き出しを停止しました'))
       setRunning(false)
     }
   }
@@ -233,6 +248,7 @@ export function BatchPane({
         <button
           className="icon-button"
           type="button"
+          disabled={running}
           aria-label={labels.chooseFiles}
           onClick={() => inputRef.current?.click()}
         >
@@ -251,31 +267,37 @@ export function BatchPane({
         <FilePlus2 size={24} />
         <b>{labels.dropFiles}</b>
         <span>{labels.dropHint}</span>
-        <button type="button" onClick={() => inputRef.current?.click()}>
+        <button type="button" disabled={running} onClick={() => inputRef.current?.click()}>
           {labels.choose}
         </button>
       </div>
 
       <div className="batch-list" role="list">
         {items.map((item) => (
-          <button
-            type="button"
-            role="listitem"
-            key={item.id}
-            className={`batch-item batch-${item.status}`}
-            onClick={() => void item.file.text().then(onPreview)}
-          >
-            <span>{item.file.name}</span>
-            <small>
-              {item.status === 'rendering'
-                ? labels.rendering
-                : item.status === 'done'
-                  ? labels.done
-                  : item.status === 'error'
-                    ? item.error
-                    : `${Math.max(1, Math.ceil(item.file.size / 1024))} KB`}
-            </small>
-          </button>
+          <div role="listitem" key={item.id} className="batch-row">
+            <button
+              type="button"
+              aria-pressed={selected === item.id}
+              className={`batch-item batch-${item.status}`}
+              title={item.error || item.file.name}
+              onClick={() => void showFile(item)}
+            >
+              <span>{item.file.name}</span>
+              <small>
+                {item.status === 'rendering'
+                  ? labels.rendering
+                  : item.status === 'done'
+                    ? labels.done
+                    : item.status === 'error'
+                      ? l('失败', 'Failed', '失敗')
+                      : `${Math.max(1, Math.ceil(item.file.size / 1024))} KB`}
+              </small>
+            </button>
+            <button className="icon-button" type="button" disabled={running}
+              aria-label={l('移除', 'Remove', '削除') + ' ' + item.file.name} onClick={() => remove(item.id)}>
+              <X size={16} />
+            </button>
+          </div>
         ))}
       </div>
 
@@ -303,10 +325,8 @@ export function BatchPane({
         >
           {running ? (
             <X size={17} />
-          ) : items.length ? (
-            <Play size={17} />
           ) : (
-            <LoaderCircle size={17} />
+            <Play size={17} />
           )}
           {running ? labels.stop(completed, items.length) : labels.exportZip}
         </button>
@@ -315,6 +335,7 @@ export function BatchPane({
       <input
         ref={inputRef}
         hidden
+        disabled={running}
         multiple
         type="file"
         accept=".md,.markdown,text/markdown,text/plain"
@@ -324,14 +345,14 @@ export function BatchPane({
         }}
       />
 
-      <div className="batch-render-host" aria-hidden="true">
+      {createPortal(<div className="batch-render-host" aria-hidden="true">
         <MarkdownPreview
           surfaceRef={surfaceRef}
           source={renderSource}
           inputKind="markdown"
           surfaceId="md2img-batch-export-surface"
         />
-      </div>
+      </div>, document.body)}
     </section>
   )
 }

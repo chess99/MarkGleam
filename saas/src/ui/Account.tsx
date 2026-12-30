@@ -17,24 +17,26 @@ const panel = paperStyle + ' grid content-start gap-5'
 
 export function AccountSettings() {
   const {
-    state: { user, accountMail },
+    state: { user, accountMail, uploads },
     busy,
     run,
     t,
     previewUrl,
     setPreviewUrl,
     notify,
-  } = useUi('auth/resend')
+  } = useUi('auth/resend', 'account.update')
   const u = user!
+  const [draft, setDraft] = useState<string>()
+  const name = draft ?? u.name
   return (
     <Layout title={t('个人资料', 'Profile')}>
       <div className="grid max-w-2xl gap-5">
         <section className={panel}>
           <div className="grid gap-1">
-            <h2 className={heading}>{u.name}</h2>
+            <h2 className={heading + ' break-all'}>{u.name}</h2>
             <p className="break-all text-muted-foreground">{u.email}</p>
           </div>
-          <AvatarEditor />
+          {uploads?.avatars && <AvatarEditor />}
           {u.verified ? (
             <Badge tone="success" className="gap-1">
               <Check aria-hidden="true" className="size-4" />
@@ -62,12 +64,21 @@ export function AccountSettings() {
               {accountMail === 'sandbox' && previewUrl && <a className={textLink} href={previewUrl}>{t('打开验证链接', 'Open verification link')}</a>}
             </>
           )}
-          <form className="grid gap-4 border-t border-border pt-4" onSubmit={(e) => run('account.update', values(e))}>
+          <form className="grid gap-4 border-t border-border pt-4" onSubmit={(e) => {
+            e.preventDefault()
+            const next = name.trim()
+            if (!next || next === u.name || busy) return
+            void run('account.update', { name: next }, () => {
+              setDraft(undefined)
+              notify(t('昵称已更新', 'Name updated'))
+            })
+          }}>
             <label className={field}>
               {t('昵称', 'Name')}
-              <Input autoComplete="name" required maxLength={60} name="name" defaultValue={u.name} />
+              <Input autoComplete="name" required maxLength={60} name="name" value={name}
+                onChange={e => setDraft(e.target.value)} disabled={busy} />
             </label>
-            <Send operation="account.update">{t('保存', 'Save')}</Send>
+            <div><Send operation="account.update" disabled={busy || !name.trim() || name.trim() === u.name}>{t('保存', 'Save')}</Send></div>
           </form>
         </section>
         <Link to="/settings/security" className={textLink}>{t('管理登录方式和密码', 'Manage sign-in methods and password')}</Link>
@@ -93,9 +104,9 @@ export function Security() {
       <div className="grid max-w-2xl gap-5">
         <section className={panel}>
           <h2 className={heading}>{t('已绑定的登录方式', 'Connected sign-in methods')}</h2>
-          <ul className="grid gap-2">
+          {methods.length ? <ul className="grid gap-2">
             {methods.map(method => <li key={method}>{method}</li>)}
-          </ul>
+          </ul> : <Alert>{t('当前没有可用的登录方式。请在退出前联系支持。', 'No sign-in methods are available. Contact support before signing out.')}</Alert>}
         </section>
         {account?.hasPassword ? <form
           method="post"
@@ -109,6 +120,10 @@ export function Security() {
           }}
         >
           <h2 className={heading}>{t('账户密码', 'Account password')}</h2>
+          <p className="text-sm text-muted-foreground">{t(
+            '新密码需 10 至 128 个字符。修改后，其他设备需要重新登录。',
+            'Use 10–128 characters. Other devices will need to sign in again.'
+          )}</p>
           <label className={field}>
             {t('当前密码', 'Current password')}
             <Input name="password" type="password" autoComplete="current-password" required />
@@ -142,41 +157,43 @@ function DeleteAccount() {
   const [email, setEmail] = useState('')
   const ask = useConfirmation()
   if (!user || user.role === 'admin' || permissions?.length) return null
-  return <form className={panel} onSubmit={async e=>{
-    e.preventDefault()
-    if (busy || email.trim().toLowerCase()!==user.email) return
-    if (await ask(t('永久删除账户并退出所有会话？此操作无法撤销。','Permanently delete this account and end all sessions? This cannot be undone.')))
-      await run('auth/delete',{email},()=>location.replace(en?'/':'/zh/'))
-  }}>
-    <h2 className={heading}>{t('删除账户','Delete account')}</h2>
-    <p className="text-muted-foreground">{t(
-      '删除后无法恢复账户。历史交易和审计记录会保留。请在登录后 15 分钟内输入当前邮箱确认。',
-      'Your account cannot be restored. Transaction and audit records are retained. Enter your email within 15 minutes of signing in.'
-    )}</p>
-    <label className={field}>{t('确认邮箱','Confirm email')}
-      <Input value={email} onChange={event=>setEmail(event.target.value)} type="email" autoComplete="off" required />
-    </label>
-    <Button type="submit" variant="destructive" disabled={busy || email.trim().toLowerCase()!==user.email}>
-      {t('删除账户','Delete account')}
-    </Button>
-  </form>
+  return <details className={paperStyle}>
+    <summary className="cursor-pointer font-semibold text-destructive">{t('删除账户','Delete account')}</summary>
+    <form className="mt-4 grid gap-4" onSubmit={async e=>{
+      e.preventDefault()
+      if (busy || email.trim().toLowerCase()!==user.email) return
+      if (await ask(t('永久删除账户并退出所有会话？此操作无法撤销。','Permanently delete this account and end all sessions? This cannot be undone.')))
+        await run('auth/delete',{email:email.trim()},()=>location.replace(product.externalApp?.home[en ? 1 : 0] ?? (en ? '/' : '/zh/')))
+    }}>
+      <p className="text-muted-foreground">{t(
+        '账户及会员权益将永久删除，交易和审计记录会保留。删除账户不会自动退款。请在登录后 15 分钟内输入当前邮箱确认。',
+        'Your account and benefits will be permanently deleted. Transaction and audit records are retained. Deletion does not issue a refund. Enter your email within 15 minutes of signing in.'
+      )}</p>
+      <label className={field}>{t('确认邮箱','Confirm email')}
+        <Input value={email} onChange={event=>setEmail(event.target.value)} type="email" autoComplete="off" required />
+      </label>
+      <Button type="submit" variant="destructive" disabled={busy || email.trim().toLowerCase()!==user.email}>
+        {t('删除账户','Delete account')}
+      </Button>
+    </form>
+  </details>
 }
 
 export function AccountOverview() {
-  const { state:{user, data}, t } = useUi()
+  const { state:{user, data, uploads}, t } = useUi()
   const methods = useSignInMethods()
   if (!user) return null
   const lifetime = product.lifetime && data.lifetimeOrder?.status === 'paid'
   const active = data.subscription?.status === 'active' || data.subscription?.status === 'canceled'
     ? data.subscription : undefined
-  const member = data.membership?.status === 'active' ? data.membership : undefined
+  const member = data.membership?.status === 'active' && (!product.lifetime || data.membership.planId === product.lifetime.id) ? data.membership : undefined
   const item = paperStyle + ' flex flex-col items-start gap-4'
   const icon = 'size-5 shrink-0 text-accent-foreground'
   const more = 'inline-flex items-center gap-1.5 text-sm font-semibold text-accent-foreground hover:underline'
   return <Layout title={t('账户概览','Account overview')}>
     <section className={paperStyle + ' flex flex-wrap items-center justify-between gap-5'}>
       <div className="flex min-w-0 items-center gap-4">
-        {user.avatarId ? <img src={'/api/account/avatar/'+user.avatarId} alt="" className="size-14 shrink-0 rounded-full object-cover" />
+        {uploads?.avatars && user.avatarId ? <img src={'/api/account/avatar/'+user.avatarId} alt="" className="size-14 shrink-0 rounded-full object-cover" />
           : <span className="grid size-14 shrink-0 place-items-center rounded-full bg-foreground text-2xl font-bold text-card" aria-hidden>
             {Array.from(user.name)[0]?.toUpperCase()}
           </span>}
@@ -190,16 +207,7 @@ export function AccountOverview() {
       </div>
       <Link className={buttonVariants({variant:'outline'})} to="/settings/profile">{t('编辑个人资料','Edit profile')}</Link>
     </section>
-    <div className="grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-5">
-      <section className={item}>
-        <h2 className={heading+' flex items-center gap-2'}><ShieldCheck aria-hidden className={icon} />{t('登录方式','Sign-in methods')}</h2>
-        <ul className="grid gap-1.5 text-sm">
-          {methods.map(method=><li key={method} className="flex items-center gap-2">
-            <Check aria-hidden className="size-4 text-success" />{method}
-          </li>)}
-        </ul>
-        <Link className={more+' mt-auto'} to="/settings/security">{t('管理登录方式和密码','Manage sign-in methods and password')}<ArrowUpRight className="size-4" aria-hidden /></Link>
-      </section>
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-5">
       {enabled('billing') && <section className={item}>
         <h2 className={heading+' flex items-center gap-2'}><CircleDollarSign className={icon} aria-hidden />
           {product.lifetime ? t('会员权益','Membership') : t('账单与积分','Billing and credits')}
@@ -214,13 +222,23 @@ export function AccountOverview() {
           {t('订阅有效期至','Subscription valid until')} {date(active.expiresAt)}
         </p>}
         {!lifetime && member && <p className="text-sm text-muted-foreground">
-          {member.name} · {t('有效期至','Valid until')} {date(member.expiresAt)}
+          {!product.lifetime && member.name + ' · '}{t('有效期至','Valid until')} {date(member.expiresAt)}
         </p>}
         <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2">
           <Link className={more} to="/settings/billing">{t('查看账单','View billing')}<ArrowUpRight className="size-4" aria-hidden /></Link>
           {!product.lifetime && <Link className={more} to="/settings/credits">{t('查看积分明细','View credit history')}</Link>}
         </div>
       </section>}
+      <section className={item}>
+        <h2 className={heading+' flex items-center gap-2'}><ShieldCheck aria-hidden className={icon} />{t('登录方式','Sign-in methods')}</h2>
+        <ul className="grid gap-1.5 text-sm">
+          {methods.map(method=><li key={method} className="flex items-center gap-2">
+            <Check aria-hidden className="size-4 text-success" />{method}
+          </li>)}
+        </ul>
+        {!methods.length && <p className="text-sm text-muted-foreground">{t('当前没有可用的登录方式。请联系支持。','No sign-in methods are currently available. Contact support.')}</p>}
+        <Link className={more+' mt-auto'} to="/settings/security">{t('管理登录方式和密码','Manage sign-in methods and password')}<ArrowUpRight className="size-4" aria-hidden /></Link>
+      </section>
     </div>
     <Link className={paperStyle+' flex items-center gap-3 hover:border-mark'} to="/settings/inbox">
       <Bell className={icon} aria-hidden />
@@ -232,12 +250,13 @@ export function AccountOverview() {
 }
 
 export function Inbox() {
-  const { run, t, busy } = useUi('notification.read')
+  const { run, t, busy, state: { data } } = useUi('notification.read')
   const notes = useHistoryPage('notifications', t('通知', 'Inbox'))
   const timeline = useHistoryPage('timeline', t('操作记录', 'Activity'))
   return (
     <Layout title={t('通知', 'Inbox')}
-      action={<Button variant="outline" disabled={busy} onClick={() => run('notification.read')}>{t('全部已读', 'Mark all read')}</Button>}>
+      action={(data.unread || data.hasMore.notifications) &&
+        <Button variant="outline" disabled={busy} onClick={() => run('notification.read')}>{t('全部标为已读', 'Mark all read')}</Button>}>
       <section className={paperStyle} aria-label={t('通知', 'Inbox')}>
         <ul className="divide-y divide-border">
           {notes.items.map(n => <li key={n.id} className="grid gap-2 py-4 first:pt-0 last:pb-0">
@@ -261,9 +280,9 @@ export function Inbox() {
             <span>
               <span className={event.context?.kind.endsWith('.failed') || event.context?.kind.endsWith('.refunded') ? 'text-red-700 dark:text-red-300' :
                 event.context?.kind.endsWith('.paid') || event.context?.kind.endsWith('.succeeded') ? 'text-emerald-700 dark:text-emerald-300' : ''}>{event.body}</span>
-              {event.context && <code className="block text-xs text-muted-foreground">{event.context.kind}</code>}
               {enabled('billing') && event.context?.kind.startsWith('order.') && event.context.resourceId && <Link className="block text-sm underline" to="/settings/payments" search={{ order: event.context.resourceId }}>{t('查看订单','View order')}</Link>}
-              {enabled('billing') && event.context?.kind.startsWith('credits.') && <Link className="block text-sm underline" to="/settings/credits">{t('查看积分','View credits')}</Link>}
+              {enabled('billing') && !product.lifetime && event.context?.kind.startsWith('credits.') && <Link className="block text-sm underline" to="/settings/credits">{t('查看积分','View credits')}</Link>}
+              {enabled('billing') && /^(membership|trial|subscription|redemption)\./.test(event.context?.kind ?? '') && <Link className="block text-sm underline" to="/settings/billing">{t('查看会员权益','View benefits')}</Link>}
               {enabled('support') && event.context?.kind.startsWith('ticket.') && event.context.resourceId && <Link className="block text-sm underline" to="/settings/tickets" search={{ ticket: event.context.resourceId }}>{t('查看工单','View ticket')}</Link>}
             </span>
             <time dateTime={new Date(event.createdAt).toISOString()} className="text-xs text-muted-foreground">{stamp(event.createdAt)}</time>

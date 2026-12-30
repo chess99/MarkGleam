@@ -33,7 +33,7 @@ export function History({ events, inspect }: { events: Timeline[]; inspect?: (id
               {item.context.resourceId && <code>{item.context.resourceId}</code>}
               {enabled('billing') && admin && item.context.kind.startsWith('order.') && item.context.resourceId &&
                 <Link className="underline" to="/admin/orders" search={{'billing.orders.q':item.context.resourceId}}>{t('查看订单','View order')}</Link>}
-              {enabled('billing') && admin && item.context.kind.startsWith('credits.') && item.userId &&
+              {enabled('billing') && !product.lifetime && admin && item.context.kind.startsWith('credits.') && item.userId &&
                 <Link className="underline" to="/admin/credits" search={{'billing.creditLedger.q':item.userId}}>{t('查看积分','View credits')}</Link>}
               {enabled('support') && admin && item.context.kind.startsWith('ticket.') && item.context.resourceId &&
                 <Link className="underline" to="/admin/tickets" search={{'ticket.list.q':item.context.resourceId}}>{t('查看工单','View ticket')}</Link>}
@@ -92,10 +92,11 @@ export function UserDetails({ id, close }: { id: string; close: () => void }) {
 function AccountPanel({ target, close }: { target: User; close: () => void }) {
   const ask = useConfirmation()
   const {
-    state: { user, admin },
+    state: { user, admin, sandbox },
     t,
     run,
-  } = useUi()
+    busy,
+  } = useUi('user.update')
   const [tab, select] = useState('history')
   const canReset=!!admin?.auth?.resetPassword && !!user && target.id!==user.id && target.role==='user' && !target.disabledAt
   const tabs = [
@@ -119,7 +120,8 @@ function AccountPanel({ target, close }: { target: User; close: () => void }) {
         {target.id !== user?.id && (
           <>
             {canReset && <AdminButton onClick={()=>select('password')}>{t('重置账户密码','Reset account password')}</AdminButton>}
-            <AdminButton
+            {(target.role === 'admin' || (sandbox || target.verified) && !target.disabledAt) && <AdminButton
+              disabled={busy}
               onClick={async () =>
                 (await ask(
                   t(
@@ -130,8 +132,8 @@ function AccountPanel({ target, close }: { target: User; close: () => void }) {
               }
             >
               {target.role === 'admin' ? t('取消管理员', 'Remove admin') : t('设为管理员', 'Make admin')}
-            </AdminButton>
-            <AdminButton
+            </AdminButton>}
+            <AdminButton disabled={busy}
               onClick={async () =>
                 (await ask(
                   t(

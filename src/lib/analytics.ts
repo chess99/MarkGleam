@@ -16,6 +16,26 @@ declare global {
 }
 
 let initialized = false
+const consentKey = 'markgleam-analytics-until'
+const retention = 180 * 24 * 60 * 60 * 1000
+export const privacySignal = () =>
+  (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true
+
+export const analyticsAllowed = () => {
+  if (privacySignal()) return false
+  try {
+    const remaining = Number(localStorage.getItem(consentKey)) - Date.now()
+    return remaining > 0 && remaining <= retention
+  } catch {
+    return false
+  }
+}
+
+export const setAnalyticsAllowed = (allowed: boolean) => {
+  if (allowed && !privacySignal()) localStorage.setItem(consentKey, String(Date.now() + retention))
+  else localStorage.removeItem(consentKey)
+}
+
 const isLocalPreview = () =>
   ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
 
@@ -29,9 +49,7 @@ const appendAsyncScript = (src: string) => {
 
 const initializeAnalytics = () => {
   // 避免把支付机构附加的回跳参数或订单标识发送给分析服务。
-  if (initialized || isLocalPreview() || location.hostname !== 'markgleam.com' ||
-      ['checkout','checkout_id','order_id','transaction_id','customer_id','signature','ref','token'].some(key=>new URLSearchParams(location.search).has(key)) ||
-      (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return
+  if (initialized || location.hostname !== 'markgleam.com' || location.search || !analyticsAllowed()) return
   initialized = true
 
   window.dataLayer = window.dataLayer || []
@@ -60,6 +78,13 @@ const initializeWhenIdle = () => {
 
 export const scheduleAnalytics = () => {
   if (!import.meta.env.PROD || isLocalPreview()) return
+  // 在其他标签页撤销后，停止已加载的分析服务，不刷新正在编辑的文稿。
+  window.addEventListener('storage', (event) => {
+    if ((event.key === null || event.key === consentKey) && initialized && !analyticsAllowed()) {
+      Reflect.set(window, 'ga-disable-' + GOOGLE_MEASUREMENT_ID, true)
+      window._hmt?.push(['_setAutoPageview', false])
+    }
+  })
   if (document.readyState === 'complete') {
     initializeWhenIdle()
     return
@@ -71,7 +96,9 @@ export const trackEvent = (
   name: string,
   properties: AnalyticsProperties = {},
 ) => {
-  if (import.meta.env.PROD && !isLocalPreview()) initializeAnalytics()
+  if (!import.meta.env.PROD || !analyticsAllowed() || location.search) return
+  initializeAnalytics()
+  if (!initialized) return
   window.gtag?.('event', name, properties)
   window._hmt?.push([
     '_trackEvent',

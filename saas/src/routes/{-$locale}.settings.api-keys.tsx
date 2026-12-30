@@ -1,9 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { Keys } from '../modules/agents/ui/Keys.tsx'
-import { adminPageLoader, routeHead } from '../ssr.ts'
+import { requireAccount, routeHead } from '../ssr.ts'
 
 export const Route = createFileRoute('/{-$locale}/settings/api-keys')({
-  loader: adminPageLoader,
+  beforeLoad: requireAccount,
+  loader: ({ context }) => context.accountPage,
   head: ({ loaderData }) => routeHead(loaderData),
   component: Keys,
 })
