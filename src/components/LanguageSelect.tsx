@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Check, ChevronDown, Languages } from 'lucide-react'
+import { useHydrated } from '../lib/useHydrated'
 import type { Locale } from '../types'
 
 interface LanguageSelectProps {
@@ -17,6 +18,7 @@ const localeLabels: Record<Locale, string> = {
 const locales = Object.keys(localeLabels) as Locale[]
 
 export function LanguageSelect({ locale, onChange }: LanguageSelectProps) {
+  const ready = useHydrated()
   const label =
     locale === 'zh-CN'
       ? '界面语言'
@@ -89,10 +91,11 @@ export function LanguageSelect({ locale, onChange }: LanguageSelectProps) {
         className="language-select"
         type="button"
         role="combobox"
+        disabled={!ready}
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls="language-options"
+        aria-controls={open ? 'language-options' : undefined}
         data-state={open ? 'open' : 'closed'}
         onClick={() => setOpen((current) => !current)}
         onKeyDown={(event) => {

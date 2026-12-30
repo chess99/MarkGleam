@@ -7,7 +7,6 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { useAppStore } from '../store'
 import {
   clearSocialReturn,
   fetchAccount,
@@ -25,13 +24,20 @@ interface AccountContextValue {
   refresh: () => Promise<void>
   socialIssue?: SignInIssue
   sessionChanged: (expectedUser?: string) => Promise<void>
+  onPreviewChange: (suppressed: boolean) => void
 }
 
 class MissingSession extends Error {}
 
 const AccountContext = createContext<AccountContextValue | null>(null)
 
-export function AccountProvider({ children }: { children: ReactNode }) {
+export function AccountProvider({
+  children,
+  onPreviewChange,
+}: {
+  children: ReactNode
+  onPreviewChange: (suppressed: boolean) => void
+}) {
   const [access, setAccess] = useState<AccessSnapshot | null>(null)
   const [socialIssue] = useState(socialReturn)
   const returning = useRef(!!socialIssue)
@@ -50,7 +56,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         const temporary = snapshot.entitlement === 'trial' || snapshot.entitlement === 'member'
         const expired = temporary && (snapshot.membership?.expiresAt ?? 0) <= Date.now()
         if (snapshot.user && !expired && snapshot.entitlement !== 'free') {
-          useAppStore.getState().setProPreviewSuppressed(false)
+          onPreviewChange(false)
         }
         setAccess(expired ? { ...snapshot, entitlement: 'free', membership: null } : snapshot)
         setFailed(false)
@@ -72,7 +78,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         setLoading(false)
       }
     }
-  }, [])
+  }, [onPreviewChange])
 
   const sessionChanged = useCallback(
     async (expectedUser?: string) => {
@@ -133,6 +139,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       value={{
         access,
         socialIssue,
+        onPreviewChange,
         user: access?.user ?? null,
         pro,
         loading,

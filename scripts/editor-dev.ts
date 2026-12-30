@@ -20,7 +20,10 @@ export function editorDev(root: string): Plugin {
     config() {
       // 编辑器入口在 Start 根目录之外。冷启动时一次解析它与懒加载面板的依赖。
       const include = [
-        ...Object.keys(editor.dependencies).filter((name) => name !== '@jsquash/webp'),
+        ...Object.keys(editor.dependencies).filter(
+          (name) => name !== '@jsquash/webp' && name !== 'highlight.js',
+        ),
+        'highlight.js/lib/common',
         '@jsquash/webp/encode.js',
         'zustand/middleware',
       ]

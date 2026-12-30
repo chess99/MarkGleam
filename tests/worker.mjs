@@ -160,7 +160,8 @@ async function verifyPurchase(t, rejected) {
     const html = await response.text()
     assert.match(html, /\/editor-assets\//, page)
     assert.ok(html.includes('href="https://markgleam.com' + page + '"'), page)
-    assert.doesNotMatch(html, /TenonBox|image-profiles/)
+    const withoutCredit = html.replace(/<a class="powered-by" [^>]+>Powered by TenonBox<\/a>/, '')
+    assert.doesNotMatch(withoutCredit, /TenonBox|image-profiles/)
   }
   const sitemap = await (await mf.dispatchFetch(origin + '/sitemap.xml')).text()
   assert.equal((sitemap.match(/<loc>/g) ?? []).length, 42)
@@ -232,25 +233,35 @@ async function verifyPurchase(t, rejected) {
   assert.deepEqual(account.checkouts, ['creem'])
   assert.equal(account.plan.price, amount)
   await buyer('actions/admin.accounts', {}, 403)
-  const changePrice = (price) =>
+  const changePrice = (price, enabled = true) =>
     admin('actions/billing.plan', {
       id: planId,
       name: 'MarkGleam PRO',
       interval: 'once',
       credits: 0,
       price,
-      enabled: true,
+      enabled,
     })
   await changePrice(1725)
   for (const path of ['/pricing/', '/ja/pricing/', '/en/pricing/']) {
     const r = await mf.dispatchFetch(origin + path)
     assert.match(r.headers.get('cache-control') ?? '', /no-store/)
     const html = await r.text()
-    assert.ok(html.includes('USD $17.25'), path)
+    assert.ok(html.includes('<strong data-current-price="1725">$17.25</strong><span>USD</span>'), path)
+    assert.doesNotMatch(html, /data-current-price="1500"/)
     assert.ok(html.includes('"price":"17.25"'), path)
-    assert.doesNotMatch(html, /data-sales-paused|OutOfStock/)
+    assert.match(html, /data-sales-paused="" hidden=""/)
+    assert.doesNotMatch(html, /OutOfStock/)
     assert.match(html, /id="static-steps"/)
   }
+  await changePrice(3100)
+  const regular = await (await mf.dispatchFetch(origin + '/en/pricing/')).text()
+  assert.match(regular, /data-current-price="3100">\$31</)
+  assert.doesNotMatch(regular, /data-discount|Launch offer|\$29</)
+  await changePrice(3100, false)
+  const unavailable = await (await mf.dispatchFetch(origin + '/en/pricing/')).text()
+  assert.doesNotMatch(unavailable, /data-current-price|data-discount|static-steps|"offers"|\$15</)
+  assert.match(unavailable, /<strong>—<\/strong>/)
   await changePrice(amount)
   assert.equal(account.plan.cnyPrice, undefined)
   const quote = {
@@ -302,8 +313,8 @@ async function verifyPurchase(t, rejected) {
   assert.deepEqual(stopped.checkouts, [])
   for (const [locale, path] of [['zh-CN', '/pricing/'], ['en', '/en/pricing/'], ['ja', '/ja/pricing/']]) {
     const html = await (await mf.dispatchFetch(origin + path)).text()
-    assert.ok(html.includes('USD $' + stopped.plan.price / 100), path)
-    assert.ok(html.includes('<p data-sales-paused>' + pricing.salesPaused[locale] + '</p>'), path)
+    assert.ok(html.includes(`<strong data-current-price="${stopped.plan.price}">$${stopped.plan.price / 100}</strong>`), path)
+    assert.ok(html.includes('<p data-sales-paused="">' + pricing.salesPaused[locale] + '</p>'), path)
     assert.ok(html.includes('mailto:' + product.supportEmail), path)
     assert.doesNotMatch(html, /id="static-steps"/)
     const graph = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph']

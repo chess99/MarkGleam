@@ -11,7 +11,7 @@ import { navigation } from '../../ui/routes'
 import { useUi } from '../../ui/common'
 import { Button, buttonVariants } from '../ui/button'
 
-export function Header({ theme, toggle }: { theme: string; toggle: () => void }) {
+export function Header({ toggle }: { toggle: () => void }) {
   const {
     state: { user, data, permissions, site, registration, uploads },
     t,
@@ -75,7 +75,7 @@ export function Header({ theme, toggle }: { theme: string; toggle: () => void })
           <Globe2 aria-hidden="true" className="max-[480px]:hidden" />{t('EN', '中文')}
         </RouterLink>
         <Button variant="ghost" size="icon" disabled={!ready} onClick={toggle} title={t('切换主题', 'Toggle theme')}>
-          {theme === 'dark' ? <Sun /> : <Moon />}
+          <Sun className="hidden dark:block" /><Moon className="dark:hidden" />
         </Button>
         <i aria-hidden="true" className="h-4 w-px bg-border max-[600px]:hidden"/>
         {user ? (

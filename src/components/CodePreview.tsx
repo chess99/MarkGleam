@@ -7,10 +7,10 @@ export function CodePreview({
   code: string
   language: string
 }) {
-  const [hljs, setHighlighter] = useState<typeof import('highlight.js').default | null>()
+  const [hljs, setHighlighter] = useState<typeof import('highlight.js/lib/common').default | null>()
 
   useEffect(() => {
-    void import('highlight.js').then(
+    void import('highlight.js/lib/common').then(
       (module) => setHighlighter(module.default),
       () => setHighlighter(null),
     )

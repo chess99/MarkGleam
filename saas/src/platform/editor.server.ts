@@ -26,30 +26,35 @@ export async function editorPage(request: AssetRequest) {
   const headers = new Headers(request.headers)
   // 动态报价不使用静态文件的 304 或部分响应。
   for (const key of ['if-none-match', 'if-modified-since', 'range', 'if-range']) headers.delete(key)
-  const response = await assets.fetch(new Request(request, { headers }))
+  // 目录读取和静态文件下载可以并行。匿名目录请求不转发用户 Cookie。
+  const [response, quote] = await Promise.all([
+    assets.fetch(new Request(request, { headers })),
+    runtime(request)
+      .then(async ({ handle }) => {
+        const r = await handle(new Request(new URL('/api/access', url)))
+        if (!r.ok) throw Error('Catalog unavailable')
+        const { plan, salesPaused } = (await r.json()) as AccessSnapshot
+        return plan ? { price: plan.price, salesPaused } : null
+      })
+      .catch(() => null),
+  ])
   if (response.status !== 200) return response
-  const quote = await runtime(request)
-    .then(async ({ handle }) => {
-      const r = await handle(new Request(new URL('/api/access', url)))
-      if (!r.ok) throw Error('Catalog unavailable')
-      const { plan, salesPaused } = (await r.json()) as AccessSnapshot
-      return plan ? { price: plan.price, salesPaused } : null
-    })
-    .catch(() => null)
-  // 暂停新购时仍需展示目录报价。商品下架或读取失败时不使用构建时的旧价格。
+  // 同步更新可见金额、React 首次渲染读取的分值和结构化数据。下架或读取失败时不保留旧价。
+  const discounted = quote && quote.price < (product.lifetime?.regular ?? 0)
   const html = (await response.text())
-    .replace(/<p data-sales-paused hidden>([^<]*)<\/p>/, (_, message) =>
-      quote?.salesPaused ? '<p data-sales-paused>' + message + '</p>' : '',
+    .replace(/<p data-sales-paused="" hidden="">([^<]*)<\/p><span>/, (original, message) =>
+      quote?.salesPaused ? '<p data-sales-paused="">' + message + '</p><span hidden="">' : original,
     )
-    .replace(/<section aria-labelledby="static-steps">[\s\S]*?<\/section>/, section =>
+    .replace(/<details id="static-steps">[\s\S]*?<\/details>/, section =>
       quote && !quote.salesPaused ? section : '',
     )
-    .replace(/<span data-current-price>[^<]*<\/span>/, () =>
+    .replace(/<(small|del) data-discount="">[^<]*<\/\1>/g, tag => discounted ? tag : '')
+    .replace(/<strong data-current-price="\d+">[^<]*<\/strong><span>USD<\/span>/, () =>
       quote
-        ? '<span data-current-price> · USD $' +
+        ? '<strong data-current-price="' + quote.price + '">$' +
           (quote.price / 100).toFixed(quote.price % 100 === 0 ? 0 : 2) +
-          '</span>'
-        : '',
+          '</strong><span>USD</span>'
+        : '<strong>—</strong>',
     )
     .replace(/(<script type="application\/ld\+json">)(.*?)(<\/script>)/s, (_, open, raw, close) => {
       const schema = JSON.parse(raw)

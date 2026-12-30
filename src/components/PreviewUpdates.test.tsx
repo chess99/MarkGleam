@@ -50,3 +50,18 @@ it('rejects a timed-out diagram instead of exporting its previous contents', asy
     vi.useRealTimers()
   }
 })
+
+it('does not export a loading placeholder or a failed formula', async () => {
+  const surface = document.createElement('div')
+  surface.innerHTML = '<div data-render-state="error"></div>'
+  await expect(waitForRenderReady(surface)).rejects.toThrow('not ready')
+  surface.innerHTML = '<div data-render-state="loading"></div>'
+  vi.useFakeTimers()
+  try {
+    const result = expect(waitForRenderReady(surface)).rejects.toThrow('not ready')
+    await vi.advanceTimersByTimeAsync(8100)
+    await result
+  } finally {
+    vi.useRealTimers()
+  }
+})

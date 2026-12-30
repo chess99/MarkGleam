@@ -8,15 +8,14 @@ import {
   formatMembershipDate,
   signOut,
 } from '../lib/account'
-import { useAppStore } from '../store'
+import type { Locale } from '../types'
 import { useAccount } from './AccountProvider'
 import { LoginModal } from './LoginModal'
 import { Modal } from './Modal'
 
-export function AccountMenu() {
-  const locale = useAppStore((s) => s.locale)
+export function AccountMenu({ locale }: { locale: Locale }) {
   const l = localize(locale)
-  const { access, user, pro, loading, failed, socialIssue, sessionChanged } = useAccount()
+  const { access, user, pro, loading, failed, socialIssue, sessionChanged, onPreviewChange } = useAccount()
   const [returnIssue, setReturnIssue] = useState(socialIssue)
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
@@ -32,7 +31,7 @@ export function AccountMenu() {
     setError('')
     try {
       await signOut()
-      useAppStore.getState().setProPreviewSuppressed(true)
+      onPreviewChange(true)
       close()
       await sessionChanged()
     } catch {
@@ -73,7 +72,7 @@ export function AccountMenu() {
       {(open || (returnIssue && !user)) &&
         !loading &&
         (!user ? (
-          <LoginModal onClose={close} initialIssue={returnIssue} />
+          <LoginModal locale={locale} onClose={close} initialIssue={returnIssue} />
         ) : (
           <Modal
             title={l('账号与会员', 'Account & membership', 'アカウントと会員')}

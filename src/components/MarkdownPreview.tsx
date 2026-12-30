@@ -1,5 +1,6 @@
 import { gradient } from '../data/creator'
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -46,6 +47,8 @@ interface MarkdownPreviewProps {
   forceFree?: boolean
 }
 
+// 画布尺寸、配色和账号状态变化时复用解析结果。
+const MarkdownContent = memo(ReactMarkdown)
 const remarkPlugins = [remarkPageBreak, remarkGfm, remarkMath]
 type RehypePlugin = NonNullable<
   ComponentProps<typeof ReactMarkdown>['rehypePlugins']
@@ -141,8 +144,8 @@ export function MarkdownPreview({
     id: string
     url?: string
   }>()
-  const [katexPlugin, setKatexPlugin] = useState<RehypePlugin>()
-  const [highlightPlugin, setHighlightPlugin] = useState<RehypePlugin>()
+  const [katexPlugin, setKatexPlugin] = useState<RehypePlugin | null>()
+  const [highlightPlugin, setHighlightPlugin] = useState<RehypePlugin | null>()
   const theme = useMemo(() => getTheme(themeId), [themeId])
   const cleanExportEnabled = effective.hideSignature
   const needsKatex = useMemo(
@@ -165,7 +168,8 @@ export function MarkdownPreview({
   )
   const markdownPluginsLoading =
     inputKind === 'markdown' &&
-    ((needsKatex && !katexPlugin) || (needsHighlight && !highlightPlugin))
+    ((needsKatex && katexPlugin === undefined) || (needsHighlight && highlightPlugin === undefined))
+  const formulaUnavailable = needsKatex && katexPlugin === null
   const splitPreviewEnabled = exportConfig.format === 'split-zip'
   const fixedPagePreview =
     splitPreviewEnabled && exportConfig.splitMode === 'fixed'
@@ -180,22 +184,24 @@ export function MarkdownPreview({
   )
 
   useEffect(() => {
-    if (!needsKatex || katexPlugin) return
+    if (!needsKatex || katexPlugin !== undefined) return
     let active = true
-    void import('rehype-katex').then(({ default: plugin }) => {
-      if (active) setKatexPlugin(() => plugin)
-    })
+    void Promise.all([import('rehype-katex'), import('katex/dist/katex.min.css')]).then(
+      ([{ default: plugin }]) => { if (active) setKatexPlugin(() => plugin) },
+      () => { if (active) setKatexPlugin(null) },
+    )
     return () => {
       active = false
     }
   }, [katexPlugin, needsKatex])
 
   useEffect(() => {
-    if (!needsHighlight || highlightPlugin) return
+    if (!needsHighlight || highlightPlugin !== undefined) return
     let active = true
-    void import('rehype-highlight').then(({ default: plugin }) => {
-      if (active) setHighlightPlugin(() => plugin)
-    })
+    void import('rehype-highlight').then(
+      ({ default: plugin }) => { if (active) setHighlightPlugin(() => plugin) },
+      () => { if (active) setHighlightPlugin(null) },
+    )
     return () => {
       active = false
     }
@@ -393,6 +399,9 @@ export function MarkdownPreview({
 
   return (
     <div className="preview-container" ref={containerRef}>
+      {formulaUnavailable && (
+        <div className="split-preview-warning" role="alert">{t(locale, 'formulaUnavailable')}</div>
+      )}
       {splitPreviewEnabled &&
         fixedPagePreview &&
         splitPlan &&
@@ -467,17 +476,17 @@ export function MarkdownPreview({
             <article
               className="markdown-body"
               data-export-content
-              data-render-state={markdownPluginsLoading ? 'loading' : 'ready'}
+              data-render-state={markdownPluginsLoading ? 'loading' : formulaUnavailable ? 'error' : 'ready'}
             >
               {inputKind === 'markdown' && (
-                <ReactMarkdown
+                <MarkdownContent
                   remarkPlugins={remarkPlugins}
                   rehypePlugins={rehypePlugins}
                   components={markdownComponents}
                   urlTransform={markdownUrlTransform}
                 >
                   {markdown}
-                </ReactMarkdown>
+                </MarkdownContent>
               )}
               {inputKind === 'mermaid' && <MermaidBlock chart={markdown} />}
               {inputKind === 'formula' && <FormulaPreview formula={markdown} />}

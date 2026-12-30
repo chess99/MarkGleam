@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { creatorThemes, gradient } from '../data/creator'
 import { localize } from '../lib/copy'
+import { useHydrated } from '../lib/useHydrated'
 import type { Locale } from '../types'
 import { ExportSignature } from './ExportSignature'
 
 export function CreatorShowcase({ locale }: { locale: Locale }) {
   const l = localize(locale)
+  const ready = useHydrated()
   const [index, setIndex] = useState(0)
   const [kind, setKind] = useState<'card' | 'cover'>('card')
   const theme = creatorThemes[index]
   const cover = kind === 'cover'
   return (
     <section className="creator-showcase">
-      <div className="showcase-controls">
+      <div className="showcase-controls" inert={!ready}>
         <h2>{l('预览创作者主题', 'Preview creator themes', '限定テーマを試す')}</h2>
         <div className="segmented">
           {(['card', 'cover'] as const).map((type) => (

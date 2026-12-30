@@ -120,6 +120,7 @@ const messages = {
     uploadMd: '导入 Markdown 文件',
     uploadAsset: '上传图片',
     dropHint: '拖放 .md 或图片到编辑器',
+    formulaUnavailable: '公式组件加载失败，请检查网络后刷新页面。',
     renderError: '图表渲染失败，请检查 Mermaid 语法。',
     remoteImageError:
       '图片无法加载。远程图片请下载后拖入，本地图片请检查文件是否完整。',
@@ -269,6 +270,7 @@ const messages = {
     uploadMd: 'Import Markdown file',
     uploadAsset: 'Upload image',
     dropHint: 'Drop a .md file or image into the editor',
+    formulaUnavailable: 'Could not load the formula renderer. Check your connection and reload.',
     renderError: 'Diagram failed to render. Check the Mermaid syntax.',
     remoteImageError:
       'The image could not load. Drop in a local copy, or check that the local file is intact.',
@@ -418,6 +420,7 @@ const messages = {
     uploadMd: 'Markdown ファイルを読み込む',
     uploadAsset: '画像をアップロード',
     dropHint: '.md または画像をエディターへドロップ',
+    formulaUnavailable: '数式の読み込みに失敗しました。通信環境を確認して再読み込みしてください。',
     renderError: '図を描画できません。Mermaid の構文を確認してください。',
     remoteImageError:
       '画像を読み込めません。リモート画像はダウンロードしてからドロップし、ローカル画像はファイルが完全か確認してください。',

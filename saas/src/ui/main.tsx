@@ -42,7 +42,6 @@ export function TenonShell({ path, initialChinese, initialState: state, initialP
   },[path])
 
   const en = !initialChinese
-  const [theme, color] = useState('light')
   const [toast, notify] = useState('')
   const [checkout, setCheckout] = useState<{ id: string; order?: Order }>(),
     [previewUrl, setPreviewUrl] = useState('')
@@ -100,13 +99,12 @@ export function TenonShell({ path, initialChinese, initialState: state, initialP
     const root=document.documentElement
     Object.assign(root.dataset,{palette:state.site.palette,font:state.site.font,scale:state.site.textScale,layout:state.site.navigation})
     const apply=()=>{
-    let next = state.site.defaultTheme
-    try {
-      const preference = localStorage.getItem('markgleam-appearance') ?? localStorage.getItem('theme')
-      if (preference === 'dark' || preference === 'light') next = preference
-    } catch { /* Storage may be unavailable. */ }
-    const resolved=next==='system' ? (media.matches?'dark':'light') : next
-    root.dataset.theme=resolved; color(resolved)
+      let next = state.site.defaultTheme
+      try {
+        const preference = localStorage.getItem('markgleam-appearance') ?? localStorage.getItem('theme')
+        if (preference === 'dark' || preference === 'light') next = preference
+      } catch { /* Storage may be unavailable. */ }
+      root.dataset.theme = next === 'system' ? (media.matches ? 'dark' : 'light') : next
     }
     apply(); media.addEventListener('change',apply); window.addEventListener('storage',apply)
     return ()=>{media.removeEventListener('change',apply); window.removeEventListener('storage',apply)}
@@ -143,10 +141,9 @@ export function TenonShell({ path, initialChinese, initialState: state, initialP
     }
   }, [en])
   function switchTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark'
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
     document.documentElement.dataset.theme = next
     try { localStorage.setItem('markgleam-appearance', next) } catch { /* Keep the choice for this visit. */ }
-    color(next)
   }
   useEffect(() => {
     document.documentElement.lang = en ? 'en' : 'zh-CN'
@@ -163,7 +160,7 @@ export function TenonShell({ path, initialChinese, initialState: state, initialP
     >
       <ConfirmationProvider en={en}>
       <a href="#page-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-card focus:px-4 focus:py-2">{t('跳至主要内容', 'Skip to content')}</a>
-      <Header theme={theme} toggle={switchTheme} />
+      <Header toggle={switchTheme} />
       {state.site.notice && <aside className="border-b border-border bg-muted px-4 py-2.5 text-center text-foreground [overflow-wrap:anywhere]" aria-label={t('站点公告', 'Site notice')}>{en ? state.site.notice.en : state.site.notice.zh}</aside>}
       <div id="page-content" tabIndex={-1}><Suspense fallback={<Busy />}>{children}</Suspense></div>
       <Footer />

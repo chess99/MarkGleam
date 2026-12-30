@@ -1,42 +1,51 @@
-import policy from './data/policies.json'
-import { PolicyPage } from './components/PolicyPage'
 import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import 'katex/dist/katex.min.css'
-import App from './App'
-import { useAppStore } from './store'
-import { AccountProvider } from './components/AccountProvider'
+import { createRoot, hydrateRoot } from 'react-dom/client'
+import product from '../saas/src/product.json'
+import policy from './data/policies.json'
 import { scheduleAnalytics } from './lib/analytics'
 import './styles.css'
 import './creator.css'
+import './bootstrap.css'
 
 const root = document.getElementById('root')!
-
 const path = location.pathname.replace(/\/?$/, '/')
-const page = policy.pages.find((entry) => [entry.path, entry.enPath, entry.jaPath].includes(path))
 const locale = path.startsWith('/ja/') ? 'ja' : path.startsWith('/en/') ? 'en' : 'zh-CN'
-if (page) {
-  document.documentElement.lang = locale
-  document.title = page.title[locale] + ' · MarkGleam'
-  document.documentElement.dataset.appearance = useAppStore.getState().appearance
-}
-createRoot(root).render(
-  <StrictMode>
-    {page ? (
-      <PolicyPage page={page} locale={locale} />
-    ) : (
-      <AccountProvider>
-        <App />
-      </AccountProvider>
-    )}
-  </StrictMode>,
-)
+const page = policy.pages.find((entry) => [entry.path, entry.enPath, entry.jaPath].includes(path))
+const pricing = product.externalApp.pricing.includes(path)
 
-if (!page) {
+async function start() {
+  if (page || pricing) {
+    document.documentElement.lang = locale
+    let content
+    if (page) {
+      const { PolicyPage } = await import('./components/PolicyPage')
+      document.title = page.title[locale] + ' · MarkGleam'
+      content = <PolicyPage page={page} locale={locale} />
+    } else {
+      const { PricingPage } = await import('./components/PricingPage')
+      const amount = root.querySelector<HTMLElement>('[data-current-price]')?.dataset.currentPrice
+      content = (
+        <PricingPage
+          locale={locale}
+          initialPrice={amount ? Number(amount) : undefined}
+          initialPaused={!!root.querySelector('[data-sales-paused]:not([hidden])')}
+        />
+      )
+    }
+    const view = <StrictMode>{content}</StrictMode>
+    // 开发服务器使用空入口，构建出的公开页复用原有 DOM 及阅读位置。
+    if (root.hasAttribute('data-prerendered')) hydrateRoot(root, view)
+    else createRoot(root).render(view)
+  } else {
+    const { editorView } = await import('./editor')
+    createRoot(root).render(<StrictMode>{editorView(path)}</StrictMode>)
+  }
+
+  if (page) return
   scheduleAnalytics()
-  const event = /^\/(?:en\/|ja\/)?pricing\/$/.test(path)
+  const event = pricing
     ? 'public_pricing'
-    : /^\/(?:en\/|ja\/)?$/.test(path)
+    : product.externalApp.home.includes(path)
       ? 'public_home'
       : null
   if (
@@ -52,4 +61,11 @@ if (!page) {
       keepalive: true,
     }).catch(() => {})
   }
+}
+
+if (!document.documentElement.hasAttribute('data-redirecting')) {
+  void start().catch((error) => {
+    document.documentElement.dataset.loadError = ''
+    console.error(error)
+  })
 }

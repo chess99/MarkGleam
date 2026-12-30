@@ -1,7 +1,7 @@
 import { getConfiguredProFeatures } from './lib/proFeatures'
 import { localize } from './lib/copy'
 import { accountPath } from './lib/account'
-import { PolicyLinks } from './components/PolicyPage'
+import { PolicyLinks } from './components/PolicyLinks'
 import {
   lazy,
   Suspense,
@@ -26,40 +26,35 @@ import {
   PanelLeftClose,
   PanelRightClose,
   Settings2,
-  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react'
 import { AccountMenu } from './components/AccountMenu'
 import { useAccount } from './components/AccountProvider'
 import { PoweredBy } from '../saas/src/ui/PoweredBy'
-import { clearReturnPath, pricingLocaleFor, homePath, pricingPath, pricingUrlWithReturn } from './config/pricing'
-import pricing from './data/pricing.json'
+import { clearReturnPath, pricingUrlWithReturn } from './config/pricing'
 import { EditorPane } from './components/EditorPane'
 import { ExportDialog } from './components/ExportDialog'
 import { GitHubReadmeImporter } from './components/GitHubReadmeImporter'
-import { BrandMark } from './components/BrandMark'
+import { EditorBrand } from './components/BrandMark'
 import { ChangelogPage } from './components/ChangelogPage'
 import { Inspector } from './components/Inspector'
 import { LanguageSelect } from './components/LanguageSelect'
 import { MarkdownPreview } from './components/MarkdownPreview'
 import { Modal } from './components/Modal'
-import { PricingPage } from './components/PricingPage'
 import { ToolContext } from './components/ToolContext'
 import {
   getLocalizedEditorSample,
   getLocalizedPageContent,
   getToolPagePath,
-  resolveToolPage,
+  type ResolvedToolPage,
   toolPages,
 } from './data/toolPages'
 import { PRODUCT } from './config/product'
-import { getToolSample } from './data/toolSamples'
 import { t } from './i18n'
-import { getRouteDefaults } from './lib/toolDefaults'
-import { rememberToolSession, restoreToolSession } from './lib/toolSession'
+import { rememberToolSession } from './lib/toolSession'
 import { useAppStore } from './store'
-import type { MobilePane, ToastAction, ToolId } from './types'
+import type { MobilePane, ToastAction } from './types'
 
 type InfoModal = 'help' | 'privacy' | 'shortcuts' | null
 
@@ -81,17 +76,8 @@ const BatchPane = lazy(() =>
   })),
 )
 
-function App() {
-  const pricingLocale = pricingLocaleFor(window.location.pathname)
-  const resolvedPage = useMemo(
-    () => resolveToolPage(pricingLocale ? homePath(pricingLocale) : window.location.pathname),
-    [pricingLocale],
-  )
-  const storedLocale = useAppStore((state) => state.locale)
-  const locale =
-    pricingLocale ?? (resolvedPage && window.location.pathname !== '/'
-      ? resolvedPage.locale
-      : storedLocale)
+function App({ resolvedPage }: { resolvedPage?: ResolvedToolPage }) {
+  const locale = useAppStore((state) => state.locale)
   const { pro } = useAccount()
   const themeId = useAppStore((state) => state.themeId)
   const signature = useAppStore((state) => state.signature)
@@ -102,7 +88,6 @@ function App() {
     (state) => state.setProPreviewSuppressed,
   )
   const isBatch = resolvedPage?.page.id === 'batch-markdown-to-image'
-  const initializedTool = useRef<string | undefined>(undefined)
   const [batchPreview, setBatchPreview] = useState<string>()
   const draft = useAppStore((state) => state.markdown)
   const markdown = batchPreview ?? draft
@@ -126,9 +111,6 @@ function App() {
   const inspectorCollapsed = useAppStore((state) => state.inspectorCollapsed)
   const mobilePane = useAppStore((state) => state.mobilePane)
   const setLocale = useAppStore((state) => state.setLocale)
-  const syncLocale = useAppStore((state) => state.syncLocale)
-  const setToolId = useAppStore((state) => state.setToolId)
-  const applyRouteDefaults = useAppStore((state) => state.applyRouteDefaults)
   const pendingSettingsUndoToken = useAppStore(
     (state) => state.pendingSettingsUndo?.token,
   )
@@ -218,37 +200,11 @@ function App() {
 
   useLayoutEffect(() => {
     document.documentElement.lang = locale
-    if (storedLocale !== locale) syncLocale(locale)
-  }, [locale, storedLocale, syncLocale])
-
-  useEffect(() => {
-    if (!resolvedPage || window.location.pathname !== '/') return
-    const expectedPath = getToolPagePath(resolvedPage.page, locale)
-    if (expectedPath !== '/') {
-      window.location.replace(`${expectedPath}${window.location.hash}`)
-    }
-  }, [locale, resolvedPage])
-
-  useLayoutEffect(() => {
     if (changelogOpen) {
       document.title = t(locale, 'changelogTitle')
       return
     }
-    if (pricingLocale) {
-      document.title = pricing.title[locale]
-      document.querySelector('meta[name="description"]')?.setAttribute('content', pricing.description[locale])
-      document.querySelector('meta[name="robots"]')?.setAttribute(
-        'content',
-        'index,follow,max-image-preview:large',
-      )
-      document.querySelector('link[rel="canonical"]')?.setAttribute(
-        'href',
-        PRODUCT.origin + pricingPath(pricingLocale),
-      )
-      return
-    }
     if (!resolvedPage) {
-      applyRouteDefaults()
       document.title =
         locale === 'zh-CN'
           ? `页面不存在 · ${PRODUCT.name}`
@@ -261,28 +217,6 @@ function App() {
 
     const { page } = resolvedPage
     const copy = getLocalizedPageContent(page, locale)
-    const editorSample = getLocalizedEditorSample(page, locale)
-    if (initializedTool.current !== page.id) {
-      initializedTool.current = page.id
-      setToolId(page.id as ToolId)
-      applyRouteDefaults(
-        page.id === 'visual-workspace'
-          ? undefined
-          : getRouteDefaults(page.defaults),
-      )
-      restoreToolSession()
-    }
-    const currentState = useAppStore.getState()
-    const knownSamples = new Set([
-      getToolSample(currentState.inputKind),
-      ...toolPages.flatMap((candidate) => [
-        candidate.sample['zh-CN'],
-        candidate.sample.en,
-        candidate.sample.ja,
-      ]),
-    ])
-    if (knownSamples.has(currentState.markdown)) setMarkdown(editorSample)
-
     document.title = copy.title
     document
       .querySelector('meta[name="description"]')
@@ -296,22 +230,14 @@ function App() {
         'href',
         `${PRODUCT.origin}${getToolPagePath(resolvedPage.page, locale)}`,
       )
-  }, [
-    applyRouteDefaults,
-    changelogOpen,
-    locale,
-    pricingLocale,
-    resolvedPage,
-    setMarkdown,
-    setToolId,
-  ])
+  }, [changelogOpen, locale, resolvedPage])
 
   useLayoutEffect(() => {
     document.documentElement.dataset.appearance = appearance
   }, [appearance])
 
   useEffect(() => {
-    if (pricingLocale || !resolvedPage) return
+    if (!resolvedPage) return
     clearReturnPath()
     window.addEventListener('pageshow', clearReturnPath)
     window.addEventListener('pagehide', rememberToolSession)
@@ -319,7 +245,7 @@ function App() {
       window.removeEventListener('pageshow', clearReturnPath)
       window.removeEventListener('pagehide', rememberToolSession)
     }
-  }, [pricingLocale, resolvedPage])
+  }, [resolvedPage])
 
   useEffect(() => {
     const syncRoute = () => {
@@ -388,7 +314,7 @@ function App() {
   }, [helpMenuOpen])
 
   useEffect(() => {
-    if (pricingLocale || changelogOpen || !resolvedPage) return
+    if (changelogOpen || !resolvedPage) return
     const handleShortcut = (event: KeyboardEvent) => {
       const modifier = event.ctrlKey || event.metaKey
       if (!modifier || event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return
@@ -412,7 +338,7 @@ function App() {
     }
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
-  }, [changelogOpen, inputKind, pricingLocale, resolvedPage])
+  }, [changelogOpen, inputKind, resolvedPage])
 
   const openExport = () => {
     if (!exportSurface) return
@@ -493,18 +419,6 @@ function App() {
     )
   }
 
-  if (pricingLocale) {
-    return (
-      <PricingPage
-        locale={locale}
-        onLocaleChange={(nextLocale) => {
-          setLocale(nextLocale)
-          window.location.assign(pricingPath(nextLocale))
-        }}
-      />
-    )
-  }
-
   if (!resolvedPage) {
     return (
       <main className="not-found-page">
@@ -546,26 +460,7 @@ function App() {
   return (
     <div className="app-shell" data-appearance={appearance}>
       <header className="topbar">
-        <a
-          className="brand"
-          href={getToolPagePath(toolPages[0], locale)}
-        >
-          <BrandMark />
-          <div className="brand-title">
-            <span>{PRODUCT.name}</span>
-            <span className="sr-only">
-              {locale === 'zh-CN'
-                ? '结构化内容视觉工作台'
-                : locale === 'ja'
-                  ? '構造化コンテンツのビジュアルワークスペース'
-                  : 'Structured content visual workspace'}
-            </span>
-          </div>
-          <span className="brand-tagline">
-            <ShieldCheck size={14} />
-            {t(locale, 'tagline')}
-          </span>
-        </a>
+        <EditorBrand locale={locale} />
 
         <div className="topbar-actions">
           <button
@@ -667,7 +562,7 @@ function App() {
           >
             PRO
           </a>
-          <AccountMenu />
+          <AccountMenu locale={locale} />
           <button className="primary-button top-export" type="button" onClick={openExport}>
             <ImageIcon size={17} />
             {t(locale, 'export')}

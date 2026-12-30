@@ -79,6 +79,13 @@
   font-size: 20px;
   letter-spacing: -0.04em;
 }
+.appearance-toggle .lucide-sun,
+:root[data-appearance="dark"] .appearance-toggle .lucide-moon {
+  display: none;
+}
+:root[data-appearance="dark"] .appearance-toggle .lucide-sun {
+  display: block;
+}
 .pricing-hero {
   text-align: center;
   margin: clamp(24px, 6vh, 80px) auto 36px;
@@ -181,6 +188,8 @@
 .payment-actions[aria-busy='true'] {
   min-height: 46px;
   place-items: center;
+  color: var(--control-ink);
+  font-size: 14px;
 }
 .pricing-card .primary-button,
 .pro-details .primary-button,
@@ -1009,6 +1018,9 @@
 .pricing-faq > p {
   margin-bottom: 24px;
 }
+.pricing-faq ol {
+  text-align: left;
+}
 .pricing-faq summary {
   cursor: pointer;
   color: var(--ink);
@@ -1429,6 +1441,9 @@
   font-size: 14px;
   line-height: 1.5;
   cursor: pointer;
+}
+.privacy-preferences [aria-busy="true"] input {
+  visibility: hidden;
 }
 .privacy-preferences input {
   width: 18px;

@@ -60,77 +60,46 @@
       }
     </script>
     <script>
+      // 在首帧和应用入口之前确定外观和首页语言。旧版偏好随文稿存储，只迁移一次。
+      const html = document.documentElement
+      let locale
       try {
-        const appearance = localStorage.getItem('markgleam-appearance') || JSON.parse(localStorage.getItem('md2img-state-v1'))?.state?.appearance
-        if (appearance === 'dark') document.documentElement.dataset.appearance = 'dark'
+        let appearance = localStorage.getItem('markgleam-appearance')
+        locale = localStorage.getItem('markgleam-locale')
+        if (appearance === 'dark') html.dataset.appearance = 'dark'
+        if (!appearance || (location.pathname === '/' && !locale)) {
+          const saved = JSON.parse(localStorage.getItem('md2img-state-v1'))?.state
+          if (!appearance && saved?.appearance === 'dark') html.dataset.appearance = 'dark'
+          locale ||= saved?.localePreference
+          if (saved && !appearance) localStorage.setItem('markgleam-appearance', saved.appearance === 'dark' ? 'dark' : 'light')
+          if (saved) localStorage.setItem('markgleam-locale', locale || 'auto')
+        }
       } catch {}
+      if (location.pathname === '/') {
+        const language = navigator.languages.find(tag => /^(zh|en|ja)(-|$)/i.test(tag))
+        const target = ['zh-CN', 'en', 'ja'].includes(locale) ? locale : (language || 'en').slice(0, 2).toLowerCase()
+        if (target === 'ja' || target === 'en') {
+          html.dataset.redirecting = ''
+          location.replace('/' + target + '/' + location.search + location.hash)
+        }
+      }
+      html.dataset.scripting = ''
+      addEventListener('error', event => {
+        if (event.target instanceof HTMLScriptElement && event.target.type === 'module') {
+          html.dataset.loadError = ''
+        }
+      }, true)
     </script>
     <style>
-      :root[data-appearance="dark"] .app-bootstrap { background: #15181c; color: #eef1f4; }
-      .app-bootstrap {
-        min-height: 100vh;
-        background: #f4f1e9;
-        color: #292722;
-        font-family:
-          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-          "Segoe UI", sans-serif;
-      }
-      .app-bootstrap__bar {
-        display: flex;
-        align-items: center;
-        height: 56px;
-        padding: 0 20px;
-        border-bottom: 1px solid #ded8ca;
-        background: #fbfaf6;
-      }
-      .app-bootstrap__brand {
-        margin: 0;
-        font-size: 18px;
-        letter-spacing: -0.02em;
-      }
-      .app-bootstrap__brand span {
-        margin-left: 10px;
-        color: #777166;
-        font-size: 13px;
-        font-weight: 500;
-      }
-      .app-bootstrap__main {
-        display: grid;
-        min-height: calc(100vh - 56px);
-        place-items: center;
-        padding: 32px 20px;
-      }
-      .app-bootstrap__copy {
-        max-width: 620px;
-        text-align: center;
-      }
-      .app-bootstrap__copy p {
-        margin: 12px 0 0;
-        color: #6e685d;
-        line-height: 1.7;
-      }
+      html { background: #f5f3ed; color: #252a31; }
+      html[data-appearance="dark"] { background: #15181c; color: #eef1f4; }
+      body { margin: 0; }
+      .entry-brand { margin: 20px; font: 600 20px system-ui, sans-serif; }
     </style>
     <title>MarkGleam：Markdown、代码与图表转图片</title>
   </head>
   <body>
-    <div id="root">
-      <div class="app-bootstrap">
-        <header class="app-bootstrap__bar">
-          <p class="app-bootstrap__brand">
-            MarkGleam <span>本地处理 · 免费使用</span>
-          </p>
-        </header>
-        <main class="app-bootstrap__main">
-          <div class="app-bootstrap__copy">
-            <h1>把结构化内容做成可分享的视觉作品</h1>
-            <p>
-              在一个工作台中编辑 Markdown、代码、Mermaid 和 LaTeX，再导出
-              PNG、WebP、SVG 或 PDF。
-            </p>
-          </div>
-        </main>
-      </div>
-    </div>
+    <div id="root"><p class="entry-brand">MarkGleam</p></div>
     <noscript>MarkGleam 需要启用 JavaScript，文档与导出处理都在你的浏览器本地完成。</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

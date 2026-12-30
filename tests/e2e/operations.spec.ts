@@ -130,7 +130,7 @@ test('同一数据库上的编辑器、账户、运营后台和履约', async ({
     await expect(buyer.locator('.is-pro .pricing-price')).toContainText('$17.50')
     {
       const html = await (await buyer.request.get('/ja/pricing/')).text()
-      expect(html).toContain('USD $17.5')
+      expect(html).toContain('<strong data-current-price="1750">$17.50</strong><span>USD</span>')
       expect(html).toContain('"price":"17.5"')
     }
     await post(buyer, 'actions/admin.accounts', {}, 403)

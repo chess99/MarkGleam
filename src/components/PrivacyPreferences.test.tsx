@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { analyticsAllowed, setAnalyticsAllowed } from '../lib/analytics'
 import { PrivacyPreferences } from './PrivacyPreferences'
@@ -18,6 +18,7 @@ it('keeps third-party analytics separate from site measurement and verifies save
   vi.stubGlobal('fetch', fetch)
   render(<PrivacyPreferences locale="ja" />)
   const external = await screen.findByLabelText(/Google Analytics/)
+  await waitFor(() => expect(external).toBeEnabled())
   expect(external).not.toBeChecked()
   fireEvent.click(screen.getByLabelText(/紹介特典/))
   fireEvent.click(external)

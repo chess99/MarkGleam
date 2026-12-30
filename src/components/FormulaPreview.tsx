@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { t } from '../i18n'
 import { useAppStore } from '../store'
 
 export function FormulaPreview({ formula }: { formula: string }) {
@@ -6,8 +7,8 @@ export function FormulaPreview({ formula }: { formula: string }) {
   const [katex, setKatex] = useState<typeof import('katex').default | null>()
 
   useEffect(() => {
-    void import('katex').then(
-      (module) => setKatex(module.default),
+    void Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(
+      ([module]) => setKatex(module.default),
       () => setKatex(null),
     )
   }, [])
@@ -38,19 +39,16 @@ export function FormulaPreview({ formula }: { formula: string }) {
   if (html === undefined) {
     return (
       <div className="mermaid-error" data-render-state="error">
-        {locale === 'zh-CN'
-          ? '公式无法渲染，请检查 LaTeX 语法。'
-          : locale === 'ja'
-            ? '数式を描画できません。LaTeX の構文を確認してください。'
-            : 'The formula could not be rendered. Check the LaTeX syntax.'}
+        {katex === null
+          ? t(locale, 'formulaUnavailable')
+          : locale === 'zh-CN'
+            ? '公式无法渲染，请检查 LaTeX 语法。'
+            : locale === 'ja'
+              ? '数式を描画できません。LaTeX の構文を確認してください。'
+              : 'The formula could not be rendered. Check the LaTeX syntax.'}
       </div>
     )
   }
 
-  return (
-    <div
-      data-render-state="ready"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  )
+  return <div data-render-state="ready" dangerouslySetInnerHTML={{ __html: html }} />
 }

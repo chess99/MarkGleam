@@ -1,4 +1,10 @@
-import product from '../saas/src/product.json' with { type: 'json' }
+import { createElement } from 'react'
+import { renderToStaticMarkup, renderToString } from 'react-dom/server'
+import { resolveToolPage, toolPages } from '../src/data/toolPages.ts'
+import { PricingPage } from '../src/components/PricingPage.tsx'
+import { PolicyPage } from '../src/components/PolicyPage.tsx'
+import { WorkspaceShell } from '../src/components/WorkspaceShell.tsx'
+import { pricingPage, priceFor } from './pricing.mjs'
 import policy from '../src/data/policies.json' with { type: 'json' }
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -7,30 +13,8 @@ import { fileURLToPath } from 'node:url'
 const projectRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const distRoot = join(projectRoot, 'dist')
 const siteOrigin = 'https://markgleam.com'
-const baseManifest = JSON.parse(
-  await readFile(join(projectRoot, 'src/data/toolPages.json'), 'utf8'),
-)
-const japanesePages = JSON.parse(
-  await readFile(join(projectRoot, 'src/data/toolPages.ja.json'), 'utf8'),
-)
-const toolManifest = baseManifest.map((page) => {
-  const japanese = japanesePages[page.id]
-  if (!japanese) throw new Error(`Missing Japanese content for ${page.id}`)
-  return {
-    ...page,
-    jaPath: page.enPath.replace(/^\/en\//, '/ja/'),
-    title: { ...page.title, ja: japanese.title },
-    description: { ...page.description, ja: japanese.description },
-    h1: { ...page.h1, ja: japanese.h1 },
-    intro: { ...page.intro, ja: japanese.intro },
-    steps: { ...page.steps, ja: japanese.steps },
-    limitations: { ...page.limitations, ja: japanese.limitations },
-    sample: { ...page.sample, ja: japanese.sample },
-    schemaFeatures: { ...page.schemaFeatures, ja: japanese.schemaFeatures },
-  }
-})
-import { pricingPage, priceFor } from './pricing.mjs'
-const manifest = [...toolManifest, pricingPage]
+const manifest = [...toolPages, pricingPage]
+const assets = JSON.parse(await readFile(join(distRoot, '.vite/manifest.json'), 'utf8'))
 const template = await readFile(join(distRoot, 'index.html'), 'utf8')
 
 const locales = ['zh-CN', 'en', 'ja']
@@ -39,10 +23,10 @@ const localeConfig = {
     language: 'zh-CN',
     ogLocale: 'zh_CN',
     label: '简体中文',
+    retry: '加载失败，重新打开',
     stepsTitle: '使用步骤',
     limitsTitle: '使用限制',
     sampleTitle: '输入示例',
-    tagline: '本地处理 · 免费使用',
     toolsLabel: '工具页面',
     noScript: 'MarkGleam 需要启用 JavaScript；文档、图片与导出处理均在你的浏览器本地完成。',
     interfaceSuffix: '工具界面',
@@ -51,10 +35,10 @@ const localeConfig = {
     language: 'en',
     ogLocale: 'en_US',
     label: 'English',
+    retry: 'Could not load. Try again',
     stepsTitle: 'How to use it',
     limitsTitle: 'Limitations',
     sampleTitle: 'Input example',
-    tagline: 'Local processing · Free to use',
     toolsLabel: 'Tools',
     noScript: 'MarkGleam requires JavaScript. Documents, images and exports are processed locally in your browser.',
     interfaceSuffix: 'interface',
@@ -63,10 +47,10 @@ const localeConfig = {
     language: 'ja',
     ogLocale: 'ja_JP',
     label: '日本語',
+    retry: '読み込み失敗。もう一度開く',
     stepsTitle: '使い方',
     limitsTitle: '制限事項',
     sampleTitle: '入力例',
-    tagline: 'ローカル処理 · 無料で利用',
     toolsLabel: 'ツール',
     noScript: 'MarkGleam を利用するには JavaScript が必要です。文書、画像、書き出し処理はブラウザ内で完結します。',
     interfaceSuffix: 'ツール画面',
@@ -91,7 +75,7 @@ const localized = (page, locale) => ({
   intro: page.intro[locale],
   steps: page.steps[locale],
   limitations: page.limitations[locale],
-  sample: page.sample[locale],
+  sample: page.sample?.[locale],
   schemaFeatures: page.schemaFeatures[locale],
 })
 
@@ -158,74 +142,52 @@ const renderStructuredData = (page, locale, canonical, content) => {
     .replaceAll('<', '\\u003c')
 }
 
-const renderStaticBody = (page, locale, content) => {
-  const pages = [...manifest, ...policy.pages]
-    .map((item) => {
-      const path = localizedPath(item, locale)
-      return `<a href="${escapeHtml(path)}">${escapeHtml((item.h1 ?? item.title)[locale])}</a>`
-    })
-    .join(' · ')
-  const config = localeConfig[locale]
-  const languageLinks = locales
-    .filter((candidate) => candidate !== locale)
-    .map(
-      (candidate) =>
-        `<a href="${escapeHtml(localizedPath(page, candidate))}" lang="${localeConfig[candidate].language}">${localeConfig[candidate].label}</a>`,
-    )
-    .join(' · ')
-
-  return {
-    root: `<div id="root">
-      <div class="app-bootstrap">
-        <header class="app-bootstrap__bar">
-          <p class="app-bootstrap__brand">MarkGleam <span>${escapeHtml(config.tagline)}</span></p>
-        </header>
-        <main class="app-bootstrap__main">
-          <article class="app-bootstrap__copy">
-            <h1>${escapeHtml(content.h1)}</h1>
-            <p>${escapeHtml(content.intro)}</p>
-            ${page.id === 'pricing' ? `<p data-sales-paused hidden>${escapeHtml(page.salesPaused[locale])}</p>
-            <ul>${content.schemaFeatures.map((feature) => `<li>${escapeHtml(feature)}</li>`).join('')}</ul>
-            <a href="mailto:${product.supportEmail}">${product.supportEmail}</a>` : ''}
-            <section aria-labelledby="static-steps">
-              <h2 id="static-steps">${escapeHtml(config.stepsTitle)}</h2>
-              <ol>${content.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
-            </section>
-            <section aria-labelledby="static-limitations">
-              <h2 id="static-limitations">${escapeHtml(config.limitsTitle)}</h2>
-              <p>${escapeHtml(content.limitations)}</p>
-            </section>
-            <section aria-labelledby="static-sample">
-              <h2 id="static-sample">${escapeHtml(config.sampleTitle)}</h2>
-              <pre><code>${page.id === 'pricing'
-                ? escapeHtml(content.sample).replace(/ · USD .+$/, value => '<span data-current-price>' + value + '</span>')
-                : escapeHtml(content.sample)}</code></pre>
-            </section>
-            <nav aria-label="${config.toolsLabel}">${pages}</nav>
-            <p>${languageLinks}</p>
-          </article>
-        </main>
-      </div>
-    </div>`,
-    noScript: `<noscript>${escapeHtml(config.noScript)}</noscript>`,
+// 与首屏 HTML 一起请求当前路由的 JS。只跟随静态依赖，按需加载的渲染器仍由文稿决定。
+const routePreloads = (entry) => {
+  const files = new Set()
+  const visit = (key) => {
+    if (key === 'index.html') return
+    const chunk = assets[key]
+    if (!chunk) throw new Error('Missing route chunk: ' + key)
+    if (files.has(chunk.file)) return
+    files.add(chunk.file)
+    for (const dependency of chunk.imports ?? []) visit(dependency)
   }
+  visit(entry)
+  return [...files].map(file => `<link rel="modulepreload" crossorigin href="/${file}">`).join('\n    ')
 }
 
-const renderPolicy = (page, locale, content) => {
-  const sections = page.sections[locale].map(([heading, text]) =>
-    `<section><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(text)}</p></section>`,
-  ).join('')
-  const links = policy.pages.map((other) =>
-    `<a href="${localizedPath(other, locale)}">${escapeHtml(other.title[locale])}</a>`,
-  ).join(' ')
-  return {
-    root: `<div id="root"><main class="policy-page">
-      <article><a href="${localizedPath(manifest[0], locale)}">MarkGleam</a>
-      <h1>${escapeHtml(content.h1)}</h1>${sections}
-      <nav class="policy-links">${links}
-      <a href="mailto:${product.supportEmail}">${product.supportEmail}</a> <a href="https://cearl.cc/">Cearl</a></nav></article></main></div>`,
-    noScript: '',
+const renderBody = (page, locale, content, path) => {
+  const config = localeConfig[locale]
+  const languageLinks = locales
+    .filter(candidate => candidate !== locale)
+    .map(candidate => `<a href="${escapeHtml(localizedPath(page, candidate))}" lang="${candidate}">${localeConfig[candidate].label}</a>`)
+    .join(' ')
+  const retry = `<a class="load-retry" href="">${config.retry}</a>`
+  if (page.sections || page.id === 'pricing') {
+    const component = page.sections
+      ? createElement(PolicyPage, { page, locale })
+      : createElement(PricingPage, { locale, initialPrice: priceFor().amount })
+    return `<div id="root" data-prerendered>${renderToString(component)}</div>
+      <noscript><nav class="fallback-languages">${languageLinks}</nav></noscript>${retry}`
   }
+
+  const shell = renderToStaticMarkup(createElement(WorkspaceShell, { resolved: resolveToolPage(path) }))
+  const links = [...manifest, ...policy.pages].map(item =>
+    `<a href="${escapeHtml(localizedPath(item, locale))}">${escapeHtml((item.h1 ?? item.title)[locale])}</a>`,
+  ).join(' ')
+  return `<div id="root">${shell}
+    <article class="tool-guide">
+      <noscript>${escapeHtml(config.noScript)}</noscript>
+      <h2>${config.stepsTitle}</h2>
+      <ol>${content.steps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
+      <h2>${config.limitsTitle}</h2>
+      <p>${escapeHtml(content.limitations)}</p>
+      <h2>${config.sampleTitle}</h2>
+      <pre><code>${escapeHtml(content.sample)}</code></pre>
+      <nav aria-label="${config.toolsLabel}">${links}</nav>
+      <nav>${languageLinks}</nav>
+    </article></div>${retry}`
 }
 
 const renderPage = (page, locale) => {
@@ -254,11 +216,11 @@ const renderPage = (page, locale) => {
         url: canonical, inLanguage: language,
       })
     : renderStructuredData(page, locale, canonical, content)
-  const body = page.sections
-    ? renderPolicy(page, locale, content)
-    : renderStaticBody(page, locale, content)
+  const entry = page.sections ? 'src/components/PolicyPage.tsx'
+    : page.id === 'pricing' ? 'src/components/PricingPage.tsx' : 'src/editor.tsx'
+  const body = renderBody(page, locale, content, path)
 
-  let html = template
+  let html = template.replace('</head>', routePreloads(entry) + '\n  </head>')
   html = replaceRequired(html, /<html lang="[^"]+">/, `<html lang="${language}">`, 'html lang')
   html = replaceRequired(html, /<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(content.title)}</title>`, 'title')
   html = replaceRequired(
@@ -320,7 +282,7 @@ ${alternateOgLocales}`,
   if (rootStart < 0 || noScriptStart < 0 || noScriptEnd < 0) {
     throw new Error('Unable to locate static root content')
   }
-  html = `${html.slice(0, rootStart)}${body.root}\n    ${body.noScript}${html.slice(noScriptEnd + '</noscript>'.length)}`
+  html = `${html.slice(0, rootStart)}${body}${html.slice(noScriptEnd + '</noscript>'.length)}`
 
   return html
 }

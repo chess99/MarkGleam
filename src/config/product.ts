@@ -1,4 +1,5 @@
 import product from '../../saas/src/product.json'
+import type { Locale } from '../types'
 
 export const PRODUCT = {
   name: product.brand,
@@ -18,3 +19,10 @@ export const PRODUCT = {
 } as const
 
 export const requiresExportSignature = (removeWatermark = false) => !removeWatermark
+
+const { externalApp } = product
+const languageIndex = (locale: Locale) => (locale === 'zh-CN' ? 0 : locale === 'ja' ? 2 : 1)
+export const pagePath = (page: { path: string; enPath: string; jaPath: string }, locale: Locale) =>
+  [page.path, page.enPath, page.jaPath][languageIndex(locale)]
+export const homePath = (locale: Locale) => externalApp.home[languageIndex(locale)]
+export const pricingPath = (locale: Locale) => externalApp.pricing[languageIndex(locale)]

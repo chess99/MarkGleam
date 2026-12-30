@@ -1,0 +1,118 @@
+/* 首屏复用工作区网格、断点和主题色，面板只预留几何位置。 */
+.workspace-shell .top-export:disabled {
+  cursor: default;
+}
+
+.shell-lines {
+  margin: 24px;
+  height: 220px;
+  background: repeating-linear-gradient(var(--line-soft) 0 8px, transparent 8px 26px);
+  clip-path: polygon(
+    0 0,
+    55% 0,
+    55% 20%,
+    100% 20%,
+    100% 40%,
+    75% 40%,
+    75% 55%,
+    0 55%,
+    0 68%,
+    96% 68%,
+    96% 88%,
+    66% 88%,
+    66% 100%,
+    0 100%
+  );
+}
+
+.shell-paper {
+  max-width: 1080px;
+  min-height: 100%;
+  margin: auto;
+  padding: 7%;
+  background: var(--panel);
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+}
+.shell-paper .shell-lines {
+  margin: 0;
+}
+
+.shell-options {
+  margin: 20px 16px;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  background: var(--line-soft);
+  box-shadow:
+    0 58px var(--line-soft),
+    0 116px var(--line-soft);
+}
+
+.load-retry,
+.tool-guide {
+  display: none;
+}
+
+:root[data-load-error] .load-retry,
+.fallback-languages {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  padding: 12px;
+  color: var(--ink);
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.fallback-languages a,
+.tool-guide a {
+  color: var(--coral-hover);
+}
+
+/* 脚本禁用或入口下载失败时，全部说明、示例和链接可以正常滚动阅读。 */
+:root:is(:not([data-scripting]), [data-load-error]) {
+  #root:has(.tool-guide) {
+    overflow: auto;
+    background: var(--app-bg);
+    color: var(--ink);
+  }
+  .workspace-shell {
+    height: auto;
+    grid-template-rows: var(--topbar-height) auto;
+  }
+  .workspace-shell :is(.workspace, .mobile-nav, .statusbar, .top-export, .account-trigger),
+  .pricing-nav button,
+  .payment-actions[aria-busy] span,
+  .privacy-preferences {
+    display: none;
+  }
+  .tool-guide {
+    display: block;
+    margin: auto;
+    max-width: 780px;
+    padding: 24px 20px 80px;
+    line-height: 1.65;
+  }
+  .tool-guide pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 16px;
+    border-radius: var(--radius-md);
+    background: var(--panel);
+  }
+  .tool-guide nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 20px;
+  }
+  .tool-context-copy p {
+    white-space: normal;
+  }
+  :is(.pricing-page, .policy-page) {
+    padding-bottom: 72px;
+  }
+}

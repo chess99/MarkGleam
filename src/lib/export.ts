@@ -83,6 +83,11 @@ export const waitForRenderReady = async (surface: HTMLElement) => {
     throw new Error('Diagram is still rendering')
   }
 
+  if (surface.querySelector('[data-render-state="loading"], [data-render-state="error"]')) {
+    throw new Error('Content is not ready to export')
+  }
+  // 按需引入的公式样式会在渲染后才触发字体下载。
+  await document.fonts?.ready
   if (surface.dataset.backgroundState && surface.dataset.backgroundState !== 'ready') {
     throw new Error('Background is unavailable')
   }

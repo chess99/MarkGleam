@@ -1,7 +1,7 @@
 const GOOGLE_MEASUREMENT_ID =
-  import.meta.env.VITE_GOOGLE_MEASUREMENT_ID || 'G-XRTY7G7G3Y'
+  import.meta.env?.VITE_GOOGLE_MEASUREMENT_ID || 'G-XRTY7G7G3Y'
 const BAIDU_SITE_ID =
-  import.meta.env.VITE_BAIDU_ANALYTICS_ID ||
+  import.meta.env?.VITE_BAIDU_ANALYTICS_ID ||
   '4c713833827d4fad6f6bc4800c163cee'
 
 type AnalyticsValue = string | number | boolean
@@ -19,7 +19,7 @@ let initialized = false
 const consentKey = 'markgleam-analytics-until'
 const retention = 180 * 24 * 60 * 60 * 1000
 export const privacySignal = () =>
-  (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true
+  typeof navigator !== 'undefined' && (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true
 
 export const analyticsAllowed = () => {
   if (privacySignal()) return false

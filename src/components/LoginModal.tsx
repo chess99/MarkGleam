@@ -1,7 +1,7 @@
 import { GitBranch, LogIn } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import { t } from '../i18n'
-import { PolicyLinks } from './PolicyPage'
+import { PolicyLinks } from './PolicyLinks'
 import {
   accountPath,
   RequestError,
@@ -13,20 +13,21 @@ import {
   type SignInIssue,
 } from '../lib/account'
 import { localize } from '../lib/copy'
-import { useAppStore } from '../store'
+import type { Locale } from '../types'
 import { useAccount } from './AccountProvider'
 import { Modal } from './Modal'
 
 type Issue = SignInIssue | 'invite_invalid' | 'rate' | 'send' | 'code' | 'connection' | 'blocked'
 
 export function LoginModal({
+  locale,
   onClose,
   initialIssue,
 }: {
+  locale: Locale
   onClose: () => void
   initialIssue?: SignInIssue
 }) {
-  const locale = useAppStore((s) => s.locale)
   const l = localize(locale)
   const { access, sessionChanged, refresh, loading, failed } = useAccount()
   const [busy, setBusy] = useState(false)

@@ -36,6 +36,7 @@ config.assets.run_worker_first = [
 ].flatMap((path) => (path === '/' ? [path] : [path.slice(0, -1), path]))
 await writeFile(configFile, JSON.stringify(config, null, 2) + '\n')
 for (const entry of await readdir(resolve(root, 'dist'))) {
+  if (entry === '.vite') continue
   await cp(resolve(root, 'dist', entry), resolve(target, 'public', entry), {
     recursive: true,
     errorOnExist: true,

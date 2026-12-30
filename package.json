@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "npm run dev --workspace @markgleam/saas --",
     "build": "npm run build:editor && npm run build --workspace @markgleam/saas && node scripts/assemble-worker.mjs",
-    "build:editor": "tsc -b && vite build && node scripts/generate-static-pages.mjs && node scripts/test-static-pages.mjs",
+    "build:editor": "tsc -b && vite build && tsx --tsconfig tsconfig.app.json scripts/generate-static-pages.mjs && node scripts/test-static-pages.mjs",
     "lint": "eslint src tests scripts *.ts && npm run check:arch --workspace @markgleam/saas",
     "test": "vitest run",
     "test:watch": "vitest",

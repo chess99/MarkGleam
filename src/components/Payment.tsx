@@ -20,7 +20,7 @@ import { LoginModal } from './LoginModal'
 import { PRODUCT } from '../config/product'
 import { Modal } from './Modal'
 
-export function Payment({ locale }: { locale: Locale }) {
+export function Payment({ locale, initialPaused }: { locale: Locale; initialPaused?: boolean }) {
   const l = useMemo(() => localize(locale), [locale])
   const { access, user, loading, failed, refresh, sessionChanged } = useAccount()
   const [login, setLogin] = useState(false)
@@ -29,7 +29,7 @@ export function Payment({ locale }: { locale: Locale }) {
   const [promo, setPromo] = useState<Promotion>()
   const [promoCode, setPromoCode] = useState('')
   const [error, setError] = useState('')
-  const [query] = useState(() => new URLSearchParams(location.search))
+  const [query] = useState(() => new URLSearchParams(typeof location === 'undefined' ? '' : location.search))
   const checked = useRef('')
   const attempt = useRef<{ quote: string; key: string } | null>(null)
   const pending = pendingOrder(access)
@@ -78,7 +78,12 @@ export function Payment({ locale }: { locale: Locale }) {
     }
   }, [orderId, refresh])
 
-  if (loading) return <div className="payment-actions" role="status" aria-busy="true">…</div>
+  if (loading) return (
+    <div className="payment-actions" role="status" aria-busy="true">
+      <p data-sales-paused="" hidden={!initialPaused}>{pricing.salesPaused[locale]}</p>
+      <span hidden={initialPaused}>{l('正在确认账号…', 'Checking account…', 'アカウントを確認中…')}</span>
+    </div>
+  )
   if (!access || failed)
     return (
       <div className="payment-actions">
@@ -331,7 +336,7 @@ export function Payment({ locale }: { locale: Locale }) {
         </button>
       )}
       {error && <small role="alert">{error}</small>}
-      {login && <LoginModal onClose={() => setLogin(false)} />}
+      {login && <LoginModal locale={locale} onClose={() => setLogin(false)} />}
       {pending && !provider && !confirming && cancelId === pending.id && (
         <Modal
           title={l(

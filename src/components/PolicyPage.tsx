@@ -1,7 +1,8 @@
 import { PoweredBy } from '../../saas/src/ui/PoweredBy'
-import { PRODUCT } from '../config/product'
+import { PolicyLinks } from './PolicyLinks'
 import policy from '../data/policies.json'
-import { pagePath, pricingPath } from '../config/pricing'
+import { homePath, pagePath, pricingPath } from '../config/product'
+import { rememberLocale } from '../lib/preferences'
 import { localize } from '../lib/copy'
 import type { Locale } from '../types'
 import { BrandMark } from './BrandMark'
@@ -9,26 +10,12 @@ import { LanguageSelect } from './LanguageSelect'
 import { PrivacyPreferences } from './PrivacyPreferences'
 
 type Policy = (typeof policy.pages)[number]
-export function PolicyLinks({ locale }: { locale: Locale }) {
-  return (
-    <nav className="policy-links">
-      {policy.pages.map((page) => (
-        <a key={page.id} href={pagePath(page, locale)}>
-          {page.title[locale]}
-        </a>
-      ))}
-      <a href={'mailto:' + PRODUCT.supportEmail}>{PRODUCT.supportEmail}</a>
-      <a href="https://cearl.cc/">{localize(locale)('开发者', 'Built by', '開発者')} · Cearl</a>
-    </nav>
-  )
-}
-
 export function PolicyPage({ page, locale }: { page: Policy; locale: Locale }) {
   const l = localize(locale)
   return (
     <main className="policy-page">
       <header className="pricing-nav">
-        <a href={locale === 'zh-CN' ? '/' : '/' + locale + '/'} className="brand">
+        <a href={homePath(locale)} className="brand">
           <BrandMark />
           <strong>MarkGleam</strong>
         </a>
@@ -36,7 +23,10 @@ export function PolicyPage({ page, locale }: { page: Policy; locale: Locale }) {
           <a href={pricingPath(locale)}>PRO</a>
           <LanguageSelect
             locale={locale}
-            onChange={(next) => window.location.assign(pagePath(page, next))}
+            onChange={(next) => {
+              rememberLocale(next)
+              window.location.assign(pagePath(page, next))
+            }}
           />
         </div>
       </header>

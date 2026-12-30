@@ -1,13 +1,10 @@
 import product from '../../saas/src/product.json'
 import { resolveToolPage } from '../data/toolPages'
 import type { Locale } from '../types'
+import { homePath, pricingPath } from './product'
 
-const { lifetime, externalApp } = product
-const languageIndex = (locale: Locale) => (locale === 'zh-CN' ? 0 : locale === 'ja' ? 2 : 1)
-export const pagePath = (page: { path: string; enPath: string; jaPath: string }, locale: Locale) =>
-  [page.path, page.enPath, page.jaPath][languageIndex(locale)]
-export const homePath = (locale: Locale) => externalApp.home[languageIndex(locale)]
-export const pricingPath = (locale: Locale) => externalApp.pricing[languageIndex(locale)]
+export { homePath, pagePath, pricingPath } from './product'
+const { lifetime } = product
 export function pricingLocaleFor(pathname: string): Locale | undefined {
   const path = pathname.replace(/\/+$/, '') + '/'
   return (['zh-CN', 'en', 'ja'] as const).find((locale) => pricingPath(locale) === path)

@@ -1,50 +1,60 @@
 import { useEffect, useMemo } from 'react'
 import { ArrowLeft, Check, Sun, Moon } from 'lucide-react'
 import { PoweredBy } from '../../saas/src/ui/PoweredBy'
-import { homePath, pagePath, offer, readReturnPath, saveReturnPath } from '../config/pricing'
+import { homePath, pagePath, offer, pricingPath, readReturnPath, saveReturnPath } from '../config/pricing'
 import { PRODUCT } from '../config/product'
 import policy from '../data/policies.json'
 import pricing from '../data/pricing.json'
 import { trackEvent } from '../lib/analytics'
 import { localize } from '../lib/copy'
-import { useAppStore } from '../store'
+import { deferPreviewChange, rememberAppearance, rememberLocale } from '../lib/preferences'
+import { useHydrated } from '../lib/useHydrated'
 import type { Locale } from '../types'
-import { useAccount } from './AccountProvider'
+import { AccountProvider, useAccount } from './AccountProvider'
 import { AccountMenu } from './AccountMenu'
 import { BrandMark } from './BrandMark'
 import { CreatorShowcase } from './CreatorShowcase'
 import { LanguageSelect } from './LanguageSelect'
 import { Payment } from './Payment'
-import { PolicyLinks } from './PolicyPage'
+import { PolicyLinks } from './PolicyLinks'
 
 const refunds = policy.pages.find((page) => page.id === 'refund')!
 
-export function PricingPage({
-  locale,
-  onLocaleChange,
-}: {
+type PricingProps = {
   locale: Locale
-  onLocaleChange: (locale: Locale) => void
-}) {
+  initialPrice?: number
+  initialPaused?: boolean
+}
+
+export function PricingPage(props: PricingProps) {
+  return (
+    <AccountProvider onPreviewChange={deferPreviewChange}>
+      <PricingContent {...props} />
+    </AccountProvider>
+  )
+}
+
+function PricingContent({ locale, initialPrice, initialPaused }: PricingProps) {
   const l = useMemo(() => localize(locale), [locale])
-  const persistLocale = useAppStore((s) => s.setLocale)
-  useEffect(() => {
-    persistLocale(locale)
-  }, [persistLocale, locale])
-  useEffect(() => {
-    saveReturnPath(window.location.search)
-  }, [])
+  const ready = useHydrated()
   const home = homePath(locale)
   const { access, loading, failed } = useAccount()
-  const plan = access?.plan
+  // Worker 提供的是匿名目录价格。建单和权益只使用账号接口返回的快照。
+  const amount = loading ? initialPrice : access?.plan?.price
+  const paused = loading ? initialPaused : access?.salesPaused
   const notice = access?.site?.notice
-  const { currency, price, regular } = offer(plan?.price)
-  const appearance = useAppStore((s) => s.appearance)
-  const setAppearance = useAppStore((s) => s.setAppearance)
-  const dark = appearance === 'dark'
+  const { currency, price, regular } = offer(amount)
   useEffect(() => {
+    document.title = pricing.title[locale]
+    document.querySelector('meta[name="description"]')?.setAttribute('content', pricing.description[locale])
+    document.querySelector('link[rel="canonical"]')?.setAttribute('href', PRODUCT.origin + pricingPath(locale))
+    saveReturnPath(window.location.search)
     trackEvent('pricing_view', { locale })
   }, [locale])
+  const onLocaleChange = (next: Locale) => {
+    rememberLocale(next)
+    window.location.assign(pricingPath(next))
+  }
   const free = [
     l(
       '不限次数，最高 3× 高清导出',
@@ -74,13 +84,14 @@ export function PricingPage({
         <div>
           <LanguageSelect locale={locale} onChange={onLocaleChange} />
           <button
-            className="icon-button"
+            className="icon-button appearance-toggle"
+            disabled={!ready}
             aria-label={l('切换外观', 'Toggle appearance', '外観を切り替え')}
-            onClick={() => setAppearance(dark ? 'light' : 'dark')}
+            onClick={() => rememberAppearance(document.documentElement.dataset.appearance === 'dark' ? 'light' : 'dark')}
           >
-            {dark ? <Sun size={17} /> : <Moon size={17} />}
+            <Sun size={17} /><Moon size={17} />
           </button>
-          <AccountMenu />
+          <AccountMenu locale={locale} />
         </div>
       </header>
       <section className="pricing-hero">
@@ -95,19 +106,20 @@ export function PricingPage({
               {pro
                 ? l('PRO 永久版', 'PRO Lifetime', 'PRO 買い切り版')
                 : l('免费版', 'Free', '無料版')}
-              {pro && plan && regular && (
-                <small>{l('首发早鸟价', 'Launch offer', '発売記念価格')}</small>
+              {pro && amount !== undefined && regular && (
+                <small data-discount="">{l('首发早鸟价', 'Launch offer', '発売記念価格')}</small>
               )}
             </h2>
             <div className="pricing-price">
-              {pro && !plan ? (
+              {pro && amount === undefined ? (
                 <strong>
                   {loading || failed ? '—' : l('暂未开放', 'Unavailable', '販売休止中')}
                 </strong>
               ) : (
                 <>
-                  <strong>{pro ? price : '0'}</strong> {currency}{' '}
-                  {pro && regular && <del>{regular}</del>}
+                  <strong data-current-price={pro ? amount : undefined}>{pro ? price : '0'}</strong>
+                  <span>{currency}</span>
+                  {pro && regular && <del data-discount="">{regular}</del>}
                 </>
               )}
             </div>
@@ -121,7 +133,7 @@ export function PricingPage({
             </ul>
             {pro ? (
               <>
-                <Payment locale={locale} />
+                <Payment locale={locale} initialPaused={initialPaused} />
                 <small className="merchant-note">
                   {l(
                     '由 Creem 收款。税费和实际支付币种以结账页为准。',
@@ -138,7 +150,7 @@ export function PricingPage({
                 </a>
               </>
             ) : (
-              <a className="asset-button" href={readReturnPath(locale)}>
+              <a className="asset-button" href={ready ? readReturnPath(locale) : home}>
                 <ArrowLeft size={16} />
                 {l('返回编辑器', 'Back to editor', 'エディターに戻る')}
               </a>
@@ -150,6 +162,12 @@ export function PricingPage({
       <section className="pricing-faq">
         <h2>{l('换设备后如何使用？', 'Switching devices?', '別の端末で使うには？')}</h2>
         <p>{pricing.limitations[locale]}</p>
+        {amount !== undefined && !paused && (
+          <details id="static-steps">
+            <summary>{l('如何购买 PRO？', 'How do I buy PRO?', 'PRO を購入するには？')}</summary>
+            <ol>{pricing.steps[locale].map(step => <li key={step}>{step}</li>)}</ol>
+          </details>
+        )}
         <details>
           <summary>
             {l('永久版包含哪些功能？', 'What does lifetime access cover?', '買い切り版の対象は？')}

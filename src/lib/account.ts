@@ -67,6 +67,7 @@ export type SignInIssue =
   | 'session'
 
 export function socialReturn(): SignInIssue | undefined {
+  if (typeof location === 'undefined') return
   const reason = new URLSearchParams(location.search).get('authError')
   if (reason === 'invitation_required' || reason === 'email_unverified' || reason === 'cancelled')
     return reason

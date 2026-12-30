@@ -10,13 +10,15 @@ const readChoices = (signal?: AbortSignal) =>
 
 export function PrivacyPreferences({ locale }: { locale: Locale }) {
   const l = localize(locale)
-  const [choices, setChoices] = useState<Choices>()
+  const [choices, setChoices] = useState<Choices>({ measure: false, referral: false, explicit: false })
   const [optional, setOptional] = useState(analyticsAllowed)
   const [status, setStatus] = useState<
     'loading' | 'failed' | 'ready' | 'saving' | 'saved' | 'error'
   >('loading')
   const [attempt, setAttempt] = useState(0)
-  const gpc = privacySignal()
+  const loading = status === 'loading'
+  const busy = loading || status === 'saving'
+  const gpc = !loading && privacySignal()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -33,7 +35,7 @@ export function PrivacyPreferences({ locale }: { locale: Locale }) {
   }, [attempt])
 
   const save = async () => {
-    if (!choices || status === 'saving') return
+    if (busy || status === 'failed') return
     setStatus('saving')
     try {
       // 先撤回可选服务，避免网络异常时继续按原选择发送事件。
@@ -65,9 +67,7 @@ export function PrivacyPreferences({ locale }: { locale: Locale }) {
       <h2 id="privacy-heading">
         {l('此浏览器的隐私设置', 'Privacy in this browser', 'このブラウザのプライバシー設定')}
       </h2>
-      {status === 'loading' ? (
-        <p role="status">{l('正在读取设置…', 'Loading settings…', '設定を読み込み中…')}</p>
-      ) : status === 'failed' ? (
+      {status === 'failed' ? (
         <button
           className="asset-button"
           type="button"
@@ -79,89 +79,90 @@ export function PrivacyPreferences({ locale }: { locale: Locale }) {
           {l('读取失败，重试', 'Unable to load settings. Retry', '読み込み失敗。再試行')}
         </button>
       ) : (
-        choices && (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              void save()
-            }}
-          >
-            <label>
-              <input
-                type="checkbox"
-                disabled={gpc || status === 'saving'}
-                checked={!gpc && choices.measure}
-                onChange={(event) => {
-                  setChoices({ ...choices, measure: event.target.checked })
-                  setStatus('ready')
-                }}
-              />
-              {l(
-                '允许本站统计访问来源',
-                'Allow site visits and traffic sources to be counted',
-                'サイト内でのアクセス元の集計を許可する',
-              )}
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                disabled={status === 'saving'}
-                checked={choices.referral}
-                onChange={(event) => {
-                  setChoices({ ...choices, referral: event.target.checked })
-                  setStatus('ready')
-                }}
-              />
-              {l(
-                '记住邀请来源，用于发放邀请奖励',
-                'Remember referrals for invitation rewards',
-                '紹介特典のために紹介元を記録する',
-              )}
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                disabled={gpc || status === 'saving'}
-                checked={!gpc && optional}
-                onChange={(event) => {
-                  setOptional(event.target.checked)
-                  setStatus('ready')
-                }}
-              />
-              {l(
-                '允许 Google Analytics 和百度统计',
-                'Allow Google Analytics and Baidu Analytics',
-                'Google Analytics と百度統計を許可する',
-              )}
-            </label>
-            {gpc && (
-              <small>
-                {l(
-                  '浏览器已发出隐私保护信号，访问统计已关闭。',
-                  'Your browser’s privacy signal has disabled analytics.',
-                  'ブラウザのプライバシー設定に従いアクセス解析を無効にしています。',
-                )}
-              </small>
+        <form
+          aria-busy={loading}
+          onSubmit={(event) => {
+            event.preventDefault()
+            void save()
+          }}
+        >
+          <label>
+            <input
+              type="checkbox"
+              disabled={gpc || busy}
+              checked={!gpc && choices.measure}
+              onChange={(event) => {
+                setChoices({ ...choices, measure: event.target.checked })
+                setStatus('ready')
+              }}
+            />
+            {l(
+              '允许本站统计访问来源',
+              'Allow site visits and traffic sources to be counted',
+              'サイト内でのアクセス元の集計を許可する',
             )}
-            <button className="asset-button" disabled={status === 'saving'}>
-              {status === 'saving'
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={choices.referral}
+              onChange={(event) => {
+                setChoices({ ...choices, referral: event.target.checked })
+                setStatus('ready')
+              }}
+            />
+            {l(
+              '记住邀请来源，用于发放邀请奖励',
+              'Remember referrals for invitation rewards',
+              '紹介特典のために紹介元を記録する',
+            )}
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              disabled={gpc || busy}
+              checked={!loading && !gpc && optional}
+              onChange={(event) => {
+                setOptional(event.target.checked)
+                setStatus('ready')
+              }}
+            />
+            {l(
+              '允许 Google Analytics 和百度统计',
+              'Allow Google Analytics and Baidu Analytics',
+              'Google Analytics と百度統計を許可する',
+            )}
+          </label>
+          {gpc && (
+            <small>
+              {l(
+                '浏览器已发出隐私保护信号，访问统计已关闭。',
+                'Your browser’s privacy signal has disabled analytics.',
+                'ブラウザのプライバシー設定に従いアクセス解析を無効にしています。',
+              )}
+            </small>
+          )}
+          <button className="asset-button" disabled={busy}>
+            {loading
+              ? l('正在读取设置…', 'Loading settings…', '設定を読み込み中…')
+              : status === 'saving'
                 ? l('正在保存…', 'Saving…', '保存中…')
                 : l('保存选择', 'Save choices', '設定を保存')}
-            </button>
-            {status === 'saved' && (
-              <small role="status">{l('已保存', 'Saved', '保存しました')}</small>
-            )}
-            {status === 'error' && (
-              <small role="alert">
-                {l(
-                  '保存失败，请检查网络和浏览器存储权限后重试。',
-                  'Could not save. Check your connection and browser storage settings, then retry.',
-                  '通信とブラウザの保存設定を確認してから再度お試しください。',
-                )}
-              </small>
-            )}
-          </form>
-        )
+          </button>
+          {status === 'saved' && (
+            <small role="status">{l('已保存', 'Saved', '保存しました')}</small>
+          )}
+          {status === 'error' && (
+            <small role="alert">
+              {l(
+                '保存失败，请检查网络和浏览器存储权限后重试。',
+                'Could not save. Check your connection and browser storage settings, then retry.',
+                '通信とブラウザの保存設定を確認してから再度お試しください。',
+              )}
+            </small>
+          )}
+        </form>
       )}
     </section>
   )

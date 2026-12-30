@@ -5,6 +5,7 @@ import { createToolDrafts } from './data/toolSamples'
 import { getTheme, isCreatorTheme } from './data/themes'
 import { suggestFilename } from './lib/filename'
 import { detectSystemLocale } from './lib/locale'
+import { rememberAppearance, rememberLocale } from './lib/preferences'
 import {
   getToolInputKind,
   switchToolInput,
@@ -492,15 +493,13 @@ export const useAppStore = create<AppStore>()(
           }
         }),
       setCodeLanguage: (codeLanguage) => set({ codeLanguage }),
-      setLocale: (locale) => set({ locale, localePreference: locale }),
+      setLocale: (locale) => {
+        rememberLocale(locale)
+        set({ locale, localePreference: locale })
+      },
       syncLocale: (locale) => set({ locale }),
       setAppearance: (appearance) => {
-        // 账户页只读取独立的界面偏好，无需接触保存文稿的编辑器状态。
-        try {
-          localStorage.setItem('markgleam-appearance', appearance)
-        } catch {
-          // 无法持久化时仍可在当前页面切换。
-        }
+        rememberAppearance(appearance)
         set({ appearance })
       },
       setThemeId: (themeId) =>
@@ -752,8 +751,11 @@ export const useAppStore = create<AppStore>()(
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<PersistedAppState>
         let appearance: string | null = null
+        let localePreference = saved.localePreference ?? null
         try {
           appearance = localStorage.getItem('markgleam-appearance')
+          const chosen = localStorage.getItem('markgleam-locale')
+          if (chosen === 'en' || chosen === 'ja' || chosen === 'zh-CN') localePreference = chosen
         } catch {
           // 浏览器禁止访问本地存储时沿用已加载的偏好。
         }
@@ -762,7 +764,8 @@ export const useAppStore = create<AppStore>()(
           ...saved,
           appearance: appearance === 'dark' || appearance === 'light'
             ? appearance : saved.appearance ?? current.appearance,
-          locale: saved.localePreference ?? current.locale,
+          localePreference,
+          locale: localePreference ?? current.locale,
           drafts: { ...current.drafts, ...saved.drafts },
           canvas: { ...current.canvas, ...saved.canvas },
           signature: { ...current.signature, ...saved.signature },

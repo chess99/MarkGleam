@@ -9,6 +9,7 @@ export default defineConfig({
     target: 'es2022',
     assetsDir: 'editor-assets',
     sourcemap: false,
+    manifest: true,
   },
   test: {
     environment: 'jsdom',

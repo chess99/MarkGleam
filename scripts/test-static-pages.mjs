@@ -91,7 +91,7 @@ for (const page of manifest) {
       .map((candidate) => localizedPath(page, candidate))
     const language = localeConfig[locale].language
     const canonical = absoluteUrl(path)
-    const html = await readFile(outputFile(path), 'utf8')
+    const html = (await readFile(outputFile(path), 'utf8')).replaceAll('&#x27;', '&#39;')
     const expectedTitle = page.title[locale]
     const expectedDescription = page.description[locale]
     const expectedH1 = page.h1[locale]
@@ -134,12 +134,15 @@ for (const page of manifest) {
     }
     assert.ok(!/noindex/i.test(html), `${path}: indexable page unexpectedly contains noindex`)
 
-    const h1 = matchOne(html, /<h1>([\s\S]*?)<\/h1>/g, 'H1', path)
+    const h1 = matchOne(html, /<h1(?: id="tool-page-title")?>([\s\S]*?)<\/h1>/g, 'H1', path)
     assert.equal(h1[1], escapeHtml(expectedH1), `${path}: wrong H1`)
     assert.ok(html.includes(escapeHtml(page.intro[locale])), `${path}: intro absent from raw HTML`)
     assert.ok(html.includes(escapeHtml(page.limitations[locale])), `${path}: limitation absent from raw HTML`)
-    const source = page.id === 'pricing' ? html.replace(/<span data-current-price>([^<]+)<\/span>/,'$1') : html
-    assert.ok(source.includes(escapeHtml(page.sample[locale])), `${path}: sample absent from raw HTML`)
+    if (page.id !== 'pricing') {
+      assert.ok(html.includes(escapeHtml(page.sample[locale])), `${path}: sample absent from raw HTML`)
+      assert.match(html, /class="app-shell workspace-shell"/, path)
+      assert.ok(html.includes('class="tool-guide"') && html.includes('<noscript>'), path)
+    }
     assert.ok(html.includes('href="/favicon.svg"'), `${path}: favicon must be root absolute`)
     assert.ok(
       !/\b(?:src|href)="\.\.?\//.test(html),
@@ -171,7 +174,14 @@ for (const page of manifest) {
     if (page.id === 'pricing') {
       assert.deepEqual(app.offers.map((offer) => offer.price), [String(priceFor().amount/100)], `${path}: pricing offers mismatch`)
       assert.equal(app.offers[0].priceCurrency, 'USD')
-      assert.ok(html.includes('<span data-current-price> · USD '), path)
+      const { amount, standard } = priceFor()
+      const price = (amount / 100).toFixed(amount % 100 === 0 ? 0 : 2)
+      assert.ok(html.includes(`<strong data-current-price="${amount}">$${price}</strong><span>USD</span>`), path)
+      assert.equal(html.includes('<del data-discount="">'), standard > amount, path)
+      assert.ok(html.includes('<p data-sales-paused="" hidden="">'), path)
+      assert.equal((html.match(/<article class="pricing-card/g) ?? []).length, 2, path)
+      assert.ok(html.includes('data-prerendered') && !html.includes('class="tool-guide"'), path)
+      assert.ok(!html.includes('/editor-assets/editor-'), path)
     }
 
     const localReferences = [
@@ -190,9 +200,14 @@ for (const page of manifest) {
 for (const page of policy.pages) {
   for (const locale of locales) {
     const path = localizedPath(page, locale)
-    const html = await readFile(outputFile(path), 'utf8')
+    const html = (await readFile(outputFile(path), 'utf8')).replaceAll('&#x27;', '&#39;')
     assert.ok(html.includes(`<link rel="canonical" href="${absoluteUrl(path)}"`))
     assert.ok(html.includes(`<h1>${escapeHtml(page.title[locale])}</h1>`))
+    assert.ok(html.includes('data-prerendered') && html.includes('class="pricing-nav"'), path)
+    assert.ok(!html.includes('/editor-assets/editor-'), path)
+    for (const language of locales) {
+      assert.ok(html.includes(`hreflang="${language}" href="${absoluteUrl(localizedPath(page, language))}"`))
+    }
     for (const [heading, body] of page.sections[locale]) {
       assert.ok(html.includes(escapeHtml(heading)) && html.includes(escapeHtml(body)))
     }
