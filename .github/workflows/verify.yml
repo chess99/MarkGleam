@@ -71,6 +71,7 @@ jobs:
       - name: Build for the selected D1 binding
         env:
           MARKGLEAM_D1_ID: ${{ vars.MARKGLEAM_D1_ID }}
+          MARKGLEAM_PRESET_BUCKET: ${{ vars.MARKGLEAM_PRESET_BUCKET }}
         run: |
           test -n "$MARKGLEAM_D1_ID"
           npm run build

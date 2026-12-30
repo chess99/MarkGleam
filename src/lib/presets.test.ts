@@ -44,3 +44,14 @@ it('keeps hidden backgrounds and inactive personal details out of shared files',
   expect(preset.signature.name).toBe('Studio')
   expect(JSON.stringify(preset)).not.toMatch(/private|hidden-image/)
 })
+
+it('saves a narrow canvas with enough room for its text and strips private PDF fields', async () => {
+  const preset = await capturePreset('Narrow', {
+    ...defaultDocumentState,
+    canvas: { ...defaultDocumentState.canvas, width: 320, paddingX: 160 },
+    export: { ...defaultDocumentState.export, pdfCover: true, pdfCoverTitle: 'private', pdfHeader: 'private' },
+  })
+  expect(preset.canvas.paddingX).toBe(80)
+  expect(preset.export.pdfCover).toBe(true)
+  expect(JSON.stringify(preset)).not.toContain('private')
+})

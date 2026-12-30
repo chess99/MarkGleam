@@ -10,8 +10,9 @@ import {
   Printer,
   X,
 } from 'lucide-react'
-import { offer, pricingUrlWithReturn } from '../config/pricing'
+import { offer, pricingUrlWithReturn, isBatchEditor } from '../config/pricing'
 import { t } from '../i18n'
+import pricing from '../data/pricing.json'
 import { trackEvent } from '../lib/analytics'
 import { localize } from '../lib/copy'
 import {
@@ -98,7 +99,7 @@ export function ExportDialog({
     !pro && !proPreviewSuppressed
       ? getConfiguredProFeatures(
           { themeId, canvas, signature, export: config },
-          { format: config.format },
+          { format: config.format, preservePrintBackground },
         )
       : []
   const blockedByPro = activeProFeatures.length > 0
@@ -149,6 +150,7 @@ export function ExportDialog({
   ])
   const done = completedFingerprint === exportFingerprint
   const plan = access?.plan
+  const paused = access && (access.salesPaused || !plan)
   const { currency, price } = offer(plan?.price)
 
   useEffect(() => {
@@ -543,7 +545,7 @@ export function ExportDialog({
             </>
           )}
 
-          <div className="export-summary">
+          <div className="export-summary" hidden={blockedByPro && !exporting}>
             <span>
               {t(locale, cleanExportEnabled ? 'exportHintClean' : 'exportHint')}
             </span>
@@ -571,26 +573,19 @@ export function ExportDialog({
               </div>
             )}
           </div>
-          <p
-            className={`export-signature-notice ${
-              cleanExportEnabled ? 'is-clean' : ''
-            }`}
-          >
-            {t(
-              locale,
-              cleanExportEnabled
-                ? 'exportNoSignatureNotice'
-                : 'exportSignatureNotice',
-            )}
-          </p>
+          {!blockedByPro && (
+            <p className={`export-signature-notice ${cleanExportEnabled ? 'is-clean' : ''}`}>
+              {t(locale, cleanExportEnabled ? 'exportNoSignatureNotice' : 'exportSignatureNotice')}
+            </p>
+          )}
 
           {blockedByPro && !exporting ? (
             <div className="pro-export-gate" role="region" aria-label="MarkGleam PRO">
               <p>
-                {l(
-                  '当前作品包含以下 PRO 效果，开通永久版后可直接导出（已调好的设置会保留）：',
-                  'This visual uses PRO features. Upgrade once to export it as designed (your draft is kept):',
-                  '現在の作品には以下の PRO 機能が含まれています（編集内容は保持されます）：',
+                {paused ? pricing.salesPaused[locale] : l(
+                  '导出这些效果需要 PRO。免费导出会保留你的设置。',
+                  'These effects require PRO to export. Free export keeps your settings.',
+                  '以下の効果の書き出しには PRO が必要です。無料で書き出しても設定は残ります。',
                 )}
               </p>
               <div className="pro-feature-chips">
@@ -598,9 +593,11 @@ export function ExportDialog({
                   <span key={id}>{getProFeatureLabel(id, locale)}</span>
                 ))}
               </div>
-              <a
+              {!paused && <a
                 className="primary-button"
                 href={pricingUrlWithReturn(locale, window.location.pathname)}
+                target={isBatchEditor(location.pathname) ? '_blank' : undefined}
+                rel="noopener"
               >
                 {l(
                   '开通 PRO 永久版并导出',
@@ -613,7 +610,7 @@ export function ExportDialog({
                     · {currency} {price}
                   </>
                 )}
-              </a>
+              </a>}
               <button
                 type="button"
                 className="asset-button"

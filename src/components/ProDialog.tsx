@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { offer, pricingUrlWithReturn } from '../config/pricing'
+import { offer, pricingUrlWithReturn, isBatchEditor } from '../config/pricing'
 import pricing from '../data/pricing.json'
 import { t } from '../i18n'
 import { localize } from '../lib/copy'
@@ -25,6 +25,7 @@ export function ProDialog({
   const l = localize(locale)
   const { access } = useAccount()
   const plan = access?.plan
+  const paused = access && (access.salesPaused || !plan)
   const { currency, price } = offer(plan?.price)
   const upgradeHref = pricingUrlWithReturn(
     locale,
@@ -36,7 +37,7 @@ export function ProDialog({
         {preview && (
           <>
             <p>
-              {l(
+              {paused ? pricing.salesPaused[locale] : l(
                 '当前画布正在预览 PRO 样式。可开通后导出，或暂隐 PRO 效果免费导出（已调好的设置会保留）。',
                 'You’re previewing PRO styles. Upgrade once to export them, or hide PRO effects to export free while keeping your draft.',
                 'PRO スタイルのプレビュー中です。購入して書き出すか、PRO 効果を隠して無料で書き出せます（編集内容は保持されます）。',
@@ -59,7 +60,12 @@ export function ProDialog({
             </li>
           ))}
         </ul>
-        <a className="primary-button" href={upgradeHref}>
+        {!paused && <a
+          className="primary-button"
+          href={upgradeHref}
+          target={isBatchEditor(location.pathname) ? '_blank' : undefined}
+          rel="noopener"
+        >
           {l('查看永久版', 'Explore lifetime access', '買い切り版を見る')}
           {plan && (
             <>
@@ -67,7 +73,8 @@ export function ProDialog({
               · {currency} {price}
             </>
           )}
-        </a>
+        </a>}
+        {paused && !preview && <p>{pricing.salesPaused[locale]}</p>}
         {preview && (
           <button
             type="button"

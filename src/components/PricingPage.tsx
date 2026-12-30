@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { ArrowLeft, Check, Sun, Moon } from 'lucide-react'
 import { PoweredBy } from '../../saas/src/ui/PoweredBy'
-import { homePath, pagePath, offer, saveReturnPath } from '../config/pricing'
+import { homePath, pagePath, offer, readReturnPath, saveReturnPath } from '../config/pricing'
 import { PRODUCT } from '../config/product'
 import policy from '../data/policies.json'
 import pricing from '../data/pricing.json'
@@ -61,6 +61,7 @@ export function PricingPage({
       'Custom fonts, background images and CSS',
       'フォント、背景画像、CSS のカスタマイズ',
     ),
+    l('本机预设与 JSON 导入导出', 'Local presets and JSON import/export', '端末内プリセット・JSON 入出力'),
     l('支持一键切换无水印或 MarkGleam 署名', 'Free watermark-free export or optional MarkGleam signature', '透かしなし・MarkGleam 署名を無料で切替'),
   ]
   return (
@@ -137,7 +138,7 @@ export function PricingPage({
                 </a>
               </>
             ) : (
-              <a className="asset-button" href={home}>
+              <a className="asset-button" href={readReturnPath(locale)}>
                 <ArrowLeft size={16} />
                 {l('返回编辑器', 'Back to editor', 'エディターに戻る')}
               </a>
@@ -171,9 +172,9 @@ export function PricingPage({
           </summary>
           <p>
             {l(
-              '请先用购买账号登录，刷新付款状态。仍未开通时，请将账号菜单里的订单号发到',
-              'Sign in with the purchase account and refresh the payment status. If you still need help, send the order ID from the account menu to',
-              '購入したアカウントでログインし、支払い状況を更新してください。解決しない場合は注文番号を添えてご連絡ください。',
+              '请用购买账号登录并刷新付款状态。如仍未开通，请将「订单记录」中的订单号发到',
+              'Sign in with the purchase account and refresh the payment status. If you still need help, send the order ID from your order history to',
+              '購入したアカウントでログインし、支払い状況を更新してください。解決しない場合は注文履歴の注文番号を添えてご連絡ください。',
             )}{' '}
             <a href={'mailto:' + PRODUCT.supportEmail}>{PRODUCT.supportEmail}</a>
           </p>

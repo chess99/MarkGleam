@@ -1,6 +1,6 @@
 import { Check, RefreshCw } from 'lucide-react'
 import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { clearReturnPath, readReturnPath } from '../config/pricing'
+import { clearReturnPath, isBatchEditor, readReturnPath } from '../config/pricing'
 import pricing from '../data/pricing.json'
 import { formatMembershipDate, RequestError } from '../lib/account'
 import {
@@ -97,6 +97,13 @@ export function Payment({ locale }: { locale: Locale }) {
           <Check size={16} />
           {l('已开通 PRO 永久版', 'PRO Lifetime is active', 'PRO 買い切り版を利用中')}
         </strong>
+        {isBatchEditor(readReturnPath(locale)) && (
+          <p>{l(
+            '请返回原来的批量编辑标签页继续导出。已选文件保留在那个标签页中。',
+            'Return to the original batch editor tab to export your selected files.',
+            '選択したファイルは元の一括編集タブにあります。そのタブに戻って書き出してください。',
+          )}</p>
+        )}
         <a
           className="primary-button"
           href={readReturnPath(locale)}

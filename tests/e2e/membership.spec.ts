@@ -22,6 +22,7 @@ async function mock(page: Page, plan: 'guest' | 'free' | 'pro' = 'guest') {
     return route.fulfill({
       json: {
         pro: plan === 'pro',
+        ownerId: user.id,
         hasImageStorage: true,
         limits: { maxPresets: 20, maxAssets: 20, maxTotalBytes: 15 * 1024 * 1024, maxBgBytes: 1_572_864, maxAvatarBytes: 262_144 },
         usage: { presets: cloudPresets.length, assets: 0, bytes: 0 },
@@ -280,6 +281,8 @@ test('free PRO previews persist, export falls back cleanly, and checkout return 
 
   await page.locator('.top-export').click()
   await expect(page.locator('.pro-export-gate')).toBeVisible()
+  await expect(page.locator('.pro-export-gate .primary-button')).toBeInViewport()
+  await expect(page.locator('.pro-export-gate .asset-button')).toBeInViewport()
   await expect(page.locator('.export-now')).toHaveCount(0)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: /Export free style/ }).click()
@@ -294,11 +297,14 @@ test('free PRO previews persist, export falls back cleanly, and checkout return 
 
   // Checkout return preservation from a deep tool route
   await page.goto('/en/markdown-to-pdf/')
+  await page.locator('.inspector-tabs button').nth(1).click()
+  await page.getByRole('spinbutton', { name: 'Width' }).fill('968')
   await page.locator('.inspector-tabs button').first().click()
   await page.getByRole('button', { name: 'Editorial', exact: true }).click()
   await page.locator('.top-export').click()
   await page.getByLabel('Add a cover page').check()
   await page.getByLabel('Cover title').fill('Atlas · Issue 01')
+  await page.getByLabel('Paper', { exact: true }).selectOption('letter')
   const upgradeLink = page.getByRole('link', { name: /Upgrade to PRO & export/ })
   await expect(upgradeLink).toHaveAttribute(
     'href',
@@ -315,6 +321,8 @@ test('free PRO previews persist, export falls back cleanly, and checkout return 
   await page.locator('.top-export').click()
   await expect(page.getByLabel('Add a cover page')).toBeChecked()
   await expect(page.getByLabel('Cover title')).toHaveValue('Atlas · Issue 01')
+  await expect(page.getByTestId('export-surface')).toHaveCSS('width', '968px')
+  await expect(page.getByLabel('Paper', { exact: true })).toHaveValue('letter')
   await expect(page.locator('.export-now')).toBeEnabled()
 })
 
@@ -395,6 +403,7 @@ test('previewing a creator theme offers the original style for batch exports', a
   await page.locator('.inspector-tabs button').first().click()
   await page.getByRole('button', { name: 'Editorial', exact: true }).click()
   await page.getByRole('button', { name: 'Export PNG ZIP' }).click()
+  await expect(page.locator('.pro-details a.primary-button')).toHaveAttribute('target', '_blank')
   const button = page.getByRole('button', { name: /Export free style/ })
   await expect(button).toBeVisible()
   const [zip] = await Promise.all([page.waitForEvent('download'), button.click()])
@@ -463,4 +472,76 @@ test('standalone policy page preserves dark appearance and signing into PRO hide
   await mock(page, 'pro')
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('button', { name: 'Hide PRO preview' })).toHaveCount(0)
+})
+
+test('a free local preset can be previewed without uploading or unlocking PRO export', async ({ page }) => {
+  await mock(page)
+  const posts: string[] = []
+  page.on('request', req => {
+    if (req.method() === 'POST' && req.url().includes('/api/presets')) posts.push(req.url())
+  })
+  await page.goto('/en/')
+  await page.getByRole('button', { name: 'Editorial', exact: true }).click()
+  await page.getByRole('button', { name: 'My presets' }).click()
+  await page.getByLabel('Preset name').fill('My layout')
+  await page.getByRole('button', { name: 'Save locally' }).click()
+  await expect(page.locator('.preset-entry')).toContainText('Local')
+  await page.keyboard.press('Escape')
+  await page.locator('.theme-card').first().click()
+  await page.reload()
+  await page.locator('.quick-presets button', { hasText: 'My layout' }).click()
+  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'editorial')
+  await page.locator('.top-export').click()
+  await expect(page.locator('.pro-export-gate')).toBeVisible()
+  expect(posts).toEqual([])
+})
+
+test('missing image storage cannot silently save a preset without its logo', async ({ page }) => {
+  await mock(page, 'pro')
+  await page.route('**/api/presets', route => route.fulfill({ json: {
+    ownerId: user.id, pro: true, hasImageStorage: false, items: [],
+    usage: { presets: 0, assets: 0, bytes: 0 },
+    limits: { maxPresets: 20, maxAssets: 20, maxTotalBytes: 15 * 1024 * 1024 },
+  }}))
+  await page.goto('/en/')
+  await page.locator('.inspector-tabs button').nth(1).click()
+  await page.locator('.signature-mode button').nth(2).click()
+  await page.getByLabel('Avatar or logo').setInputFiles({
+    name: 'logo.png', mimeType: 'image/png', buffer: await page.locator('.brand-mark').screenshot(),
+  })
+  await expect(page.locator('[data-export-signature] .signature-logo')).toBeVisible()
+  await page.locator('.inspector-tabs button').first().click()
+  await page.getByRole('button', { name: 'My presets' }).click()
+  await page.getByLabel('Preset name').fill('My logo')
+  await expect(page.getByRole('button', { name: 'Save to cloud' })).toBeDisabled()
+  await expect(page.getByRole('alert')).toContainText('Cloud image storage is unavailable')
+  await expect(page.getByRole('button', { name: 'Save locally' })).toBeEnabled()
+})
+
+test('gradient photo export keeps the original image and its alpha mask', async ({ page }) => {
+  await mock(page, 'pro')
+  await page.goto('/en/')
+  await page.locator('.inspector-tabs button').nth(1).click()
+  await page.locator('.inspector-pane > input[accept="image/*"]').setInputFiles({
+    name: 'red.svg', mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#ff0000"/></svg>'),
+  })
+  await page.locator('.bg-mode-grid button').nth(1).click()
+  await page.locator('.top-export').click()
+  const download = page.waitForEvent('download')
+  await page.locator('.export-now').click()
+  const data = await readFile(await (await download).path())
+  const [left, right] = await page.evaluate(async src => {
+    const image = new Image()
+    image.src = src
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = 60
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(image, 0, 0)
+    return [0.05, 0.95].map(x => ctx.getImageData(x * canvas.width, 44, 1, 1).data[1])
+  }, 'data:image/png;base64,' + data.toString('base64'))
+  expect(left).toBeLessThan(10)
+  expect(right).toBeGreaterThan(230)
 })

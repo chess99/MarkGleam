@@ -71,12 +71,19 @@ test('邮箱验证、沙盒买断、账户账单与编辑器跨页共享会话',
   await page.getByRole('checkbox', { name: 'Framed card' }).check()
   await page.locator('.signature-mode button').filter({ hasText: 'Custom' }).click()
   await page.getByLabel('Display name').fill('Cloud Studio')
+  const logo = await page.locator('.brand-mark').screenshot()
+  await page.getByLabel('Avatar or logo').setInputFiles({
+    name: 'logo.png', mimeType: 'image/png', buffer: logo,
+  })
+  const surface = page.getByTestId('export-surface')
+  await expect(surface.locator('.signature-logo')).toBeVisible()
   await page.locator('.inspector-pane > input[accept="image/*"]').setInputFiles({
     name: 'bg.png',
     mimeType: 'image/png',
-    buffer: await page.locator('.brand-mark').screenshot(),
+    buffer: logo,
   })
-  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-md2img-background-asset-id', /.+/)
+  await page.locator('.bg-mode-grid button').nth(2).click()
+  await expect(surface.locator('.surface-photo')).toHaveCSS('mask-image', /data:image/)
   await page.locator('.inspector-tabs button').first().click()
   await page.getByRole('button', { name: 'My presets' }).click()
   await page.getByLabel('Preset name').fill('Cross-device')
@@ -94,11 +101,20 @@ test('邮箱验证、沙盒买断、账户账单与编辑器跨页共享会话',
   })
   await page.reload()
   await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'paper')
+  const assetReads = new Set<string>()
+  page.on('response', response => {
+    if (response.ok() && new URL(response.url()).pathname.startsWith('/api/presets/assets/')) {
+      assetReads.add(response.url())
+    }
+  })
   await page.locator('.quick-presets button', { hasText: 'Cross-device' }).click()
   await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'editorial')
   await expect(page.getByTestId('export-surface')).toHaveAttribute('data-framed', 'true')
   await expect(page.getByTestId('export-surface').locator('[data-export-signature]')).toContainText('Cloud Studio')
   await expect(page.getByTestId('export-surface')).toHaveAttribute('data-md2img-background-asset-id', /^cloud-/)
+  await expect(surface.locator('.signature-logo')).toBeVisible()
+  await expect(surface.locator('.surface-photo')).toHaveCSS('mask-image', /data:image/)
+  expect(assetReads.size).toBe(2)
   await page.locator('.top-export').click()
   await page.locator('[data-format=webp]').click()
   const download = page.waitForEvent('download')

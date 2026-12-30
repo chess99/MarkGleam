@@ -46,6 +46,14 @@ describe('native print workflow', () => {
     expect(surface).not.toHaveClass('md2img-print-surface')
   })
 
+  it('removes all photo and frame layers on plain paper without modifying the draft', () => {
+    const surface = createSurface()
+    surface.innerHTML += '<div class="surface-photo"></div><div class="surface-card-plate"></div><div class="surface-grain-layer"></div>'
+    const host = createPrintHost(surface, defaultExport)
+    expect(host.querySelector('.surface-photo, .surface-card-plate, .surface-grain-layer')).toBeNull()
+    expect(surface.querySelector('.surface-photo')).not.toBeNull()
+  })
+
   it('prints with the requested filename and cleans up after printing', async () => {
     const surface = createSurface()
     const originalTitle = document.title

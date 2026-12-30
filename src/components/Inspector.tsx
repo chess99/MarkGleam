@@ -523,12 +523,12 @@ export function Inspector({
                 <input
                   className="color-input"
                   type="color"
-                  value={canvas.backgroundColor}
+                  value={effective.backgroundColor}
                   disabled={canvas.transparent}
                   onChange={(event) =>
                     updateCanvas({
                       backgroundColor: event.target.value,
-                      gradient: undefined,
+                      ...(effective.allowPro ? { gradient: undefined } : {}),
                     })
                   }
                 />

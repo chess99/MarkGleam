@@ -94,7 +94,7 @@ export const presetSchema = z.object({
     name: z.string().max(48).optional(),
     handle: z.string().max(96).optional(),
     tagline: z.string().max(64).optional(),
-    avatar: image.max(250000).optional(),
+    avatar: image.max(350000).optional(),
     squareLogo: z.boolean().optional(),
   }),
   export: z.object({
@@ -147,23 +147,30 @@ async function embed(id?: string) {
   })
 }
 
-export async function capturePreset(name: string, state: DocumentState) {
+export function presetStyle(name: string, state: DocumentState) {
   const { themeId, canvas, signature } = state
-  const [background, font] = await Promise.all([
-    embed(canvas.transparent ? undefined : canvas.backgroundAssetId),
-    embed(canvas.customFontAssetId),
-  ])
   // 白名单只保留样式，排除正文、文件名、封面文案、任意 CSS 及本机素材 ID。
   const visible = signature.custom && !state.export.removeWatermark
   return presetSchema.parse({
     version: 1,
     name,
     themeId,
-    canvas,
+    canvas: { ...canvas, paddingX: Math.min(canvas.paddingX, Math.floor((canvas.width - 160) / 2)) },
     signature: visible
       ? { ...signature, tagline: signature.style === 'camera' ? signature.tagline : undefined }
       : { style: signature.style, tone: signature.tone },
     export: state.export,
+  })
+}
+
+export async function capturePreset(name: string, state: DocumentState) {
+  const { canvas } = state
+  const [background, font] = await Promise.all([
+    embed(canvas.transparent ? undefined : canvas.backgroundAssetId),
+    embed(canvas.customFontAssetId),
+  ])
+  return presetSchema.parse({
+    ...presetStyle(name, state),
     background,
     font,
   })

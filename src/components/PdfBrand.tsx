@@ -42,7 +42,7 @@ export function PdfBrand() {
       <label>
         {l('页眉样式', 'Header style', 'ヘッダーのスタイル')}
         <select
-          value={config.pdfHeaderStyle ?? 'line'}
+          value={effective.allowPro ? config.pdfHeaderStyle ?? 'line' : 'line'}
           onChange={(e) =>
             update({ pdfHeaderStyle: e.target.value as ExportConfig['pdfHeaderStyle'] })
           }
@@ -55,12 +55,12 @@ export function PdfBrand() {
       <label className="check-row">
         <input
           type="checkbox"
-          checked={!!config.pdfCover}
+          checked={effective.allowPro && !!config.pdfCover}
           onChange={(e) => update({ pdfCover: e.target.checked })}
         />
         {l('添加品牌封面', 'Add a cover page', '表紙を追加')}
       </label>
-      {config.pdfCover && (
+      {effective.allowPro && config.pdfCover && (
         <>
           <div
             className="cover-sample"

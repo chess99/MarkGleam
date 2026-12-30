@@ -5,6 +5,8 @@ import type { Selection } from '../../../platform/db/select.ts'
 import {
   actor,
   audit,
+  bounded,
+  type Bytes,
   digest,
   discardObject,
   fileSession,
@@ -22,6 +24,7 @@ import {
   MAX_ASSETS_PER_USER,
   MAX_AVATAR_BYTES,
   MAX_BG_BYTES,
+  MAX_CONFIG_BYTES,
   MAX_PRESETS_PER_USER,
   MAX_TOTAL_ASSET_BYTES,
   validateCloudPresetConfig,
@@ -66,7 +69,37 @@ function optionalUid(value: unknown, field: string): string | null | undefined {
   return value
 }
 
-export async function presetRoutes({ store, req, path, url, files }: HttpContext): Promise<Response> {
+type Kind = 'background' | 'avatar'
+type Upload = { id: string; kind: Kind; bytes: Bytes; hash: string }
+
+async function saveInput(req: Request) {
+  const images: { kind: Kind; file: Blob }[] = []
+  const type = req.headers.get('content-type') ?? ''
+  if (!type.startsWith('multipart/form-data;')) return { body: await jsonInput(req), images }
+
+  const bytes = await bounded(req, MAX_BG_BYTES + MAX_AVATAR_BYTES + MAX_CONFIG_BYTES + 4096)
+  const form = await new Response(bytes, { headers: { 'content-type': type } })
+    .formData()
+    .catch(() => null)
+  const payload = form?.get('payload')
+  check(form && typeof payload === 'string', '预设内容无效')
+  const body = await jsonInput(
+    new Request(req.url, {
+      method: 'POST',
+      body: payload,
+      headers: { 'content-type': 'application/json' },
+    }),
+  )
+  for (const kind of ['background', 'avatar'] as const) {
+    const file = form.get(kind)
+    if (file === null) continue
+    check(typeof file !== 'string' && form.getAll(kind).length === 1, '素材类型无效')
+    images.push({ kind, file })
+  }
+  return { body, images }
+}
+
+export async function presetRoutes({ store, req, path, files }: HttpContext): Promise<Response> {
   const session = await fileSession(req)
 
   // GET /api/presets
@@ -86,6 +119,7 @@ export async function presetRoutes({ store, req, path, url, files }: HttpContext
         )
         return {
           pro,
+          ownerId: user.id,
           hasImageStorage: Boolean(files.presets),
           limits: {
             maxPresets: MAX_PRESETS_PER_USER,
@@ -136,222 +170,165 @@ export async function presetRoutes({ store, req, path, url, files }: HttpContext
     return imageResponse(files.presets, id, { size: row.size, digest: row.digest })
   }
 
-  // POST /api/presets/assets?kind=background|avatar
-  if (req.method === 'POST' && path === '/api/presets/assets') {
-    const kind = url.searchParams.get('kind')
-    check(kind === 'background' || kind === 'avatar', '素材类型无效', 400)
-    check(files.presets, '云端图片存储未配置', 503)
-
+  // 配置、背景和头像一次提交。数据库只登记已经被预设引用的素材。
+  if (req.method === 'POST' && path === '/api/presets/save') {
     const pre = await readOnly(
       store,
       async (repo) => {
         const { user, selection } = await actor(repo, store, session)
         const space = await selection.space(user.id)
-        const pro = await hasActivePro(selection, user.id, space)
-        check(pro, '需要 PRO 会员才能上传云端预设素材', 403)
+        check(await hasActivePro(selection, user.id, space), '需要 PRO 会员才能保存云端预设', 403)
         return { userId: user.id, space }
       },
       { workspaces: [] },
     )
-    await throttle(store, 'preset-asset:' + pre.userId, 10)
-    await throttle(store, 'preset-asset-day:' + pre.userId, 60, 86_400_000)
+    const { userId, space } = pre
+    await throttle(store, 'preset-write:' + userId, 30)
+    await throttle(store, 'preset-write-day:' + userId, 200, 86_400_000)
 
-    const bytes = await readImage(req)
-    const maxBytes = kind === 'avatar' ? MAX_AVATAR_BYTES : MAX_BG_BYTES
-    check(bytes.length > 0 && bytes.length <= maxBytes, '图片体积超出限制', 413)
-    const hash = await digest(bytes)
-
-    // Fast path deduplication per user/kind/digest
-    const existing = await readOnly(
-      store,
-      async (repo) =>
-        (
-          await repo.rows(
-            sql`SELECT id, size FROM preset_assets WHERE user_id=${pre.userId} AND kind=${kind} AND digest=${hash}`,
-          )
-        )[0],
-      { workspaces: [] },
-    )
-    if (existing) {
-      return Response.json({
-        id: String(existing.id),
-        kind,
-        size: Number(existing.size),
-        deduplicated: true,
-      })
-    }
-
-    const assetId = crypto.randomUUID()
-    await files.presets.put(assetId, bytes)
-    let submitted = false
-    try {
-      const outcome = await access(
-        store,
-        async (repo) => {
-          submitted = false
-          const { user, selection } = await actor(repo, store, session)
-          check(user.id === pre.userId, '登录状态已变化', 403)
-          const space = await selection.space(user.id)
-          const pro = await hasActivePro(selection, user.id, space)
-          check(pro, '需要 PRO 会员才能上传云端预设素材', 403)
-
-          const [dup] = await repo.rows(
-            sql`SELECT id, size FROM preset_assets WHERE user_id=${user.id} AND kind=${kind} AND digest=${hash}`,
-          )
-          if (dup) {
-            submitted = true
-            return { id: String(dup.id), size: Number(dup.size), deduplicated: true }
-          }
-
-          const [stats] = await repo.rows(
-            sql`SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS total FROM preset_assets WHERE user_id=${user.id}`,
-          )
-          check(Number(stats?.count ?? 0) < MAX_ASSETS_PER_USER, '云端素材数量已达上限', 409)
-          check(
-            Number(stats?.total ?? 0) + bytes.length <= MAX_TOTAL_ASSET_BYTES,
-            '云端素材容量已达上限（15 MB）',
-            409,
-          )
-
-          repo.writes.push({
-            query: sql`INSERT INTO preset_assets (id, workspace_id, user_id, kind, size, digest, created_at)
-              VALUES (${assetId}, ${space}, ${user.id}, ${kind}, ${bytes.length}, ${hash}, ${Date.now()})`,
-            expected: 1,
-          })
-          audit(repo, user.id, 'preset.asset', assetId)
-          submitted = true
-          return { id: assetId, size: bytes.length, deduplicated: false }
-        },
-        { workspaces: [] },
-      )
-      if (outcome.deduplicated) await discardObject(files.presets, assetId)
-      return Response.json(
-        { id: outcome.id, kind, size: outcome.size, deduplicated: outcome.deduplicated },
-        { status: outcome.deduplicated ? 200 : 201 },
-      )
-    } catch (error) {
-      if (!submitted || error instanceof BatchConflict) {
-        await discardObject(files.presets, assetId)
-      }
-      throw error
-    }
-  }
-
-  // POST /api/presets/save
-  if (req.method === 'POST' && path === '/api/presets/save') {
-    const body = await jsonInput(req)
+    const { body, images } = await saveInput(req)
+    check(body.ownerId === undefined || body.ownerId === userId, '登录状态已变化', 403)
     const name = validatePresetName(body.name)
     const config = validateCloudPresetConfig(body.config)
     const configJson = JSON.stringify(config)
     const requestedId = optionalUid(body.id, 'id')
-    const requestedBg = optionalUid(body.bgAssetId, 'bgAssetId')
-    const requestedAvatar = optionalUid(body.avatarAssetId, 'avatarAssetId')
+    const id = requestedId ?? crypto.randomUUID()
+    const uploads: Upload[] = []
+    for (const { kind, file } of images) {
+      check(files.presets, '云端图片存储未配置', 503)
+      await throttle(store, 'preset-asset:' + userId, 10)
+      await throttle(store, 'preset-asset-day:' + userId, 60, 86_400_000)
+      const max = kind === 'avatar' ? MAX_AVATAR_BYTES : MAX_BG_BYTES
+      check(file.size > 0 && file.size <= max, '图片体积超出限制', 413)
+      const bytes = await readImage(new Request(req.url, { method: 'POST', body: file }))
+      uploads.push({ id: crypto.randomUUID(), kind, bytes, hash: await digest(bytes) })
+    }
 
-    const userId = await readOnly(
-      store,
-      async (repo) => (await actor(repo, store, session)).user.id,
-      { workspaces: [] },
-    )
-    await throttle(store, 'preset-write:' + userId, 30)
-    await throttle(store, 'preset-write-day:' + userId, 200, 86_400_000)
+    // 配额按本次保存后的唯一素材计算。满额时仍可替换自己的旧图。
+    async function plan(repo: Repo) {
+      const presets =
+        await repo.rows(sql`SELECT id, name, bg_asset_id, avatar_asset_id, created_at, updated_at
+        FROM style_presets WHERE user_id=${userId}`)
+      const current = presets.find((row) => row.id === requestedId)
+      if (requestedId) {
+        check(current, '预设不存在', 404)
+        check(body.updatedAt === Number(current.updated_at), '记录已变化，请重试', 409)
+      } else {
+        check(presets.length < MAX_PRESETS_PER_USER, '云端预设数量已达上限（20 套）', 409)
+      }
+      check(!presets.some((row) => row.id !== id && row.name === name), '预设名称已存在', 409)
 
-    const result = await access(
-      store,
-      async (repo) => {
-        const { user, selection } = await actor(repo, store, session)
-        check(user.id === userId, '登录状态已变化', 403)
-        const space = await selection.space(user.id)
-        const pro = await hasActivePro(selection, user.id, space)
-        check(pro, '需要 PRO 会员才能保存云端预设', 403)
-
-        if (requestedBg) {
-          const [asset] = await repo.rows(
-            sql`SELECT 1 FROM preset_assets WHERE id=${requestedBg} AND user_id=${user.id} AND kind='background'`,
-          )
-          check(asset, '背景图素材不存在或无权使用', 404)
+      const assets = await repo.rows(
+        sql`SELECT id, kind, size, digest FROM preset_assets WHERE user_id=${userId}`,
+      )
+      const additions: Upload[] = []
+      function resolve(kind: Kind, requested: unknown) {
+        const upload = uploads.find((item) => item.kind === kind)
+        if (upload) {
+          const match = assets.find((row) => row.kind === kind && row.digest === upload.hash)
+          if (match) return String(match.id)
+          additions.push(upload)
+          return upload.id
         }
-        if (requestedAvatar) {
-          const [asset] = await repo.rows(
-            sql`SELECT 1 FROM preset_assets WHERE id=${requestedAvatar} AND user_id=${user.id} AND kind='avatar'`,
-          )
-          check(asset, '头像素材不存在或无权使用', 404)
+        const ref = optionalUid(requested, kind)
+        if (!ref) return null
+        check(
+          assets.some((row) => row.id === ref && row.kind === kind),
+          '素材不存在',
+          404,
+        )
+        return ref
+      }
+      const bgAssetId = resolve('background', body.bgAssetId)
+      const avatarAssetId = resolve('avatar', body.avatarAssetId)
+      const used = new Set<unknown>([bgAssetId, avatarAssetId])
+      for (const row of presets) {
+        if (row.id !== id) {
+          used.add(row.bg_asset_id)
+          used.add(row.avatar_asset_id)
         }
+      }
+      const kept = assets.filter((row) => used.has(row.id))
+      const orphans = assets.filter((row) => !used.has(row.id)).map((row) => String(row.id))
+      const bytes =
+        kept.reduce((sum, row) => sum + Number(row.size), 0) +
+        additions.reduce((sum, item) => sum + item.bytes.length, 0)
+      check(kept.length + additions.length <= MAX_ASSETS_PER_USER, '云端素材数量已达上限', 409)
+      check(bytes <= MAX_TOTAL_ASSET_BYTES, '云端素材容量已达上限（15 MB）', 409)
+      return { current, bgAssetId, avatarAssetId, additions, orphans }
+    }
 
-        const now = Date.now()
-        if (requestedId) {
-          const [existing] = await repo.rows(
-            sql`SELECT bg_asset_id, avatar_asset_id, created_at FROM style_presets
-              WHERE id=${requestedId} AND user_id=${user.id}`,
-          )
-          check(existing, '预设不存在', 404)
-          const nextBg = requestedBg === undefined ? (existing.bg_asset_id ? String(existing.bg_asset_id) : null) : requestedBg
-          const nextAvatar =
-            requestedAvatar === undefined
-              ? existing.avatar_asset_id
-                ? String(existing.avatar_asset_id)
-                : null
-              : requestedAvatar
+    const scope = { workspaces: [space], queueKey: 'presets:' + userId }
+    const staged: string[] = []
+    let submitted = false
+    try {
+      if (uploads.length) {
+        const { additions } = await readOnly(store, plan, scope)
+        for (const file of additions) {
+          staged.push(file.id)
+          await files.presets!.put(file.id, file.bytes)
+        }
+      }
+      const result = await access(
+        store,
+        async (repo) => {
+          submitted = false
+          const { user, selection } = await actor(repo, store, session)
+          check(user.id === userId && (await selection.space(user.id)) === space, '登录状态已变化', 403)
+          check(await hasActivePro(selection, userId, space), '需要 PRO 会员才能保存云端预设', 403)
+          const { current, bgAssetId, avatarAssetId, additions, orphans } = await plan(repo)
+          const now = Math.max(Date.now(), Number(current?.updated_at ?? 0) + 1)
+          for (const file of additions) {
+            check(staged.includes(file.id), '记录已变化，请重试', 409)
+            repo.writes.push({
+              query: sql`INSERT INTO preset_assets (id, workspace_id, user_id, kind, size, digest, created_at)
+              VALUES (${file.id}, ${space}, ${userId}, ${file.kind}, ${file.bytes.length}, ${file.hash}, ${now})`,
+              expected: 1,
+            })
+            audit(repo, userId, 'preset.asset', file.id)
+          }
           repo.writes.push({
-            query: sql`UPDATE style_presets
-              SET name=${name}, schema_version=1, config_json=${configJson},
-                  bg_asset_id=${nextBg}, avatar_asset_id=${nextAvatar}, updated_at=${now}
-              WHERE id=${requestedId} AND user_id=${user.id}`,
+            query: current
+              ? sql`UPDATE style_presets SET name=${name}, schema_version=1, config_json=${configJson},
+                  bg_asset_id=${bgAssetId}, avatar_asset_id=${avatarAssetId}, updated_at=${now}
+                WHERE id=${id} AND user_id=${userId} AND updated_at=${Number(current.updated_at)}`
+              : sql`INSERT INTO style_presets (id, workspace_id, user_id, name, schema_version, config_json, bg_asset_id, avatar_asset_id, created_at, updated_at)
+                VALUES (${id}, ${space}, ${userId}, ${name}, 1, ${configJson}, ${bgAssetId}, ${avatarAssetId}, ${now}, ${now})`,
             expected: 1,
           })
-          const replaced = [
-            existing.bg_asset_id && String(existing.bg_asset_id) !== nextBg ? String(existing.bg_asset_id) : null,
-            existing.avatar_asset_id && String(existing.avatar_asset_id) !== nextAvatar ? String(existing.avatar_asset_id) : null,
-          ]
-          const orphans = await orphanCleanup(repo, user.id, requestedId, replaced)
-          audit(repo, user.id, 'preset.save', requestedId)
+          for (const orphan of orphans) {
+            repo.writes.push({
+              query: sql`DELETE FROM preset_assets WHERE id=${orphan} AND user_id=${userId}`,
+              expected: 1,
+            })
+          }
+          audit(repo, userId, 'preset.save', id)
+          submitted = true
           return {
-            created: false,
-            orphans,
+            unused: [...orphans, ...staged.filter((key) => key !== bgAssetId && key !== avatarAssetId)],
             item: {
-              id: requestedId,
+              id,
               name,
               schemaVersion: 1,
               config,
-              bgAssetId: nextBg,
-              avatarAssetId: nextAvatar,
-              createdAt: Number(existing.created_at),
+              bgAssetId,
+              avatarAssetId,
+              createdAt: Number(current?.created_at ?? now),
               updatedAt: now,
             },
           }
-        }
-
-        const [countRow] = await repo.rows(
-          sql`SELECT COUNT(*) AS n FROM style_presets WHERE user_id=${user.id}`,
-        )
-        check(Number(countRow?.n ?? 0) < MAX_PRESETS_PER_USER, '云端预设数量已达上限（20 套）', 409)
-        const id = crypto.randomUUID()
-        const bgAssetId = requestedBg ?? null
-        const avatarAssetId = requestedAvatar ?? null
-        repo.writes.push({
-          query: sql`INSERT INTO style_presets (id, workspace_id, user_id, name, schema_version, config_json, bg_asset_id, avatar_asset_id, created_at, updated_at)
-            VALUES (${id}, ${space}, ${user.id}, ${name}, 1, ${configJson}, ${bgAssetId}, ${avatarAssetId}, ${now}, ${now})`,
-          expected: 1,
-        })
-        audit(repo, user.id, 'preset.save', id)
-        return {
-          created: true,
-          orphans: [] as string[],
-          item: {
-            id,
-            name,
-            schemaVersion: 1,
-            config,
-            bgAssetId,
-            avatarAssetId,
-            createdAt: now,
-            updatedAt: now,
-          },
-        }
-      },
-      { workspaces: [] },
-    )
-    for (const orphan of result.orphans) await discardObject(files.presets, orphan)
-    return Response.json(result.item, { status: result.created ? 201 : 200 })
+        },
+        scope,
+      )
+      for (const key of result.unused) await discardObject(files.presets, key)
+      return Response.json(result.item, { status: requestedId ? 200 : 201 })
+    } catch (error) {
+      // 连接中断且无法确定数据库是否提交时，保留可能已被引用的对象。
+      if (!submitted || error instanceof BatchConflict) {
+        for (const key of staged) await discardObject(files.presets, key)
+      }
+      throw error
+    }
   }
 
   // POST /api/presets/delete
@@ -360,12 +337,11 @@ export async function presetRoutes({ store, req, path, url, files }: HttpContext
     check(typeof body.id === 'string' && uid.test(body.id), '预设不存在', 404)
     const presetId = body.id
 
-    const userId = await readOnly(
-      store,
-      async (repo) => (await actor(repo, store, session)).user.id,
-      { workspaces: [] },
-    )
+    const userId = await readOnly(store, async (repo) => (await actor(repo, store, session)).user.id, {
+      workspaces: [],
+    })
     await throttle(store, 'preset-write:' + userId, 30)
+    await throttle(store, 'preset-write-day:' + userId, 200, 86_400_000)
 
     const orphans = await access(
       store,
@@ -373,11 +349,12 @@ export async function presetRoutes({ store, req, path, url, files }: HttpContext
         const { user } = await actor(repo, store, session)
         check(user.id === userId, '登录状态已变化', 403)
         const [existing] = await repo.rows(
-          sql`SELECT bg_asset_id, avatar_asset_id FROM style_presets WHERE id=${presetId} AND user_id=${user.id}`,
+          sql`SELECT bg_asset_id, avatar_asset_id, updated_at FROM style_presets WHERE id=${presetId} AND user_id=${user.id}`,
         )
         check(existing, '预设不存在', 404)
+        check(body.updatedAt === Number(existing.updated_at), '记录已变化，请重试', 409)
         repo.writes.push({
-          query: sql`DELETE FROM style_presets WHERE id=${presetId} AND user_id=${user.id}`,
+          query: sql`DELETE FROM style_presets WHERE id=${presetId} AND user_id=${user.id} AND updated_at=${Number(existing.updated_at)}`,
           expected: 1,
         })
         const removed = await orphanCleanup(repo, user.id, presetId, [

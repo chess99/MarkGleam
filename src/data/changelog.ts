@@ -9,6 +9,28 @@ interface ChangelogEntry {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: '2026-12-30',
+    version: '2026.12.30',
+    title: { 'zh-CN': '免费无水印导出与云端预设', en: 'Free watermark-free exports and cloud presets', ja: '透かしなしの無料書き出しとクラウドプリセット' },
+    items: {
+      'zh-CN': [
+        '免费版可以关闭 MarkGleam 署名，在本机保存预设，或用 JSON 转移样式。',
+        '试用个人署名、装裱和背景图渐隐后，按免费样式导出也会保留设置。',
+        'PRO 可将预设、背景图和头像保存到账号，换设备后继续使用。正文仍留在本机。',
+      ],
+      en: [
+        'Remove the MarkGleam signature, save local presets and transfer styles via JSON for free.',
+        'Try a custom signature, frame or photo fade. Exporting the free version keeps your settings.',
+        'With PRO, save presets, backgrounds and logos to your account for use on another device. Documents stay local.',
+      ],
+      ja: [
+        '無料で MarkGleam 署名を非表示にし、端末にプリセットを保存したり、JSON でスタイルを移したりできます。',
+        '独自の署名やカード装丁、背景フェードを試した後、無料で書き出しても設定は残ります。',
+        'PRO ではプリセット、背景、ロゴをアカウントに保存して別の端末で使えます。本文は端末に残ります。',
+      ],
+    },
+  },
+  {
     date: '2026-12-21',
     version: '2026.12.21',
     title: { 'zh-CN': '个人署名、样式预设与 PRO 永久版', en: 'Custom signatures, presets and PRO Lifetime', ja: '独自の署名、プリセットと PRO 買い切り版' },

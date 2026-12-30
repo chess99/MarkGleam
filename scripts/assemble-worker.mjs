@@ -21,6 +21,14 @@ if (dbId) {
   db.database_id = dbId
 }
 db.migrations_dir = '../../migrations'
+const presetBucket = process.env.MARKGLEAM_PRESET_BUCKET
+if (presetBucket) {
+  assert.match(presetBucket, /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)
+  config.r2_buckets = [
+    ...(config.r2_buckets ?? []).filter(bucket => bucket.binding !== 'PRESET_FILES'),
+    { binding: 'PRESET_FILES', bucket_name: presetBucket },
+  ]
+}
 config.assets.html_handling = 'auto-trailing-slash'
 config.assets.run_worker_first = [
   ...product.externalApp.home,

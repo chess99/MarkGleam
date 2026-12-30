@@ -71,9 +71,8 @@ export const waitForRenderReady = async (surface: HTMLElement) => {
   const timeoutAt = Date.now() + 8000
 
   while (
-    surface.querySelector(
-      '[data-mermaid-state="loading"], [data-render-state="loading"]',
-    ) &&
+    (surface.dataset.backgroundState === 'loading' ||
+      surface.querySelector('[data-mermaid-state="loading"], [data-render-state="loading"]')) &&
     Date.now() < timeoutAt
   ) {
     await new Promise((resolve) => setTimeout(resolve, 80))
@@ -84,6 +83,11 @@ export const waitForRenderReady = async (surface: HTMLElement) => {
     throw new Error('Diagram is still rendering')
   }
 
+  if (surface.dataset.backgroundState && surface.dataset.backgroundState !== 'ready') {
+    throw new Error('Background is unavailable')
+  }
+  const photo = surface.querySelector<HTMLImageElement>('.surface-photo img')
+  if (photo) await photo.decode()
   const images = [...surface.querySelectorAll('img')]
   await Promise.all(
     images.map((image) => {
@@ -187,16 +191,6 @@ const inlineLocalAssets = async (snapshot: HTMLElement) => {
       image.src = await blobToDataUrl(blob)
     }),
   )
-
-  const backgroundAssetId = snapshot.dataset.md2imgBackgroundAssetId
-  if (!backgroundAssetId || snapshot.dataset.md2imgBgProcessed === 'true') return
-  const background = await getAsset(backgroundAssetId)
-  if (!background) return
-  const dataUrl = await blobToDataUrl(assetToBlob(background))
-  const current = snapshot.style.backgroundImage
-  snapshot.style.backgroundImage = current
-    ? current.replace(/url\(["']?blob:[^)"']+["']?\)/, `url("${dataUrl}")`)
-    : `url("${dataUrl}")`
 }
 
 const createExportSnapshot = async (surface: HTMLElement) => {
@@ -335,6 +329,8 @@ export const decoratePdfSegment = (
     if (showBrandSignature) {
       decoration.dataset.exportSignature = 'pdf'
     }
+    decoration.style.position = 'relative'
+    decoration.style.zIndex = '1'
     decoration.style.display = 'flex'
     decoration.style.alignItems = 'center'
     decoration.style.justifyContent = 'space-between'

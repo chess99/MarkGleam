@@ -20,19 +20,21 @@ export type ProFeatureId =
 
 export function getConfiguredProFeatures(
   state: Pick<DocumentState, 'themeId' | 'canvas' | 'signature' | 'export'>,
-  options?: { format?: ExportFormat; ignoreFormat?: boolean },
+  options?: { format?: ExportFormat; ignoreFormat?: boolean; preservePrintBackground?: boolean },
 ): ProFeatureId[] {
   const features: ProFeatureId[] = []
+  const activeFormat = options?.format ?? state.export.format
+  const includeBackground = activeFormat !== 'print' || options?.preservePrintBackground !== false
   if (isCreatorTheme(state.themeId)) features.push('theme')
   if (
-    !state.canvas.transparent &&
+    includeBackground && !state.canvas.transparent &&
     (state.canvas.gradient !== undefined ||
       Boolean(state.canvas.backdropFrame) ||
       Boolean(state.canvas.grain && state.canvas.grain !== 'none'))
   ) {
     features.push('gradient')
   }
-  if (hasProBackgroundEffect(state.canvas)) {
+  if (includeBackground && hasProBackgroundEffect(state.canvas)) {
     features.push('backgroundEffect')
   }
   if (
@@ -42,11 +44,11 @@ export function getConfiguredProFeatures(
   ) {
     features.push('signature')
   }
-  const activeFormat = options?.format ?? state.export.format
   if (
     (options?.ignoreFormat || activeFormat === 'pdf') &&
     (state.export.pdfCover ||
-      (state.export.pdfHeaderStyle && state.export.pdfHeaderStyle !== 'line'))
+      (state.export.pdfHeader.trim() &&
+        state.export.pdfHeaderStyle && state.export.pdfHeaderStyle !== 'line'))
   ) {
     features.push('pdfBrand')
   }

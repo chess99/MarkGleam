@@ -58,7 +58,12 @@ export function BackgroundImageStudio() {
             type="button"
             className={activeMode === item.id ? 'active' : ''}
             aria-pressed={activeMode === item.id}
-            onClick={() => patch({ mode: item.id })}
+            onClick={() => {
+              if (item.isPro && proPreviewSuppressed) {
+                useAppStore.getState().setProPreviewSuppressed(false)
+              }
+              patch({ mode: item.id })
+            }}
           >
             <span>{item.label}</span>
             {item.isPro && !pro && <ProBadge locale={locale} />}
@@ -237,7 +242,7 @@ export function BackgroundImageStudio() {
             />
           </Field>
           <Field
-            label={l('最低透明度', 'Min opacity', '最小不透明度')}
+            label={l('最低不透明度', 'Min opacity', '最小不透明度')}
             value={`${effect.minOpacity}%`}
           >
             <input
@@ -417,7 +422,7 @@ export function BackgroundImageStudio() {
             />
           </Field>
           <Field
-            label={l('选区透明度', 'Region opacity', '範囲の不透明度')}
+            label={l('选区不透明度', 'Region opacity', '範囲の不透明度')}
             value={`${effect.localOpacity}%`}
           >
             <input

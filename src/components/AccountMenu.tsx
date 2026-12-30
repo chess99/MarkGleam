@@ -1,5 +1,5 @@
 import { localize } from '../lib/copy'
-import { amountLabel, pricingPath, pricingLocaleFor } from '../config/pricing'
+import { amountLabel, pricingUrlWithReturn, isBatchEditor, pricingLocaleFor } from '../config/pricing'
 import { Bell, Gift, Headphones, LayoutDashboard, LogOut, ReceiptText, Settings, Share2, ShieldCheck, UserRound } from 'lucide-react'
 import product from '../../saas/src/product.json'
 import { useState } from 'react'
@@ -117,7 +117,11 @@ export function AccountMenu() {
                 </div>
               )}
               {!lifetime && !pricingLocaleFor(location.pathname) && (
-                <a href={pricingPath(locale)}>
+                <a
+                  href={pricingUrlWithReturn(locale, location.pathname)}
+                  target={isBatchEditor(location.pathname) ? '_blank' : undefined}
+                  rel="noopener"
+                >
                   {order?.status === 'pending'
                     ? l('查看付款状态', 'Check payment status', 'お支払い状況を確認')
                     : l('查看定价与权益', 'View pricing and benefits', '価格と特典を見る')}

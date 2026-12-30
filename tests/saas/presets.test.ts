@@ -135,11 +135,12 @@ async function setup(t: TestContext) {
       } = {},
     ) => {
       const isBinary = opts.body instanceof Uint8Array
+      const form = opts.body instanceof FormData
       const res = await api(
         new Request(origin + '/api/' + path, {
           method: opts.method ?? (opts.body ? 'POST' : 'GET'),
           body: opts.body
-            ? isBinary
+            ? isBinary || form
               ? (opts.body as BodyInit)
               : JSON.stringify(opts.body)
             : undefined,
@@ -147,7 +148,7 @@ async function setup(t: TestContext) {
             origin: opts.origin ?? origin,
             ...(cookie ? { cookie } : {}),
             ...(opts.auth ? { authorization: opts.auth } : {}),
-            ...(opts.body
+            ...(opts.body && !form
               ? { 'content-type': opts.contentType ?? (isBinary ? 'image/png' : 'application/json') }
               : {}),
             'idempotency-key': randomUUID(),
@@ -183,6 +184,14 @@ async function setup(t: TestContext) {
   return { db, mem, origin, admin, userA, userB, aId: aReg.user.id, bId: bReg.user.id, code, makeClient }
 }
 
+function withImages(payload: object, bg?: Uint8Array, avatar?: Uint8Array, mime = 'image/png') {
+  const form = new FormData()
+  form.set('payload', JSON.stringify(payload))
+  if (bg) form.set('background', new Blob([bg.slice()], { type: mime }), 'bg')
+  if (avatar) form.set('avatar', new Blob([avatar.slice()], { type: 'image/png' }), 'avatar')
+  return form
+}
+
 test('presets auth, isolation, validation, dedup, quota, revocation, delete & backup', async (t) => {
   const { db, mem, admin, userA, userB, aId, code, makeClient } = await setup(t)
   const guest = makeClient()
@@ -191,7 +200,7 @@ test('presets auth, isolation, validation, dedup, quota, revocation, delete & ba
   assert.equal((await guest.request('presets')).status, 401)
   assert.equal((await userA.request('presets')).status, 200)
   assert.equal((await userA.request('presets/save', { body: { name: 'Free', config: sampleConfig() } })).status, 403)
-  assert.equal((await userA.request('presets/assets?kind=background', { body: VALID_PNG })).status, 403)
+  assert.equal((await userA.request('presets/save', { body: withImages({name: 'Image', config: sampleConfig()}, VALID_PNG) })).status, 403)
   assert.equal((await userA.request('presets/save', { body: { name: 'X', config: sampleConfig() }, origin: 'https://evil.invalid' })).status, 403)
   assert.equal((await userA.request('presets', { auth: 'Bearer fake-token' })).status, 403)
 
@@ -200,10 +209,10 @@ test('presets auth, isolation, validation, dedup, quota, revocation, delete & ba
   assert.equal((await userB.request('actions/credits.redeem', { body: { code } })).status, 200)
 
   // 2. Anti-injection & strict schema validation
-  assert.equal((await userA.request('presets/save', { body: { name: 'Bad', config: sampleConfig({ themeId: 'xss' }) } })).status, 400)
-  assert.equal((await userA.request('presets/save', { body: { name: 'Bad', config: { ...sampleConfig(), canvas: { ...sampleConfig().canvas, backgroundColor: 'red;position:fixed' } } } })).status, 400)
-  assert.equal((await userA.request('presets/assets?kind=background', { body: new TextEncoder().encode('<svg/>'), contentType: 'image/svg+xml' })).status, 415)
-  assert.equal((await userA.request('presets/assets?kind=avatar', { body: new Uint8Array(270_000), contentType: 'image/png' })).status, 415)
+  assert.equal((await userB.request('presets/save', { body: { name: 'Bad', config: sampleConfig({ themeId: 'xss' }) } })).status, 400)
+  assert.equal((await userB.request('presets/save', { body: { name: 'Bad', config: { ...sampleConfig(), canvas: { ...sampleConfig().canvas, backgroundColor: 'red;position:fixed' } } } })).status, 400)
+  assert.equal((await userB.request('presets/save', { body: withImages({name: 'SVG', config: sampleConfig()}, new TextEncoder().encode('<svg/>'), undefined, 'image/svg+xml') })).status, 415)
+  assert.equal((await userB.request('presets/save', { body: withImages({name: 'Large', config: sampleConfig()}, VALID_PNG, new Uint8Array(270_000)) })).status, 413)
 
   // Strips forbidden fields like customCss / markdown / __proto__
   const savedRes = await userA.request('presets/save', {
@@ -222,18 +231,24 @@ test('presets auth, isolation, validation, dedup, quota, revocation, delete & ba
   assert.equal('customCss' in saved.config, false)
   assert.equal('markdown' in saved.config, false)
 
-  // 3. Asset upload, dedup & strict security response headers
-  const up1 = await userA.request('presets/assets?kind=background', { body: VALID_PNG })
-  assert.equal(up1.status, 201)
-  const asset1 = await up1.json()
-  assert.equal(asset1.deduplicated, false)
+  // 3. 同一账号共享素材。拒绝跳过预设直接上传，或以旧版本覆盖其他设备的新内容。
+  assert.equal(mem.objects.size, 0)
+  assert.equal((await userA.request('presets/assets?kind=background', { body: VALID_PNG })).status, 404)
+  const body = { id: saved.id, updatedAt: saved.updatedAt, name: saved.name, config: sampleConfig() }
+  const linked = await userA.request('presets/save', { body: withImages(body, VALID_PNG) })
+  assert.equal(linked.status, 200)
+  const first = await linked.json()
+  const asset1 = { id: first.bgAssetId }
   assert.equal(mem.objects.size, 1)
-
-  const up2 = await userA.request('presets/assets?kind=background', { body: VALID_PNG })
-  assert.equal(up2.status, 200)
-  const asset2 = await up2.json()
-  assert.equal(asset2.deduplicated, true)
-  assert.equal(asset2.id, asset1.id)
+  assert.equal((await userA.request('presets/save', { body })).status, 409)
+  assert.equal((await userA.request('presets/delete', { body })).status, 409)
+  const duplicate = await userA.request('presets/save', {
+    body: withImages({ name: 'Copy', config: sampleConfig() }, VALID_PNG),
+  })
+  assert.equal(duplicate.status, 201)
+  const copy = await duplicate.json()
+  assert.equal(copy.bgAssetId, asset1.id)
+  assert.equal((await userA.request('presets/delete', { body: copy })).status, 200)
   assert.equal(mem.objects.size, 1)
 
   const imgRes = await userA.request(`presets/assets/${asset1.id}`)
@@ -242,12 +257,6 @@ test('presets auth, isolation, validation, dedup, quota, revocation, delete & ba
   assert.equal(imgRes.headers.get('x-content-type-options'), 'nosniff')
   assert.match(imgRes.headers.get('content-security-policy') ?? '', /default-src 'none'; sandbox/)
 
-  // Link asset to preset
-  const linkedRes = await userA.request('presets/save', {
-    body: { id: saved.id, name: 'WeChat Cover', config: sampleConfig(), bgAssetId: asset1.id },
-  })
-  assert.equal(linkedRes.status, 200)
-
   // 4. Cross-user isolation: userB cannot read/overwrite/delete/link userA's preset or asset
   assert.equal((await userB.request(`presets/assets/${asset1.id}`)).status, 404)
   assert.equal((await userB.request('presets/save', { body: { name: 'Steal', config: sampleConfig(), bgAssetId: asset1.id } })).status, 404)
@@ -255,13 +264,16 @@ test('presets auth, isolation, validation, dedup, quota, revocation, delete & ba
   assert.equal((await userB.request('presets/delete', { body: { id: saved.id } })).status, 404)
 
   // 5. 20-preset cap
-  const extraIds: string[] = []
   for (let i = 1; i < 20; i += 1) {
     const res = await userA.request('presets/save', { body: { name: `Preset ${i}`, config: sampleConfig() } })
     assert.equal(res.status, 201)
-    extraIds.push((await res.json()).id)
   }
   assert.equal((await userA.request('presets/save', { body: { name: 'Overflow', config: sampleConfig() } })).status, 409)
+
+  assert.equal((await userA.request('presets/save', {
+    body: withImages({ name: 'Full', config: sampleConfig() }, undefined, VALID_PNG),
+  })).status, 409)
+  assert.equal(mem.objects.size, 1)
 
   // 6. Encrypted backup & restore preserves style_presets & preset_assets
   const bytes = await backup(db, 'test-backup-password-12345')
@@ -275,17 +287,39 @@ test('presets auth, isolation, validation, dedup, quota, revocation, delete & ba
   // 7. Revoke PRO -> userA can still read & delete, cannot create/upload
   assert.equal((await admin.request('actions/redeem.revoke', { body: { code, userId: aId } })).status, 200)
   assert.equal((await userA.request('presets/save', { body: { id: saved.id, name: 'Nope', config: sampleConfig() } })).status, 403)
-  assert.equal((await userA.request('presets/assets?kind=background', { body: VALID_PNG })).status, 403)
+  assert.equal((await userA.request('presets/save', { body: withImages({name: 'Image', config: sampleConfig()}, VALID_PNG) })).status, 403)
   assert.equal((await userA.request('presets')).status, 200)
 
   // Delete linked preset -> orphan asset is garbage collected from DB & ObjectStore
-  assert.equal((await userA.request('presets/delete', { body: { id: saved.id } })).status, 200)
+  assert.equal((await userA.request('presets/delete', { body: first })).status, 200)
   assert.equal(mem.objects.size, 0)
   assert.equal((await userA.request(`presets/assets/${asset1.id}`)).status, 404)
 
   // 8. Account deletion cleans up remaining presets and assets
-  assert.equal((await userB.request('presets/assets?kind=background', { body: VALID_PNG })).status, 201)
+  assert.equal((await userB.request('presets/save', { body: withImages({ name: 'Cover', config: sampleConfig() }, VALID_PNG) })).status, 201)
   assert.equal(mem.objects.size, 1)
   assert.equal((await userB.request('auth/delete', { body: { email: 'b@example.invalid' } })).status, 200)
   assert.equal(mem.objects.size, 0)
+})
+
+test('云端保存中断不占用配额，替换预设回收最后一处引用', async (t) => {
+  const { userA, bId, mem, code } = await setup(t)
+  await userA.request('actions/credits.redeem', { body: { code } })
+  const payload = { name: 'Studio', config: sampleConfig() }
+  const put = mem.store.put
+  let writes = 0
+  mem.store.put = async (key, data) => {
+    if (++writes === 2) throw new Error('storage unavailable')
+    await put(key, data)
+  }
+  const save = (body: object) => userA.request('presets/save', { body })
+  assert.equal((await save(withImages({ ...payload, ownerId: bId }, VALID_PNG))).status, 403)
+  assert.equal((await save(withImages(payload, VALID_PNG, VALID_PNG))).status, 500)
+  assert.equal(mem.objects.size, 0)
+  assert.deepEqual((await (await userA.request('presets')).json()).usage, { presets: 0, assets: 0, bytes: 0 })
+  mem.store.put = put
+  const preset = await (await save(withImages(payload, VALID_PNG, VALID_PNG))).json()
+  assert.equal(mem.objects.size, 2)
+  assert.equal((await save(withImages({ ...payload, id: preset.id, updatedAt: preset.updatedAt }, VALID_PNG))).status, 200)
+  assert.deepEqual([...mem.objects.keys()], [preset.bgAssetId])
 })

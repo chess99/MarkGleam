@@ -11,9 +11,9 @@
     "ja": "いつものスタイルで、あなたらしく"
   },
   "description": {
-    "zh-CN": "免费制作无水印图片和 PDF。一次购买 MarkGleam PRO，使用个人品牌署名、样式预设、专属主题和渐变背景。",
-    "en": "Create watermark-free images and PDFs for free. Buy MarkGleam PRO once for custom brand signatures, reusable presets, exclusive themes and gradients.",
-    "ja": "透かしなしの画像と PDF を無料で作成できます。買い切りの MarkGleam PRO で独自ブランド署名、プリセット、限定テーマとグラデーションを利用できます。"
+    "zh-CN": "免费制作无水印图片和 PDF。一次购买 MarkGleam PRO，使用个人品牌署名、云端预设、专属主题和渐变背景。",
+    "en": "Create watermark-free images and PDFs for free. Buy MarkGleam PRO once for custom brand signatures, cloud presets, exclusive themes and gradients.",
+    "ja": "透かしなしの画像と PDF を無料で作成できます。買い切りの MarkGleam PRO で独自ブランド署名、クラウドプリセット、限定テーマとグラデーションを利用できます。"
   },
   "intro": {
     "zh-CN": "免费版支持全部格式与无水印导出，不限次数。PRO 一次购买，永久使用，无需续费。",
@@ -39,28 +39,28 @@
     ]
   },
   "limitations": {
-    "zh-CN": "PRO 账号跨设备同步云端预设（最多 20 套 / 15 MB，含背景图与头像角标），也支持 JSON 导入导出。文档正文、自定义字体、自定义 CSS 与导出文件始终保留在当前浏览器。",
-    "en": "PRO syncs up to 20 presets (15 MB including preset backgrounds and logos) across devices, plus JSON import/export. Documents, custom fonts, custom CSS and exports stay in this browser.",
-    "ja": "PRO はスタイルプリセット（最大 20 件 / 15 MB、背景画像・ロゴ含む）を端末間で同期し、JSON 入出力にも対応します。文書、カスタムフォント、カスタム CSS、書き出しファイルはブラウザ内に残ります。"
+    "zh-CN": "登录同一账号即可使用 PRO。在「我的预设」选择「保存到云端」后，其他设备也能使用这套样式、署名和配图。每个账号最多 20 套预设、20 张图片，图片合计 15 MB。正文、自定义字体、CSS 和导出文件留在本机。",
+    "en": "Sign in with the same PRO account and choose “Save to cloud” in My presets to reuse styles, signatures and images across devices. Each account includes 20 presets and 20 images (15 MB total). Documents, custom fonts, CSS and exports stay local.",
+    "ja": "同じ PRO アカウントでログインし、マイプリセットで「クラウドに保存」を選ぶと、スタイル・署名・画像を別の端末で使えます。プリセットは最大 20 件、画像は最大 20 枚、合計 15 MB です。本文、カスタムフォント、CSS、書き出しファイルは端末に残ります。"
   },
   "schemaFeatures": {
     "zh-CN": [
       "自定义个人品牌角标（头像、名称、账号与样式）",
-      "云端预设跨设备同步（20 套 / 15 MB）与 JSON 导入导出",
+      "跨设备同步 20 套预设及配图（15 MB）",
       "8 款出版级创作者主题、12 款弥散光影与装裱卡片",
       "背景图渐隐精修（方向渐隐、边缘羽化、局部透字）",
       "PDF 品牌封面与页眉样式"
     ],
     "en": [
       "Custom personal brand signature with your logo, name and handle",
-      "Cloud preset sync across devices (20 presets / 15 MB) & JSON share",
+      "Sync 20 presets and their images across devices (15 MB)",
       "8 editorial creator themes, 12 mesh backdrops & framed card studio",
       "Image fade studio (gradient fade, edge feather & local region)",
       "Branded PDF covers and header styles"
     ],
     "ja": [
       "ロゴ・名前・アカウント入りの独自ブランド署名",
-      "クラウドプリセット同期（20 件 / 15 MB）と JSON 入出力",
+      "画像付きプリセットの端末間同期（20 件 / 15 MB）",
       "限定テーマ 8 種・メッシュ背景 12 種・カード装丁",
       "背景画像のフェード加工（線形・放射・縁ぼかし・部分透過）",
       "PDF のブランド表紙とヘッダーの設定"

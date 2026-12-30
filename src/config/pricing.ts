@@ -1,4 +1,5 @@
 import product from '../../saas/src/product.json'
+import { resolveToolPage } from '../data/toolPages'
 import type { Locale } from '../types'
 
 const { lifetime, externalApp } = product
@@ -13,11 +14,14 @@ export function pricingLocaleFor(pathname: string): Locale | undefined {
 }
 const returnPathKey = 'markgleam-return-to'
 export function safeReturnPath(path?: string | null): string | undefined {
-  if (!path || path.length > 200) return undefined
-  if (!/^\/(?!\/)[^\s#?]*$/.test(path)) return undefined
-  if (pricingLocaleFor(path)) return undefined
-  return path
+  if (!path || path.length > 200 || /[?#]/.test(path)) return undefined
+  // 只返回工具目录中的规范路径，原始查询值不能直接用作链接。
+  return resolveToolPage(path)?.canonicalPath
 }
+// 批量编辑的文件只在当前标签页内存中。另开结账页以保留文件队列。
+export const isBatchEditor = (path: string) =>
+  resolveToolPage(path)?.page.id === 'batch-markdown-to-image'
+
 export function pricingUrlWithReturn(locale: Locale, currentPath?: string) {
   const base = pricingPath(locale)
   const safe = safeReturnPath(currentPath)
@@ -25,8 +29,10 @@ export function pricingUrlWithReturn(locale: Locale, currentPath?: string) {
   return `${base}?returnTo=${encodeURIComponent(safe)}`
 }
 export function saveReturnPath(search: string) {
-  const safe = safeReturnPath(new URLSearchParams(search).get('returnTo'))
-  if (!safe) return
+  const requested = new URLSearchParams(search).get('returnTo')
+  if (requested === null) return
+  const safe = safeReturnPath(requested)
+  if (!safe) return clearReturnPath()
   try {
     sessionStorage.setItem(returnPathKey, safe)
   } catch {
@@ -34,6 +40,8 @@ export function saveReturnPath(search: string) {
   }
 }
 export function readReturnPath(locale: Locale) {
+  const requested = new URLSearchParams(location.search).get('returnTo')
+  if (requested !== null) return safeReturnPath(requested) ?? homePath(locale)
   try {
     const safe = safeReturnPath(sessionStorage.getItem(returnPathKey))
     if (safe) return safe

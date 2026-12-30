@@ -2436,6 +2436,10 @@ input[type="range"] {
   margin-bottom: 18px;
 }
 
+.export-summary[hidden] {
+  display: none;
+}
+
 .export-summary {
   display: flex;
   flex-direction: column;
@@ -3386,6 +3390,10 @@ input[type="range"] {
     color: #171717 !important;
     background: #fff !important;
     background-image: none !important;
+  }
+
+  .md2img-print-surface:not(.preserve-print-background)::before {
+    display: none !important;
   }
 
   .md2img-print-surface .markdown-body {

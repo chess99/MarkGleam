@@ -49,7 +49,14 @@ npx wrangler d1 migrations list DB --local --persist-to .data/migration-test --c
 
 OAuth 在服务商后台登记完整 HTTPS 回调地址。验证码五分钟有效，重发有冷却，验证成功立即失效。按源地址限制 `/api/auth/otp/send`、`/api/auth/otp/verify` 的异常流量。需要设置首个密码时，用经过验证的邮箱完成找回流程。
 
-在 Resend 验证根域名 `markgleam.com`，检查 SPF、DKIM、DMARC 和收件 MX。为 `support@markgleam.com` 配置收信、回复与 `email.received` 提醒，检查当前收发配额。分别验证 Gmail、QQ、163 的验证码收取与回复地址。可选私有工单附件、头像与云端预设素材存储使用独立 R2 桶，绑定名为 `TICKET_FILES` 或专用 `PRESET_FILES`（未配置 `PRESET_FILES` 时自动复用 `TICKET_FILES` 的 `${mode}/presets` 私有前缀；未绑定任一桶时纯 JSON 云端预设仍可用，图片上传返回 `503`）。启用前将绑定写入 Worker 配置并检查访问权限，不公开桶。
+在 Resend 验证根域名 `markgleam.com`，检查 SPF、DKIM、DMARC 和收件 MX。为 `support@markgleam.com` 配置收信、回复与 `email.received` 提醒，检查当前收发配额。分别验证 Gmail、QQ、163 的验证码收取与回复地址。
+
+### 云端预设
+
+- 现有 D1 也要先应用 `0002_presets.sql`。只需安装一次。数据库存储样式和图片索引，背景图与头像存入私有对象存储。
+- 为预设图片创建私有 R2 桶，关闭公开访问。构建时传入桶名 `MARKGLEAM_PRESET_BUCKET`，手动发布工作流从 production 环境的同名变量读取。确认生成配置中有 `PRESET_FILES` 绑定，预发布和正式环境使用独立资源。也可沿用已配置的私有 `TICKET_FILES` 桶，图片位于 `${mode}/presets` 前缀。更换绑定前先迁移已有对象。
+- 未配置图片存储时只能保存不带图片的云端预设。开售前用测试账号在另一浏览器验证含头像和背景图的预设可以恢复。每账号 20 套预设、20 张图片，图片共 15 MB。单张背景图上限 1.5 MB，头像上限 256 KB。
+- 样式与图片通过同一保存请求提交。数据库备份只包含预设和图片索引。恢复演练须同时使用配套的私有对象备份，并核对图片的长度、摘要和可读性。数据库和对象存储无法一起回滚，遇到「私有文件清理失败」日志或提交状态未知时，先核对对象引用再处理残留文件。
 
 ## 3. 价格、结账与售后
 

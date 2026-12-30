@@ -24,6 +24,11 @@ export const createPrintHost = (
   pageStyle.textContent = `@page { size: ${config.pdfSize.toUpperCase()} ${config.pdfOrientation}; margin: ${config.pdfMargin}mm; }`
 
   const printSurface = surface.cloneNode(true) as HTMLElement
+  if (!options.preserveBackground) {
+    printSurface.querySelectorAll('.surface-photo, .surface-grain-layer, .surface-card-plate')
+      .forEach((layer) => layer.remove())
+    printSurface.removeAttribute('data-framed')
+  }
   printSurface.classList.add('md2img-print-surface')
   printSurface.classList.toggle(
     'preserve-print-background',

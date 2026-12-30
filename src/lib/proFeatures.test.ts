@@ -63,6 +63,21 @@ describe('proFeatures', () => {
     ).toEqual(['theme', 'pdfBrand'])
   })
 
+  it('only charges for header and print effects that reach the file', () => {
+    const state = {
+      themeId: 'paper' as const,
+      canvas: defaultCanvas,
+      signature: defaultSignature,
+      export: { ...defaultExport, format: 'pdf' as const, pdfHeaderStyle: 'band' as const },
+    }
+    expect(getConfiguredProFeatures(state)).toEqual([])
+    state.export.pdfHeader = 'Studio'
+    expect(getConfiguredProFeatures(state)).toEqual(['pdfBrand'])
+    const styled = { ...state, canvas: { ...defaultCanvas, gradient: 0, backdropFrame: true } }
+    expect(getConfiguredProFeatures(styled, { format: 'print', preservePrintBackground: false })).toEqual([])
+    expect(getConfiguredProFeatures(styled, { format: 'print', preservePrintBackground: true })).toEqual(['gradient'])
+  })
+
   it('resolves non-destructive fallback when free preview is suppressed', () => {
     const noirSurface = getTheme('noir').surface
     const state = {

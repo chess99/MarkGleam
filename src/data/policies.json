@@ -6,7 +6,7 @@
       "title":{"zh-CN":"隐私政策","en":"Privacy Policy","ja":"プライバシーポリシー"},
       "sections":{
         "zh-CN":[
-          ["文稿与本地存储","编辑、排版和文件导出在浏览器内完成。MarkGleam 不接收你的正文、自定义字体、自定义 CSS 或导出文件。当前草稿和设置保存在浏览器本地存储，本机素材保存在 IndexedDB。仅在你主动点击保存到云端预设时，才会将样式参数及所选预设背景图/头像（最多 20 套、15 MB）加密同步至你的账号，可随时删除，注销账号时一并清除。"],
+          ["文稿与本地存储","编辑、排版和文件导出在浏览器内完成。MarkGleam 不接收你的正文、自定义字体、自定义 CSS 或导出文件。当前草稿和设置保存在浏览器本地存储，本机素材保存在 IndexedDB。导入 JSON 只在本机保存。选择「保存到云端」后，我们会保存预设名称、样式、启用的署名文字及所选背景图和头像（最多 20 套预设、20 张图片，图片合计 15 MB）。你可随时删除云端预设，注销账号时会一并清除。"],
           ["外部内容与访问统计","加载远程图片或导入公开 README 时，浏览器会向相应网站或 GitHub 发出请求，对方可能收到 IP 地址和请求网址。你可以关闭本站的访问来源统计和邀请归因。仅在你主动允许后，生产站点才会使用 Google Analytics 和百度统计了解页面访问和功能使用情况。它们可能使用 Cookie。我们不向统计服务发送文稿或导出文件。"],
           ["登录与付款","Cloudflare 托管站点并存储账号、登录会话、注册事件、会员权益与订单。登录需要会话 Cookie。使用 Google 或 GitHub 时，我们接收其提供的账号标识、邮箱、姓名和头像，并保存登录所需的凭据。使用邮箱登录时，Resend 处理邮箱及验证码邮件。"],
           ["支付服务商","Creem 作为名义商户负责销售、收款和相关税务。我们向 Creem 提供订单号、美元报价和已验证的账号邮箱。付款资料由 Creem 及其支付服务商处理。"],
@@ -14,7 +14,7 @@
           ["删除账号与联系我们","可在账号菜单的「登录与安全」中删除账号。登录数据和权益将删除，本机文稿及预设不会自动清空。我们会解除订单和账号的关联，保留对账、退款和法定义务所需的交易记录。服务商可能在你所在地区以外处理数据。如需查询、更正或删除个人信息，请联系下方邮箱。"]
         ],
         "en":[
-          ["Documents and local storage","Editing, layout and export run in your browser. MarkGleam does not receive your document text, custom fonts, custom CSS or exported files. Drafts and preferences use browser storage and local assets use IndexedDB. Only when you explicitly save a cloud preset are style parameters and optional preset background/logo images (up to 20 presets / 15 MB) stored in your account; you can delete them anytime and they are removed on account deletion."],
+          ["Documents and local storage","Editing, layout and export run in your browser. MarkGleam does not receive your document text, custom fonts, custom CSS or exported files. Drafts and preferences use browser storage and local assets use IndexedDB. JSON imports stay local. When you choose “Save to cloud”, we store the preset name, styles, active signature text and selected background and logo images in your account (up to 20 presets and 20 images totaling 15 MB). You can delete cloud presets at any time. They are removed when you delete your account."],
           ["External content and analytics","Loading a remote image or importing a public README connects your browser to the source website or GitHub. They may receive your IP address and the requested URL. You can turn off site measurement and referral attribution. With your permission, our production site uses Google Analytics and Baidu Analytics to measure page visits and feature usage. They may use cookies. We do not send them document text or exports."],
           ["Sign-in and payment","Cloudflare hosts the site and stores accounts, sessions, registration events, access rights and orders. Sign-in uses a session cookie. Google or GitHub may provide an account identifier, email, name and avatar. We store credentials needed for sign-in. For email sign-in, Resend processes the recipient address and the verification message."],
           ["Payment providers","Creem is the merchant of record and handles sales, payments and applicable taxes. We share the order ID, USD price and verified account email with Creem. Creem and its payment providers process payment details."],
@@ -22,7 +22,7 @@
           ["Deletion and privacy requests","Open Security in the account menu to delete your account. This removes sign-in data and access rights. Local drafts and presets remain on your device. We unlink orders from your account and retain transaction records needed for reconciliation, refunds and legal obligations. Providers may process data outside your region. Contact us below to access, correct or delete personal data."]
         ],
         "ja":[
-          ["文書とローカル保存","編集、レイアウト、書き出しはブラウザ内で行います。本文、カスタムフォント、カスタム CSS、書き出したファイルは MarkGleam に送信されません。下書きと設定はブラウザに、ローカル素材は IndexedDB に保存されます。クラウドプリセットへ明示的に保存した場合のみ、スタイル設定と任意の背景・ロゴ画像（最大 20 件 / 15 MB）をアカウントに保存し、いつでも削除でき、アカウント削除時にも消去されます。"],
+          ["文書とローカル保存","編集、レイアウト、書き出しはブラウザ内で行います。本文、カスタムフォント、カスタム CSS、書き出したファイルは MarkGleam に送信されません。下書きと設定はブラウザに、ローカル素材は IndexedDB に保存されます。読み込んだ JSON は端末内に保存されます。「クラウドに保存」を選ぶと、プリセット名、スタイル、有効な署名のテキスト、背景・ロゴ画像をアカウントに保存します（最大 20 件、画像 20 枚、合計 15 MB）。いつでも削除でき、アカウント削除時にも消去されます。"],
           ["外部コンテンツとアクセス解析","外部画像や公開 README を読み込む際、ブラウザは配信元や GitHub に接続します。IP アドレスやリクエスト URL が相手に伝わる場合があります。サイト内のアクセス元の集計と紹介元の記録は無効にできます。許可した場合のみ、公開サイトでは Google Analytics と百度統計を使用して閲覧や機能の利用状況を集計します。Cookie を使用する場合があります。本文や書き出したファイルは解析サービスに送りません。"],
           ["ログインと決済","Cloudflare がサイトをホストし、アカウント、セッション、登録記録、利用権、注文を保存します。ログインにはセッション Cookie を使用します。Google または GitHub から識別子、メールアドレス、名前、画像を取得し、認証に必要な情報を保持します。メール認証では Resend が宛先と認証メールを処理します。"],
           ["決済サービス","販売元の Creem が決済と税務を担当します。注文番号、米ドルでの価格、確認済みのメールアドレスを Creem に送ります。決済情報は Creem および決済会社が取り扱います。"],

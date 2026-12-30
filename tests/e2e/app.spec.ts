@@ -300,10 +300,9 @@ test('applies presets, custom CSS, background images, transparency and fonts', a
     'data-md2img-background-asset-id',
     /.+/,
   )
-  await expect(page.getByTestId('export-surface')).toHaveCSS(
-    'background-image',
-    /(?:blob:|data:image\/png)/,
-  )
+  const background = page.getByTestId('export-surface').locator('.surface-photo')
+  await expect(background).toHaveCSS('opacity', '0.35')
+  await expect(background.locator('img')).toHaveAttribute('src', /^blob:/)
   await expect(page.getByText('背景图精修')).toBeVisible()
   await expect(page.getByRole('button', { name: /方向渐隐/ })).toBeVisible()
   const backgroundSignature = page
@@ -326,6 +325,7 @@ test('applies presets, custom CSS, background images, transparency and fonts', a
     'none',
   )
   await expect(page.getByRole('button', { name: '背景图片' })).toBeDisabled()
+  await expect(background).toHaveCount(0)
   await expect(backgroundSignature).toHaveClass(/signature-has-panel/)
   await transparent.uncheck()
 

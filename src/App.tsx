@@ -33,7 +33,7 @@ import {
 import { AccountMenu } from './components/AccountMenu'
 import { useAccount } from './components/AccountProvider'
 import { PoweredBy } from '../saas/src/ui/PoweredBy'
-import { pricingLocaleFor, homePath, pricingPath, pricingUrlWithReturn } from './config/pricing'
+import { clearReturnPath, pricingLocaleFor, homePath, pricingPath, pricingUrlWithReturn } from './config/pricing'
 import pricing from './data/pricing.json'
 import { EditorPane } from './components/EditorPane'
 import { ExportDialog } from './components/ExportDialog'
@@ -57,6 +57,7 @@ import { PRODUCT } from './config/product'
 import { getToolSample } from './data/toolSamples'
 import { t } from './i18n'
 import { getRouteDefaults } from './lib/toolDefaults'
+import { rememberToolSession, restoreToolSession } from './lib/toolSession'
 import { useAppStore } from './store'
 import type { MobilePane, ToastAction, ToolId } from './types'
 
@@ -101,6 +102,7 @@ function App() {
     (state) => state.setProPreviewSuppressed,
   )
   const isBatch = resolvedPage?.page.id === 'batch-markdown-to-image'
+  const initializedTool = useRef<string | undefined>(undefined)
   const [batchPreview, setBatchPreview] = useState<string>()
   const draft = useAppStore((state) => state.markdown)
   const markdown = batchPreview ?? draft
@@ -260,12 +262,16 @@ function App() {
     const { page } = resolvedPage
     const copy = getLocalizedPageContent(page, locale)
     const editorSample = getLocalizedEditorSample(page, locale)
-    setToolId(page.id as ToolId)
-    applyRouteDefaults(
-      page.id === 'visual-workspace'
-        ? undefined
-        : getRouteDefaults(page.defaults),
-    )
+    if (initializedTool.current !== page.id) {
+      initializedTool.current = page.id
+      setToolId(page.id as ToolId)
+      applyRouteDefaults(
+        page.id === 'visual-workspace'
+          ? undefined
+          : getRouteDefaults(page.defaults),
+      )
+      restoreToolSession()
+    }
     const currentState = useAppStore.getState()
     const knownSamples = new Set([
       getToolSample(currentState.inputKind),
@@ -303,6 +309,17 @@ function App() {
   useLayoutEffect(() => {
     document.documentElement.dataset.appearance = appearance
   }, [appearance])
+
+  useEffect(() => {
+    if (pricingLocale || !resolvedPage) return
+    clearReturnPath()
+    window.addEventListener('pageshow', clearReturnPath)
+    window.addEventListener('pagehide', rememberToolSession)
+    return () => {
+      window.removeEventListener('pageshow', clearReturnPath)
+      window.removeEventListener('pagehide', rememberToolSession)
+    }
+  }, [pricingLocale, resolvedPage])
 
   useEffect(() => {
     const syncRoute = () => {
@@ -639,6 +656,8 @@ function App() {
           </div>
           <a
             className="pricing-link"
+            target={isBatch ? '_blank' : undefined}
+            rel="noopener"
             href={
               pro
                 ? accountPath(locale, '/settings/billing')

@@ -16,7 +16,7 @@ import { getTheme } from '../data/themes'
 import { getFontPreset } from '../data/fonts'
 import { t } from '../i18n'
 import { loadAssetUrl } from '../lib/assets'
-import { renderFadedBackground } from '../lib/backgroundFade'
+import { backgroundMask, defaultBackgroundEffect } from '../lib/backgroundFade'
 import { scopeCustomCss } from '../lib/css'
 import { remarkPageBreak } from '../lib/pagebreak'
 import { resolveEffectiveStyle } from '../lib/proFeatures'
@@ -139,10 +139,6 @@ export function MarkdownPreview({
   const [scopedCss, setScopedCss] = useState('')
   const [backgroundAsset, setBackgroundAsset] = useState<{
     id: string
-    url?: string
-  }>()
-  const [processedBg, setProcessedBg] = useState<{
-    key: string
     url?: string
   }>()
   const [katexPlugin, setKatexPlugin] = useState<RehypePlugin>()
@@ -325,67 +321,22 @@ export function MarkdownPreview({
     backgroundAsset && backgroundAsset.id === canvas.backgroundAssetId
       ? backgroundAsset.url
       : undefined
-  const backgroundEffectKey = useMemo(
-    () =>
-      backgroundUrl && effective.backgroundEffect && !canvas.transparent
-        ? JSON.stringify([
-            backgroundUrl,
-            canvas.width,
-            Math.max(canvas.minHeight, surfaceHeight),
-            effective.backgroundEffect,
-          ])
-        : '',
-    [
-      backgroundUrl,
-      canvas.minHeight,
-      canvas.transparent,
-      canvas.width,
-      effective.backgroundEffect,
-      surfaceHeight,
-    ],
-  )
-
-  useEffect(() => {
-    if (!backgroundEffectKey || !backgroundUrl || !effective.backgroundEffect) {
-      return
-    }
-    let active = true
-    const timer = window.setTimeout(() => {
-      void renderFadedBackground(
-        backgroundUrl,
-        canvas.width,
-        Math.max(canvas.minHeight, surfaceHeight),
-        effective.backgroundEffect!,
-      )
-        .then((url) => {
-          if (active && url) setProcessedBg({ key: backgroundEffectKey, url })
-        })
-        .catch(() => {
-          if (active) setProcessedBg(undefined)
-        })
-    }, 60)
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [
-    backgroundEffectKey,
-    backgroundUrl,
-    canvas.minHeight,
-    canvas.width,
-    effective.backgroundEffect,
-    surfaceHeight,
-  ])
-
-  const processedBgUrl =
-    processedBg && processedBg.key === backgroundEffectKey
-      ? processedBg.url
-      : undefined
+  const photo = !canvas.transparent && canvas.backgroundAssetId
+  const effect = effective.backgroundEffect ?? defaultBackgroundEffect
+  const mask = useMemo(() => photo ? backgroundMask(effect) : undefined, [effect, photo])
+  const focus = `${effect.posX}% ${effect.posY}%`
+  const photoState = !photo
+    ? undefined
+    : backgroundAsset?.id !== photo
+      ? 'loading'
+      : !backgroundUrl || (effect.mode !== 'overall' && !mask) ? 'error' : 'ready'
 
   const fontPreset = getFontPreset(canvas.fontPreset)
   const color = effective.backgroundColor
   const framed = !canvas.transparent && effective.backdropFrame
-  const framePad = framed ? (canvas.framePadding ?? 48) : 0
+  const framePad = framed ? Math.min(canvas.framePadding ?? 48, Math.floor(canvas.width / 5)) : 0
+  // 在窄画布上优先缩小留白，让署名和正文仍有可排版的空间。
+  const paddingX = Math.min(canvas.paddingX, Math.floor((canvas.width - 160) / 2) - framePad)
   const fill =
     effective.gradient !== undefined
       ? gradient(effective.gradient, effective.gradientAngle)
@@ -395,36 +346,9 @@ export function MarkdownPreview({
   )
     .toString(16)
     .padStart(2, '0')
-  const bgLayers: string[] = []
-  const bgSizes: string[] = []
-  const bgRepeats: string[] = []
-  const bgPositions: string[] = []
-  if (!canvas.transparent) {
-    if (processedBgUrl) {
-      bgLayers.push(`url("${processedBgUrl}")`)
-      bgSizes.push('100% 100%')
-      bgRepeats.push('no-repeat')
-      bgPositions.push('center')
-    } else if (backgroundUrl) {
-      if (!framed) bgLayers.push(`linear-gradient(${color}d9, ${color}d9)`)
-      bgLayers.push(`url("${backgroundUrl}")`)
-      bgSizes.push(...(!framed ? ['auto', 'cover'] : ['cover']))
-      bgRepeats.push(...(!framed ? ['no-repeat', 'no-repeat'] : ['no-repeat']))
-      bgPositions.push(...(!framed ? ['center', 'center'] : ['center']))
-    }
-    if (fill) {
-      if (!framed && !processedBgUrl && !backgroundUrl) {
-        bgLayers.push(`linear-gradient(${color}${tint}, ${color}${tint})`)
-        bgSizes.push('auto')
-        bgRepeats.push('no-repeat')
-        bgPositions.push('center')
-      }
-      bgLayers.push(fill)
-      bgSizes.push('cover')
-      bgRepeats.push('no-repeat')
-      bgPositions.push('center')
-    }
-  }
+  const backdrop = !canvas.transparent && fill
+    ? framed ? fill : `linear-gradient(${color}${tint}, ${color}${tint}), ${fill}`
+    : undefined
   const headingFont = canvas.customFontAssetId
     ? '"MarkGleam Custom", sans-serif'
     : (fontPreset.headingFont ?? theme.headingFont)
@@ -459,15 +383,12 @@ export function MarkdownPreview({
         : color,
     '--card-radius': `${Math.max(10, Math.min(28, canvas.cornerRadius))}px`,
     '--window-y': `${framePad + canvas.paddingY}px`,
-    '--window-x': `${framePad + canvas.paddingX}px`,
+    '--window-x': `${framePad + paddingX}px`,
     width: `${canvas.width}px`,
     minHeight: `${canvas.minHeight}px`,
-    padding: `${framePad + windowTopPad}px ${framePad + canvas.paddingX}px ${framePad + canvas.paddingY}px`,
+    padding: `${framePad + windowTopPad}px ${framePad + paddingX}px ${framePad + canvas.paddingY}px`,
     backgroundColor: canvas.transparent ? 'transparent' : color,
-    backgroundImage: bgLayers.length ? bgLayers.join(', ') : undefined,
-    backgroundSize: bgSizes.length ? bgSizes.join(', ') : undefined,
-    backgroundRepeat: bgRepeats.length ? bgRepeats.join(', ') : undefined,
-    backgroundPosition: bgPositions.length ? bgPositions.join(', ') : undefined,
+    backgroundImage: backdrop,
   } as React.CSSProperties
 
   return (
@@ -505,11 +426,29 @@ export function MarkdownPreview({
             data-theme={themeId}
             data-transparent={canvas.transparent || undefined}
             data-framed={framed || undefined}
-            data-md2img-bg-processed={processedBgUrl ? 'true' : undefined}
+            data-background-state={photoState}
             data-md2img-background-asset-id={
               canvas.transparent ? undefined : canvas.backgroundAssetId
             }
           >
+            {photo && backgroundUrl && (
+              <div
+                className="surface-photo"
+                aria-hidden="true"
+                style={{ maskImage: mask, opacity: effect.mode === 'overall' ? effect.opacity / 100 : 1 }}
+              >
+                <img
+                  alt=""
+                  src={backgroundUrl}
+                  data-md2img-asset-id={photo}
+                  style={{
+                    objectPosition: focus,
+                    transformOrigin: focus,
+                    transform: `scale(${effect.zoom / 100})`,
+                  }}
+                />
+              </div>
+            )}
             {effective.grain !== 'none' && !canvas.transparent && (
               <div
                 className="surface-grain-layer"
@@ -557,7 +496,7 @@ export function MarkdownPreview({
                 locale={locale}
                 themeId={themeId}
                 canvasWidth={canvas.width}
-                contentWidth={Math.max(0, canvas.width - canvas.paddingX * 2)}
+                contentWidth={canvas.width - (paddingX + framePad) * 2}
                 backgroundColor={color}
                 transparent={canvas.transparent}
               />

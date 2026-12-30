@@ -347,8 +347,17 @@
   padding-top: 16px;
   font-size: 13px;
 }
+.preset-manager form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.preset-manager form input {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
 .preset-manager form button {
-  white-space: nowrap;
+  min-width: 0;
   min-height: 38px;
 }
 .preset-entry {
@@ -517,6 +526,20 @@
 }
 
 /* 装裱卡片、纹理层与 ImageFader 背景图精修 */
+.surface-photo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  pointer-events: none;
+}
+.surface-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .surface-grain-layer {
   position: absolute;
   inset: 0;
@@ -823,7 +846,12 @@
   font-weight: 650;
   letter-spacing: 0.04em;
 }
+.export-surface[data-framed]::before {
+  z-index: 1;
+}
 .pdf-cover {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 1em;
   margin: auto 0;
@@ -1210,11 +1238,25 @@
 }
 .pro-export-gate {
   display: grid;
+  margin-top: auto;
+  flex: none;
   gap: 10px;
   padding: 13px;
   border: 1px solid var(--pro-line);
   border-radius: 12px;
   background: linear-gradient(155deg, var(--pro-soft), var(--panel) 62%);
+  background-color: var(--panel);
+}
+@media (min-height: 620px) {
+  .pro-export-gate {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    box-shadow: 0 -8px 0 var(--panel), 0 36px 0 var(--panel);
+  }
+  .modal-content:has(.pro-export-gate) {
+    scroll-padding-bottom: 230px;
+  }
 }
 .pro-export-gate p {
   margin: 0;

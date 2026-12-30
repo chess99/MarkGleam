@@ -413,7 +413,7 @@ export const useAppStore = create<AppStore>()(
           const after: ResettableSettingsSnapshot = {
             themeId: defaultDocumentState.themeId,
             freeThemeId: defaultDocumentState.themeId,
-            freeRemoveWatermark: state.export.removeWatermark,
+            freeRemoveWatermark: state.signature.custom ? state.freeRemoveWatermark : state.export.removeWatermark,
             proPreviewSuppressed: false,
             canvas: nextCanvas,
             signature: nextSignature,
@@ -536,7 +536,8 @@ export const useAppStore = create<AppStore>()(
             patch.cardSurface !== undefined ||
             (patch.grain !== undefined && patch.grain !== 'none') ||
             (patch.backgroundEffect !== undefined &&
-              patch.backgroundEffect.mode !== 'overall')
+              patch.backgroundEffect.mode !== 'overall' &&
+              patch.backgroundEffect.mode !== state.canvas.backgroundEffect?.mode)
           return {
             canvas: { ...state.canvas, ...patch },
             ...(revealsPro ? { proPreviewSuppressed: false } : {}),

@@ -52,10 +52,8 @@ export const hasProBackgroundEffect = (canvas: CanvasConfig) =>
 export function computeAlphaFactor(
   nx: number,
   ny: number,
-  raw: BackgroundImageConfig,
+  cfg: BackgroundImageConfig,
 ): number {
-  const cfg = { ...defaultBackgroundEffect, ...raw }
-
   if (cfg.mode === 'overall') {
     return clamp(cfg.opacity / 100)
   }
@@ -166,79 +164,21 @@ export function computeAlphaFactor(
   return 1 - mask * (1 - localAlpha)
 }
 
-export async function renderFadedBackground(
-  sourceUrl: string,
-  targetWidth: number,
-  targetHeight: number,
-  rawConfig: BackgroundImageConfig,
-): Promise<string | undefined> {
-  if (typeof document === 'undefined' || !targetWidth || !targetHeight) {
-    return undefined
-  }
-
-  const cfg = { ...defaultBackgroundEffect, ...rawConfig }
-  const image = new Image()
-  image.crossOrigin = 'anonymous'
-  image.src = sourceUrl
-  await image.decode()
-
-  const aspect = Math.max(0.1, Math.min(10, targetWidth / targetHeight))
-  const maxSide = 1440
-  const outW = aspect >= 1 ? maxSide : Math.max(64, Math.round(maxSide * aspect))
-  const outH = aspect >= 1 ? Math.max(64, Math.round(maxSide / aspect)) : maxSide
-
+// 只绘制归一化的透明度蒙版。原图独立按每页的实际尺寸裁切，保留高清导出的分辨率。
+export function backgroundMask(cfg: BackgroundImageConfig) {
+  if (cfg.mode === 'overall') return undefined
+  const size = 320
   const canvas = document.createElement('canvas')
-  canvas.width = outW
-  canvas.height = outH
+  canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')
   if (!ctx) return undefined
-
-  const imgAspect = image.naturalWidth / Math.max(1, image.naturalHeight)
-  const zoom = clamp(cfg.zoom / 100, 1, 2.5)
-  let drawW: number
-  let drawH: number
-  if (imgAspect > outW / outH) {
-    drawH = outH * zoom
-    drawW = drawH * imgAspect
-  } else {
-    drawW = outW * zoom
-    drawH = drawW / imgAspect
-  }
-  const offsetX = (outW - drawW) * clamp(cfg.posX / 100)
-  const offsetY = (outH - drawH) * clamp(cfg.posY / 100)
-
-  ctx.clearRect(0, 0, outW, outH)
-  ctx.drawImage(image, offsetX, offsetY, drawW, drawH)
-
-  const maskW = Math.min(outW, 320)
-  const maskH = Math.max(16, Math.round((maskW * outH) / outW))
-  const maskCanvas = document.createElement('canvas')
-  maskCanvas.width = maskW
-  maskCanvas.height = maskH
-  const maskCtx = maskCanvas.getContext('2d')
-  if (!maskCtx) return undefined
-
-  const imgData = maskCtx.createImageData(maskW, maskH)
-  const pixels = imgData.data
-  for (let y = 0; y < maskH; y += 1) {
-    const ny = (y + 0.5) / maskH
-    for (let x = 0; x < maskW; x += 1) {
-      const nx = (x + 0.5) / maskW
-      const alpha = Math.round(clamp(computeAlphaFactor(nx, ny, cfg)) * 255)
-      const i = (y * maskW + x) * 4
-      pixels[i] = 255
-      pixels[i + 1] = 255
-      pixels[i + 2] = 255
-      pixels[i + 3] = alpha
+  const image = ctx.createImageData(size, size)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const alpha = computeAlphaFactor((x + 0.5) / size, (y + 0.5) / size, cfg)
+      image.data[(y * size + x) * 4 + 3] = Math.round(clamp(alpha) * 255)
     }
   }
-  maskCtx.putImageData(imgData, 0, 0)
-
-  ctx.globalCompositeOperation = 'destination-in'
-  ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(maskCanvas, 0, 0, outW, outH)
-  ctx.globalCompositeOperation = 'source-over'
-
-  return canvas.toDataURL('image/png')
+  ctx.putImageData(image, 0, 0)
+  return `url("${canvas.toDataURL()}")`
 }
