@@ -515,6 +515,7 @@ test('keeps the desktop export dialog stable while switching formats', async ({
 
 test('traps modal focus and restores it after closing', async ({ page }) => {
   const openButton = page.locator('.top-export')
+  await expect(openButton).toBeEnabled()
   await openButton.press('Enter')
   const closeButton = page.getByRole('button', { name: '关闭' })
   await expect(closeButton).toBeFocused()
