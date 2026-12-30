@@ -1,14 +1,14 @@
-import { emptyPersonalSignature } from '../lib/signature'
-import { ExportSignature } from './ExportSignature'
 import { getTheme } from '../data/themes'
 import { useState } from 'react'
 import { ImagePlus } from 'lucide-react'
 import { t } from '../i18n'
 import { localize } from '../lib/copy'
+import { resolveEffectiveStyle } from '../lib/proFeatures'
+import { emptyPersonalSignature } from '../lib/signature'
 import { useAppStore } from '../store'
 import { useAccount } from './AccountProvider'
+import { ExportSignature } from './ExportSignature'
 import { ProBadge } from './ProBadge'
-import { ProDialog } from './ProDialog'
 
 async function avatarData(file: File) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 10 * 1024 * 1024)
@@ -34,22 +34,42 @@ export function CleanExportControl({ readOnly = false }: { readOnly?: boolean })
   const locale = useAppStore((s) => s.locale)
   const l = localize(locale)
   const { pro, user } = useAccount()
+  const themeId = useAppStore((s) => s.themeId)
+  const freeThemeId = useAppStore((s) => s.freeThemeId)
+  const freeRemoveWatermark = useAppStore((s) => s.freeRemoveWatermark)
+  const proPreviewSuppressed = useAppStore((s) => s.proPreviewSuppressed)
   const signature = useAppStore((s) => s.signature)
   const canvas = useAppStore((s) => s.canvas)
-  const theme = getTheme(useAppStore((s) => s.themeId))
+  const exportConfig = useAppStore((s) => s.export)
   const inputKind = useAppStore((s) => s.inputKind)
   const update = useAppStore((s) => s.updateSignature)
-  const clean = useAppStore((s) => s.export.removeWatermark)
-  const [locked, setLocked] = useState(false)
+  const setSignatureMode = useAppStore((s) => s.setSignatureMode)
   const [error, setError] = useState(false)
+
+  const effective = resolveEffectiveStyle(
+    {
+      themeId,
+      freeThemeId,
+      freeRemoveWatermark,
+      proPreviewSuppressed,
+      canvas,
+      signature,
+      export: exportConfig,
+    },
+    pro,
+  )
+  const theme = getTheme(effective.themeId)
   const modes = ['MarkGleam', l('无水印', 'No mark', 'なし'), l('自定义', 'Custom', 'カスタム')]
-  const mode = pro
-    ? clean || (readOnly && emptyPersonalSignature(signature))
-      ? 1
-      : signature.custom
-        ? 2
+  const mode = exportConfig.removeWatermark
+    ? 1
+    : effective.customSignature
+      ? readOnly && emptyPersonalSignature(signature)
+        ? 1
+        : 2
+      : effective.hideSignature
+        ? 1
         : 0
-    : 0
+
   if (readOnly)
     return (
       <span className="batch-signature">
@@ -57,11 +77,16 @@ export function CleanExportControl({ readOnly = false }: { readOnly?: boolean })
         {mode === 2 ? signature.name || signature.handle || modes[2] : modes[mode]}
       </span>
     )
+
   return (
     <div className="signature-mode">
       <div className="mode-title">
         {t(locale, 'signature')}
-        {!pro && <ProBadge locale={locale} />}
+        {!pro && (
+          <span className="signature-custom-tag">
+            {l('自定义', 'Custom', 'カスタム')} <ProBadge locale={locale} />
+          </span>
+        )}
       </div>
       <div className="segmented" role="group" aria-label={t(locale, 'signature')}>
         {modes.map((label, index) => (
@@ -71,29 +96,15 @@ export function CleanExportControl({ readOnly = false }: { readOnly?: boolean })
             aria-pressed={mode === index}
             className={index === mode ? 'active' : ''}
             onClick={() => {
-              if (!pro && index !== 0) {
-                setLocked(true)
-                return
-              }
-              useAppStore.setState((s) => ({
-                signature: {
-                  ...s.signature,
-                  custom: index === 2,
-                  name:
-                    index === 2
-                      ? (s.signature.name ?? user?.name?.slice(0, 48) ?? '')
-                      : s.signature.name,
-                },
-                export: { ...s.export, removeWatermark: index === 1 },
-                pendingSettingsUndo: null,
-              }))
+              if (index === 0) setSignatureMode('brand')
+              else if (index === 1) setSignatureMode('none')
+              else setSignatureMode('custom', user?.name?.slice(0, 48) ?? '')
             }}
           >
             {label}
           </button>
         ))}
       </div>
-      {locked && <ProDialog onClose={() => setLocked(false)} />}
       {mode === 2 && (
         <div className="brand-fields">
           {emptyPersonalSignature(signature) && (
@@ -110,7 +121,7 @@ export function CleanExportControl({ readOnly = false }: { readOnly?: boolean })
             aria-hidden="true"
             style={
               {
-                backgroundColor: canvas.transparent ? theme.surface : canvas.backgroundColor,
+                backgroundColor: canvas.transparent ? theme.surface : effective.backgroundColor,
                 '--theme-body-font': theme.bodyFont,
                 '--theme-heading-font': theme.headingFont,
               } as React.CSSProperties
@@ -124,7 +135,7 @@ export function CleanExportControl({ readOnly = false }: { readOnly?: boolean })
               themeId={theme.id}
               canvasWidth={canvas.width}
               contentWidth={canvas.width - 2 * canvas.paddingX}
-              backgroundColor={canvas.backgroundColor}
+              backgroundColor={effective.backgroundColor}
               transparent={canvas.transparent}
             />
           </div>

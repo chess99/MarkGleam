@@ -383,7 +383,7 @@ test('opens export and exposes every free output format', async ({ page }) => {
   ).toBeVisible()
 })
 
-test('requires account membership and ignores legacy local membership state', async ({
+test('lets free users remove watermark while gating PRO features and ignoring legacy local membership', async ({
   page,
 }) => {
   const signature = page
@@ -392,17 +392,17 @@ test('requires account membership and ignores legacy local membership state', as
 
   await expect(signature).toBeVisible()
   await page.getByRole('button', { name: '导出' }).first().click()
-  await page.getByRole('button', {name:'无水印',exact:true}).click()
-  await expect(page.getByRole('dialog', { name: 'MarkGleam PRO' })).toBeVisible()
-  await expect(page.getByRole('link', {name:/查看永久版/})).toHaveAttribute('href','/pricing/')
+  await page.getByRole('button', { name: '无水印', exact: true }).click()
+  await expect(page.locator('.pro-export-gate')).toHaveCount(0)
+  await expect(signature).toHaveCount(0)
+  await expect(page.locator('.export-now')).toBeEnabled()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(1)
-  await expect(signature).toBeVisible()
 
   await page.evaluate(() => {
     localStorage.setItem('md2img-state-v1', JSON.stringify({
       version: 7,
       state: {
+        themeId: 'editorial',
         membership: { status: 'active' },
         export: { removeWatermark: true },
       },
@@ -410,6 +410,9 @@ test('requires account membership and ignores legacy local membership state', as
   })
   await page.reload()
   await expect(signature).toBeVisible()
+  await page.getByRole('button', { name: '导出' }).first().click()
+  await expect(page.locator('.pro-export-gate')).toBeVisible()
+  await expect(page.getByRole('link', { name: /开通 PRO 永久版并导出/ })).toHaveAttribute('href', '/pricing/')
 })
 
 test('lets free users style the required brand signature without hiding it', async ({

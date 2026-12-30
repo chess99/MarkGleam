@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { sampleMarkdown } from './data/sample'
 import { createToolDrafts } from './data/toolSamples'
-import { getTheme } from './data/themes'
+import { getTheme, isCreatorTheme } from './data/themes'
 import { suggestFilename } from './lib/filename'
 import { detectSystemLocale } from './lib/locale'
 import {
@@ -42,6 +42,9 @@ type PersistedDocumentState = Pick<
 
 type PersistedAppState = PersistedDocumentState & {
   localePreference: Locale | null
+  freeThemeId: ThemeId
+  freeRemoveWatermark: boolean
+  proPreviewSuppressed: boolean
 }
 
 interface RouteDefaultsSnapshot {
@@ -59,6 +62,9 @@ interface RouteDefaultsSnapshot {
 
 interface ResettableSettingsSnapshot {
   themeId: ThemeId
+  freeThemeId: ThemeId
+  freeRemoveWatermark: boolean
+  proPreviewSuppressed: boolean
   canvas: CanvasConfig
   signature: SignatureConfig
   export: ExportConfig
@@ -119,6 +125,9 @@ const cloneRouteDefaultsSnapshot = (
 
 const captureResettableSettings = (state: {
   themeId: ThemeId
+  freeThemeId: ThemeId
+  freeRemoveWatermark: boolean
+  proPreviewSuppressed: boolean
   canvas: CanvasConfig
   signature: SignatureConfig
   export: ExportConfig
@@ -126,6 +135,9 @@ const captureResettableSettings = (state: {
   routeDefaultsSnapshot: RouteDefaultsSnapshot | null
 }): ResettableSettingsSnapshot => ({
   themeId: state.themeId,
+  freeThemeId: state.freeThemeId,
+  freeRemoveWatermark: state.freeRemoveWatermark,
+  proPreviewSuppressed: state.proPreviewSuppressed,
   canvas: { ...state.canvas },
   signature: { ...state.signature },
   export: { ...state.export },
@@ -140,6 +152,9 @@ const hasSameResettableSettings = (
   expected: ResettableSettingsSnapshot,
 ) =>
   state.themeId === expected.themeId &&
+  state.freeThemeId === expected.freeThemeId &&
+  state.freeRemoveWatermark === expected.freeRemoveWatermark &&
+  state.proPreviewSuppressed === expected.proPreviewSuppressed &&
   state.canvas === expected.canvas &&
   state.signature === expected.signature &&
   state.export === expected.export &&
@@ -213,6 +228,9 @@ export const defaultDocumentState: DocumentState = {
 
 interface AppStore extends DocumentState {
   localePreference: Locale | null
+  freeThemeId: ThemeId
+  freeRemoveWatermark: boolean
+  proPreviewSuppressed: boolean
   routeDefaultsSnapshot: RouteDefaultsSnapshot | null
   pendingSettingsUndo: PendingSettingsUndo | null
   setToolId: (toolId: ToolId) => void
@@ -228,8 +246,13 @@ interface AppStore extends DocumentState {
   syncLocale: (locale: Locale) => void
   setAppearance: (appearance: Appearance) => void
   setThemeId: (themeId: ThemeId) => void
+  setProPreviewSuppressed: (suppressed: boolean) => void
   updateCanvas: (patch: Partial<CanvasConfig>) => void
   updateSignature: (patch: Partial<SignatureConfig>) => void
+  setSignatureMode: (
+    mode: 'brand' | 'none' | 'custom',
+    defaultName?: string,
+  ) => void
   updateExport: (patch: Partial<ExportConfig>) => void
   setRemoveWatermark: (enabled: boolean) => void
   setCustomCss: (customCss: string) => void
@@ -244,6 +267,9 @@ export const useAppStore = create<AppStore>()(
     (set) => ({
       ...defaultDocumentState,
       localePreference: null,
+      freeThemeId: 'paper',
+      freeRemoveWatermark: false,
+      proPreviewSuppressed: false,
       routeDefaultsSnapshot: null,
       pendingSettingsUndo: null,
       setToolId: (toolId) =>
@@ -386,6 +412,9 @@ export const useAppStore = create<AppStore>()(
             : null
           const after: ResettableSettingsSnapshot = {
             themeId: defaultDocumentState.themeId,
+            freeThemeId: defaultDocumentState.themeId,
+            freeRemoveWatermark: state.export.removeWatermark,
+            proPreviewSuppressed: false,
             canvas: nextCanvas,
             signature: nextSignature,
             export: nextExport,
@@ -475,35 +504,108 @@ export const useAppStore = create<AppStore>()(
         set({ appearance })
       },
       setThemeId: (themeId) =>
-        set((state) => ({
-          themeId,
-          canvas: {
-            ...state.canvas,
-            backgroundColor: getTheme(themeId).surface,
-          },
-          pendingSettingsUndo: null,
-        })),
+        set((state) => {
+          const isCreator = isCreatorTheme(themeId)
+          return {
+            themeId,
+            freeThemeId: isCreator ? state.freeThemeId : themeId,
+            proPreviewSuppressed: isCreator
+              ? false
+              : state.proPreviewSuppressed,
+            canvas: {
+              ...state.canvas,
+              backgroundColor: getTheme(themeId).surface,
+            },
+            pendingSettingsUndo: null,
+          }
+        }),
+      setProPreviewSuppressed: (proPreviewSuppressed) =>
+        set((state) =>
+          state.proPreviewSuppressed === proPreviewSuppressed
+            ? state
+            : { proPreviewSuppressed },
+        ),
       updateCanvas: (patch) =>
-        set((state) => ({
-          canvas: { ...state.canvas, ...patch },
-          pendingSettingsUndo: null,
-        })),
+        set((state) => {
+          const revealsPro =
+            patch.gradient !== undefined ||
+            patch.gradientAngle !== undefined ||
+            patch.gradientStrength !== undefined
+          return {
+            canvas: { ...state.canvas, ...patch },
+            ...(revealsPro ? { proPreviewSuppressed: false } : {}),
+            pendingSettingsUndo: null,
+          }
+        }),
       updateSignature: (patch) =>
-        set((state) => ({
-          signature: { ...state.signature, ...patch },
-          pendingSettingsUndo: null,
-        })),
+        set((state) => {
+          const revealsPro =
+            patch.custom === true ||
+            patch.name !== undefined ||
+            patch.handle !== undefined ||
+            patch.tagline !== undefined ||
+            patch.avatar !== undefined ||
+            patch.squareLogo !== undefined
+          return {
+            signature: { ...state.signature, ...patch },
+            ...(revealsPro ? { proPreviewSuppressed: false } : {}),
+            pendingSettingsUndo: null,
+          }
+        }),
+      setSignatureMode: (mode, defaultName) =>
+        set((state) => {
+          if (mode === 'brand') {
+            return {
+              signature: { ...state.signature, custom: false },
+              export: { ...state.export, removeWatermark: false },
+              freeRemoveWatermark: false,
+              pendingSettingsUndo: null,
+            }
+          }
+          if (mode === 'none') {
+            return {
+              signature: { ...state.signature, custom: false },
+              export: { ...state.export, removeWatermark: true },
+              freeRemoveWatermark: true,
+              pendingSettingsUndo: null,
+            }
+          }
+          return {
+            signature: {
+              ...state.signature,
+              custom: true,
+              name: state.signature.name ?? defaultName ?? '',
+            },
+            export: { ...state.export, removeWatermark: false },
+            proPreviewSuppressed: false,
+            pendingSettingsUndo: null,
+          }
+        }),
       updateExport: (patch) =>
-        set((state) => ({
-          export: { ...state.export, ...patch },
-          pendingSettingsUndo: null,
-        })),
+        set((state) => {
+          const revealsPro =
+            patch.pdfCover === true ||
+            (patch.pdfHeaderStyle !== undefined &&
+              patch.pdfHeaderStyle !== 'line')
+          return {
+            export: { ...state.export, ...patch },
+            ...(patch.removeWatermark !== undefined && !state.signature.custom
+              ? { freeRemoveWatermark: patch.removeWatermark }
+              : {}),
+            ...(revealsPro ? { proPreviewSuppressed: false } : {}),
+            pendingSettingsUndo: null,
+          }
+        }),
       setRemoveWatermark: (enabled) =>
         set((state) => ({
+          signature: enabled
+            ? { ...state.signature, custom: false }
+            : state.signature,
           export: {
             ...state.export,
             removeWatermark: enabled,
           },
+          freeRemoveWatermark: enabled,
           pendingSettingsUndo: null,
         })),
       setCustomCss: (customCss) =>
@@ -517,7 +619,7 @@ export const useAppStore = create<AppStore>()(
     }),
     {
       name: 'md2img-state-v1',
-      version: 8,
+      version: 9,
       migrate: (persisted, version) => {
         const saved = persisted as PersistedAppState & { locale?: Locale }
         let migrated: PersistedAppState = {
@@ -594,6 +696,15 @@ export const useAppStore = create<AppStore>()(
             export: { ...migrated.export, removeWatermark: false },
           }
         }
+        if (version < 9) {
+          const themeId = migrated.themeId ?? 'paper'
+          migrated = {
+            ...migrated,
+            freeThemeId: isCreatorTheme(themeId) ? 'paper' : themeId,
+            freeRemoveWatermark: Boolean(migrated.export?.removeWatermark),
+            proPreviewSuppressed: false,
+          }
+        }
         return migrated
       },
       partialize: (state) => {
@@ -608,6 +719,9 @@ export const useAppStore = create<AppStore>()(
           localePreference: state.localePreference,
           appearance: state.appearance,
           themeId: state.themeId,
+          freeThemeId: state.freeThemeId,
+          freeRemoveWatermark: state.freeRemoveWatermark,
+          proPreviewSuppressed: state.proPreviewSuppressed,
           canvas: snapshot
             ? restoreOverriddenKeys(
                 state.canvas,

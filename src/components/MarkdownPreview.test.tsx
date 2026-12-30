@@ -72,8 +72,8 @@ describe('MarkdownPreview', () => {
     expect(signature).toHaveTextContent('markgleam.com')
   })
 
-  it('removes the signature and reserved gap after clean export is claimed', () => {
-    accountMock.pro = true
+  it('removes the signature and reserved gap for free users when no-mark is enabled', () => {
+    accountMock.pro = false
     useAppStore.getState().setRemoveWatermark(true)
     const surfaceRef = createRef<HTMLDivElement>()
 
@@ -85,6 +85,38 @@ describe('MarkdownPreview', () => {
     expect(surfaceRef.current?.style.getPropertyValue('--signature-safe-gap')).toBe(
       '0px',
     )
+  })
+
+  it('previews creator themes and custom signatures live and falls back cleanly when suppressed', () => {
+    accountMock.pro = false
+    useAppStore.setState({
+      themeId: 'editorial',
+      freeThemeId: 'forest',
+      freeRemoveWatermark: false,
+      proPreviewSuppressed: false,
+      signature: {
+        style: 'minimal',
+        tone: 'subtle',
+        custom: true,
+        name: 'Preview Studio',
+      },
+    })
+    const surfaceRef = createRef<HTMLDivElement>()
+    const { rerender } = render(<MarkdownPreview surfaceRef={surfaceRef} />)
+
+    expect(surfaceRef.current).toHaveAttribute('data-theme', 'editorial')
+    expect(
+      surfaceRef.current?.querySelector('[data-export-signature]'),
+    ).toHaveTextContent('Preview Studio')
+
+    useAppStore.getState().setProPreviewSuppressed(true)
+    rerender(<MarkdownPreview surfaceRef={surfaceRef} />)
+    expect(surfaceRef.current).toHaveAttribute('data-theme', 'forest')
+    expect(
+      surfaceRef.current?.querySelector('[data-export-signature]'),
+    ).toHaveTextContent('MarkGleam')
+    expect(useAppStore.getState().themeId).toBe('editorial')
+    expect(useAppStore.getState().signature.name).toBe('Preview Studio')
   })
 
   it('uses the veiled canvas color without adding a panel and stacks on narrow canvases', () => {

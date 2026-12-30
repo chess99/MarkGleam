@@ -38,19 +38,19 @@
       "sections":{
         "zh-CN":[
           ["作品与授权","你保留对自己作品的权利。请确保有权使用、发布和分享输入的内容、字体、图片及品牌素材。不得侵害他人权利、干扰服务运行或转售账号。"],
-          ["免费版与 PRO 永久版","免费版可不限次数导出并包含 MarkGleam 署名。PRO 永久版一次付款，不自动续费，绑定购买账号，可跨设备使用。永久权益覆盖购买时列明的本地 PRO 功能，包括自定义署名、样式预设、创作者主题、渐变和 PDF 品牌设计。未来另售的云端或 AI 服务不在此范围内。"],
+          ["免费版与 PRO 永久版","免费版可不限次数导出，支持一键切换无水印或保留 MarkGleam 署名。PRO 永久版一次付款，不自动续费，绑定购买账号，可跨设备使用。永久权益覆盖购买时列明的本地 PRO 功能，包括自定义个人品牌署名、样式预设、创作者主题、渐变和 PDF 品牌设计。未来另售的云端或 AI 服务不在此范围内。"],
           ["结账与账号","请在支付前确认账号、价格和币种。支付确认后开通权益。妥善保管登录账号和验证码。删除账号将永久失去权益，退款需单独申请。"],
           ["保存与兼容性","请备份重要文稿和素材。浏览器性能、第三方图片加载权限和字体支持可能影响导出。遇到问题请附上浏览器版本和复现步骤联系我们。适用法律赋予消费者的权利不受影响。"]
         ],
         "en":[
           ["Your work","You retain your rights to your work. Make sure you have permission to use and share the text, images, fonts and brand assets you supply. Do not infringe others’ rights, disrupt the service or resell accounts."],
-          ["Free and PRO Lifetime","Free exports are unlimited and include a MarkGleam signature. PRO Lifetime is a one-time purchase for your account across devices, with no automatic renewal. It covers the local PRO features listed at purchase, including custom signatures, presets, creator themes, gradients and PDF branding. Separately sold future cloud or AI services are excluded."],
+          ["Free and PRO Lifetime","Free exports are unlimited and let you toggle between watermark-free output or a MarkGleam signature. PRO Lifetime is a one-time purchase for your account across devices, with no automatic renewal. It covers the local PRO features listed at purchase, including custom brand signatures, presets, creator themes, gradients and PDF branding. Separately sold future cloud or AI services are excluded."],
           ["Payment and access","Check the account, price and currency before paying. Access begins after payment confirmation. Protect your account and login codes. Deleting your account permanently ends access. Refunds require a separate request."],
           ["Storage and compatibility","Back up important documents and assets. Browser limits, remote image permissions and font support can affect exports. For help, send your browser version and steps to reproduce the problem. Your statutory consumer rights remain unchanged."]
         ],
         "ja":[
           ["作品と権利","作品の権利はご本人に帰属します。使用・共有する文章、画像、フォント、ブランド素材の権利をご確認ください。権利侵害、サービスの妨害、アカウントの転売は禁止します。"],
-          ["無料版と PRO 買い切り版","無料版は回数無制限で MarkGleam の署名が入ります。PRO は一度のお支払いで、購入アカウントを複数の端末で利用でき、自動更新はありません。購入時に記載された署名、プリセット、限定テーマ、グラデーション、PDF のブランド設定などのローカル機能が対象です。将来別売りとなるクラウド・AI サービスは対象外です。"],
+          ["無料版と PRO 買い切り版","無料版は回数無制限で、透かしなしと MarkGleam 署名を自由に切り替えられます。PRO は一度のお支払いで、購入アカウントを複数の端末で利用でき、自動更新はありません。購入時に記載された独自署名、プリセット、限定テーマ、グラデーション、PDF のブランド設定などのローカル機能が対象です。将来別売りとなるクラウド・AI サービスは対象外です。"],
           ["お支払いとアカウント","決済前にアカウント、金額、通貨をご確認ください。入金確認後に利用できます。認証コードは他人に渡さないでください。アカウント削除で利用権は失われ、返金には別途申請が必要です。"],
           ["保存と互換性","大切な文書や素材はバックアップしてください。ブラウザの性能、外部画像の制限、フォントの対応状況により書き出し結果が変わる場合があります。不具合の際はブラウザのバージョンと手順をお知らせください。法令上の消費者の権利は制限されません。"]
         ]

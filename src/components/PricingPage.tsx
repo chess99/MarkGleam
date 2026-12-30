@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { ArrowLeft, Check, Sun, Moon } from 'lucide-react'
 import { PoweredBy } from '../../saas/src/ui/PoweredBy'
-import { homePath, pagePath, offer } from '../config/pricing'
+import { homePath, pagePath, offer, saveReturnPath } from '../config/pricing'
 import { PRODUCT } from '../config/product'
 import policy from '../data/policies.json'
 import pricing from '../data/pricing.json'
@@ -31,6 +31,9 @@ export function PricingPage({
   useEffect(() => {
     persistLocale(locale)
   }, [persistLocale, locale])
+  useEffect(() => {
+    saveReturnPath(window.location.search)
+  }, [])
   const home = homePath(locale)
   const { access, loading, failed } = useAccount()
   const plan = access?.plan
@@ -58,7 +61,7 @@ export function PricingPage({
       'Custom fonts, background images and CSS',
       'フォント、背景画像、CSS のカスタマイズ',
     ),
-    l('保留 MarkGleam 署名', 'Includes a MarkGleam signature', 'MarkGleam の署名付き'),
+    l('支持一键切换无水印或 MarkGleam 署名', 'Free watermark-free export or optional MarkGleam signature', '透かしなし・MarkGleam 署名を無料で切替'),
   ]
   return (
     <main className="pricing-page">

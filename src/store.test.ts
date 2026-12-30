@@ -125,7 +125,59 @@ describe('app store product state', () => {
   it('stores only the clean-export preference and never a local membership', () => {
     useAppStore.getState().setRemoveWatermark(true)
     expect(useAppStore.getState().export.removeWatermark).toBe(true)
-    expect(persistedState()).toMatchObject({ export: { removeWatermark: true } })
+    expect(useAppStore.getState().freeRemoveWatermark).toBe(true)
+    expect(persistedState()).toMatchObject({
+      export: { removeWatermark: true },
+      freeRemoveWatermark: true,
+    })
+    expect(persistedState()).not.toHaveProperty('membership')
+  })
+
+  it('tracks free baseline and reveals suppressed PRO preview on PRO edits', () => {
+    useAppStore.getState().setThemeId('forest')
+    useAppStore.getState().setSignatureMode('none')
+    expect(useAppStore.getState()).toMatchObject({
+      freeThemeId: 'forest',
+      freeRemoveWatermark: true,
+    })
+
+    useAppStore.getState().setThemeId('editorial')
+    useAppStore.getState().updateCanvas({ gradient: 4 })
+    useAppStore.getState().setSignatureMode('custom', 'Luna')
+    useAppStore.getState().setProPreviewSuppressed(true)
+    expect(useAppStore.getState()).toMatchObject({
+      themeId: 'editorial',
+      freeThemeId: 'forest',
+      freeRemoveWatermark: true,
+      proPreviewSuppressed: true,
+      canvas: { gradient: 4 },
+      signature: { custom: true, name: 'Luna' },
+    })
+
+    useAppStore.getState().updateCanvas({ gradientStrength: 42 })
+    expect(useAppStore.getState().proPreviewSuppressed).toBe(false)
+  })
+
+  it('strips legacy v7 membership while initializing v9 preview fields', async () => {
+    localStorage.setItem(
+      'md2img-state-v1',
+      JSON.stringify({
+        version: 7,
+        state: {
+          themeId: 'noir',
+          membership: { status: 'active' },
+          export: { ...defaultExport, removeWatermark: true },
+        },
+      }),
+    )
+    await useAppStore.persist.rehydrate()
+    expect(useAppStore.getState()).toMatchObject({
+      themeId: 'noir',
+      freeThemeId: 'paper',
+      freeRemoveWatermark: false,
+      proPreviewSuppressed: false,
+      export: { removeWatermark: false },
+    })
     expect(persistedState()).not.toHaveProperty('membership')
   })
 

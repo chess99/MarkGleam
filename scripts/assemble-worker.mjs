@@ -1,6 +1,6 @@
 import product from '../saas/src/product.json' with { type: 'json' }
 import assert from 'node:assert/strict'
-import { appendFile, cp, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, cp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -27,11 +27,13 @@ config.assets.run_worker_first = [
   ...product.externalApp.pricing,
 ].flatMap((path) => (path === '/' ? [path] : [path.slice(0, -1), path]))
 await writeFile(configFile, JSON.stringify(config, null, 2) + '\n')
-await cp(resolve(root, 'dist'), resolve(target, 'public'), {
-  recursive: true,
-  errorOnExist: true,
-  force: false,
-})
+for (const entry of await readdir(resolve(root, 'dist'))) {
+  await cp(resolve(root, 'dist', entry), resolve(target, 'public', entry), {
+    recursive: true,
+    errorOnExist: true,
+    force: false,
+  })
+}
 await appendFile(
   resolve(target, 'public/_headers'),
   '\n/editor-assets/*\n  cache-control: public, max-age=31536000, immutable\n',

@@ -1,7 +1,3 @@
-import { useStylePreview, previewActive } from '../lib/stylePreview'
-import { ProDialog } from './ProDialog'
-import { emptyPersonalSignature } from '../lib/signature'
-import { PdfBrand } from './PdfBrand'
 import { useEffect, useRef, useState } from 'react'
 import {
   CheckCircle2,
@@ -14,8 +10,10 @@ import {
   Printer,
   X,
 } from 'lucide-react'
+import { offer, pricingUrlWithReturn } from '../config/pricing'
 import { t } from '../i18n'
 import { trackEvent } from '../lib/analytics'
+import { localize } from '../lib/copy'
 import {
   FixedPageOverflowError,
   runExport,
@@ -23,12 +21,18 @@ import {
 } from '../lib/export'
 import { suggestFilename } from '../lib/filename'
 import { runPrint } from '../lib/print'
+import {
+  getConfiguredProFeatures,
+  getProFeatureLabel,
+  resolveEffectiveStyle,
+} from '../lib/proFeatures'
 import { useAppStore } from '../store'
 import type { ExportFormat } from '../types'
-import { CleanExportControl } from './CleanExportControl'
 import { useAccount } from './AccountProvider'
+import { CleanExportControl } from './CleanExportControl'
 import { Field } from './Field'
 import { Modal } from './Modal'
+import { PdfBrand } from './PdfBrand'
 
 const formatMeta: {
   id: ExportFormat
@@ -45,6 +49,11 @@ const formatMeta: {
   { id: 'split-zip', icon: FileArchive, label: 'ZIP parts' },
 ]
 
+const waitForRepaint = () =>
+  new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  )
+
 interface ExportDialogProps {
   source?: string
   surface: HTMLElement
@@ -52,14 +61,31 @@ interface ExportDialogProps {
   onToast: (message: string, kind?: 'success' | 'error') => void
 }
 
-export function ExportDialog({ source, surface, onClose, onToast }: ExportDialogProps) {
+export function ExportDialog({
+  source,
+  surface,
+  onClose,
+  onToast,
+}: ExportDialogProps) {
   const locale = useAppStore((state) => state.locale)
+  const l = localize(locale)
   const markdown = useAppStore((state) => source ?? state.markdown)
+  const themeId = useAppStore((state) => state.themeId)
+  const freeThemeId = useAppStore((state) => state.freeThemeId)
+  const freeRemoveWatermark = useAppStore(
+    (state) => state.freeRemoveWatermark,
+  )
+  const proPreviewSuppressed = useAppStore(
+    (state) => state.proPreviewSuppressed,
+  )
+  const setProPreviewSuppressed = useAppStore(
+    (state) => state.setProPreviewSuppressed,
+  )
+  const canvas = useAppStore((state) => state.canvas)
   const config = useAppStore((state) => state.export)
-  const { pro, loading } = useAccount()
-  const preview = useStylePreview(previewActive)
   const signature = useAppStore((s) => s.signature)
   const updateExport = useAppStore((state) => state.updateExport)
+  const { access, pro, loading } = useAccount()
   const filenameInitialized = useRef(false)
   const abortControllerRef = useRef<AbortController | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -67,22 +93,63 @@ export function ExportDialog({ source, surface, onClose, onToast }: ExportDialog
   const [optimizeLongPdf, setOptimizeLongPdf] = useState(true)
   const [preservePrintBackground, setPreservePrintBackground] = useState(false)
   const [completedFingerprint, setCompletedFingerprint] = useState<string>()
-  const cleanExportEnabled =
-    pro &&
-    (config.removeWatermark || emptyPersonalSignature(signature))
-  const effectiveConfig = {
-    ...config,
-    removeWatermark: cleanExportEnabled,
-    pdfCover: pro && config.pdfCover,
-    pdfHeaderStyle:
-      pro ? config.pdfHeaderStyle : undefined,
+
+  const activeProFeatures =
+    !pro && !proPreviewSuppressed
+      ? getConfiguredProFeatures(
+          { themeId, canvas, signature, export: config },
+          { format: config.format },
+        )
+      : []
+  const blockedByPro = activeProFeatures.length > 0
+
+  const effectiveStyle = resolveEffectiveStyle(
+    {
+      themeId,
+      freeThemeId,
+      freeRemoveWatermark,
+      proPreviewSuppressed,
+      canvas,
+      signature,
+      export: config,
+    },
+    pro,
+  )
+
+  const buildEffectiveConfig = (freeFallback = false) => {
+    const resolved = freeFallback
+      ? resolveEffectiveStyle(
+          {
+            themeId,
+            freeThemeId,
+            freeRemoveWatermark,
+            proPreviewSuppressed: true,
+            canvas,
+            signature,
+            export: config,
+          },
+          false,
+        )
+      : effectiveStyle
+    return {
+      ...config,
+      removeWatermark: resolved.hideSignature,
+      pdfCover: !freeFallback && pro && Boolean(config.pdfCover),
+      pdfHeaderStyle:
+        !freeFallback && pro ? config.pdfHeaderStyle : undefined,
+    }
   }
+
+  const effectiveConfig = buildEffectiveConfig(false)
+  const cleanExportEnabled = effectiveConfig.removeWatermark
   const exportFingerprint = JSON.stringify([
     effectiveConfig,
     markdown,
     signature,
   ])
   const done = completedFingerprint === exportFingerprint
+  const plan = access?.plan
+  const { currency, price } = offer(plan?.price)
 
   useEffect(() => {
     if (filenameInitialized.current) return
@@ -107,15 +174,21 @@ export function ExportDialog({ source, surface, onClose, onToast }: ExportDialog
     updateExport(patch)
   }
 
-  const handleExport = async () => {
+  const handleExport = async (freeFallback = false) => {
     const controller = new AbortController()
     abortControllerRef.current = controller
     setExporting(true)
     setProgress(undefined)
     setCompletedFingerprint(undefined)
     try {
+      if (freeFallback) {
+        setProPreviewSuppressed(true)
+        await waitForRepaint()
+      }
+      const runConfig = buildEffectiveConfig(freeFallback)
+      const isClean = runConfig.removeWatermark
       if (config.format === 'print') {
-        await runPrint(surface, effectiveConfig, {
+        await runPrint(surface, runConfig, {
           preserveBackground: preservePrintBackground,
         })
         trackEvent('export_completed', {
@@ -123,19 +196,19 @@ export function ExportDialog({ source, surface, onClose, onToast }: ExportDialog
           delivered_format: 'print',
           scale: 1,
           parts: 1,
-          clean_export: cleanExportEnabled,
+          clean_export: isClean,
         })
-        if (effectiveConfig.removeWatermark) {
+        if (runConfig.removeWatermark) {
           trackEvent('clean_export_completed', {
             source: 'export',
-            format: effectiveConfig.format,
+            format: runConfig.format,
           })
         }
         onToast(t(locale, 'printDialogOpened'))
         return
       }
 
-      const result = await runExport(surface, effectiveConfig, {
+      const result = await runExport(surface, runConfig, {
         signal: controller.signal,
         onProgress: setProgress,
         optimizeLongPdf,
@@ -145,15 +218,17 @@ export function ExportDialog({ source, surface, onClose, onToast }: ExportDialog
         delivered_format: result.format,
         scale: config.scale,
         parts: result.parts ?? 1,
-        clean_export: cleanExportEnabled,
+        clean_export: isClean,
       })
-      if (effectiveConfig.removeWatermark) {
+      if (runConfig.removeWatermark) {
         trackEvent('clean_export_completed', {
           source: 'export',
-          format: effectiveConfig.format,
+          format: runConfig.format,
         })
       }
-      setCompletedFingerprint(exportFingerprint)
+      if (!freeFallback) {
+        setCompletedFingerprint(exportFingerprint)
+      }
       if (config.format === 'clipboard' && result.format === 'png') {
         onToast(t(locale, 'copyFallback'))
       } else {
@@ -193,8 +268,6 @@ export function ExportDialog({ source, surface, onClose, onToast }: ExportDialog
     ? Math.round((progress.completed / Math.max(1, progress.total)) * 100)
     : 0
 
-  if (preview && !pro)
-    return <ProDialog preview onClose={onClose} />
   return (
     <Modal
       title={t(locale, 'export')}
@@ -519,44 +592,90 @@ export function ExportDialog({ source, surface, onClose, onToast }: ExportDialog
                 : 'exportSignatureNotice',
             )}
           </p>
-          <button
-            disabled={loading && !exporting}
-            className={`primary-button export-now ${exporting ? 'is-cancel' : ''}`}
-            type="button"
-            onClick={() => {
-              if (exporting) cancelExport()
-              else void handleExport()
-            }}
-          >
-            {exporting ? (
-              <>
-                {progress ? (
-                  <X size={18} />
-                ) : (
-                  <LoaderCircle className="spin" size={18} />
+
+          {blockedByPro && !exporting ? (
+            <div className="pro-export-gate" role="region" aria-label="MarkGleam PRO">
+              <p>
+                {l(
+                  '当前作品包含以下 PRO 效果，开通永久版后可直接导出（已调好的设置会保留）：',
+                  'This visual uses PRO features. Upgrade once to export it as designed (your draft is kept):',
+                  '現在の作品には以下の PRO 機能が含まれています（編集内容は保持されます）：',
                 )}
-                {t(locale, 'cancelExport')}
-              </>
-            ) : done ? (
-              <>
-                <CheckCircle2 size={18} />
-                {t(locale, 'exportSuccess')}
-              </>
-            ) : (
-              <>
-                {config.format === 'print' ? (
-                  <Printer size={18} />
-                ) : (
-                  <Download size={18} />
+              </p>
+              <div className="pro-feature-chips">
+                {activeProFeatures.map((id) => (
+                  <span key={id}>{getProFeatureLabel(id, locale)}</span>
+                ))}
+              </div>
+              <a
+                className="primary-button"
+                href={pricingUrlWithReturn(locale, window.location.pathname)}
+              >
+                {l(
+                  '开通 PRO 永久版并导出',
+                  'Upgrade to PRO & export',
+                  'PRO にアップグレードして書き出す',
                 )}
-                {config.format === 'clipboard'
-                  ? t(locale, 'copyImage')
-                  : config.format === 'print'
-                    ? t(locale, 'printPdf')
-                    : t(locale, 'download')}
-              </>
-            )}
-          </button>
+                {plan && (
+                  <>
+                    {' '}
+                    · {currency} {price}
+                  </>
+                )}
+              </a>
+              <button
+                type="button"
+                className="asset-button"
+                disabled={loading}
+                onClick={() => void handleExport(true)}
+              >
+                {l(
+                  '暂隐 PRO 效果，免费导出',
+                  'Export free style (keep PRO draft)',
+                  'PRO 効果を隠して無料書き出し',
+                )}
+              </button>
+            </div>
+          ) : (
+            <button
+              disabled={loading && !exporting}
+              className={`primary-button export-now ${exporting ? 'is-cancel' : ''}`}
+              type="button"
+              onClick={() => {
+                if (exporting) cancelExport()
+                else void handleExport(false)
+              }}
+            >
+              {exporting ? (
+                <>
+                  {progress ? (
+                    <X size={18} />
+                  ) : (
+                    <LoaderCircle className="spin" size={18} />
+                  )}
+                  {t(locale, 'cancelExport')}
+                </>
+              ) : done ? (
+                <>
+                  <CheckCircle2 size={18} />
+                  {t(locale, 'exportSuccess')}
+                </>
+              ) : (
+                <>
+                  {config.format === 'print' ? (
+                    <Printer size={18} />
+                  ) : (
+                    <Download size={18} />
+                  )}
+                  {config.format === 'clipboard'
+                    ? t(locale, 'copyImage')
+                    : config.format === 'print'
+                      ? t(locale, 'printPdf')
+                      : t(locale, 'download')}
+                </>
+              )}
+            </button>
+          )}
         </section>
       </div>
     </Modal>

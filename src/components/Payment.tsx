@@ -1,6 +1,6 @@
 import { Check, RefreshCw } from 'lucide-react'
 import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { homePath } from '../config/pricing'
+import { clearReturnPath, readReturnPath } from '../config/pricing'
 import pricing from '../data/pricing.json'
 import { formatMembershipDate, RequestError } from '../lib/account'
 import {
@@ -97,7 +97,11 @@ export function Payment({ locale }: { locale: Locale }) {
           <Check size={16} />
           {l('已开通 PRO 永久版', 'PRO Lifetime is active', 'PRO 買い切り版を利用中')}
         </strong>
-        <a className="primary-button" href={homePath(locale)}>
+        <a
+          className="primary-button"
+          href={readReturnPath(locale)}
+          onClick={() => clearReturnPath()}
+        >
           {l('开始创作', 'Open editor', 'エディターへ')}
         </a>
       </div>

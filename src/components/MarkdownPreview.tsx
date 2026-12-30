@@ -1,5 +1,3 @@
-import { useStylePreview } from '../lib/stylePreview'
-import { emptyPersonalSignature } from '../lib/signature'
 import { gradient } from '../data/creator'
 import {
   useCallback,
@@ -13,11 +11,12 @@ import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import type { Components } from 'react-markdown'
-import { getTheme, isCreatorTheme } from '../data/themes'
+import { getTheme } from '../data/themes'
 import { t } from '../i18n'
 import { loadAssetUrl } from '../lib/assets'
 import { scopeCustomCss } from '../lib/css'
 import { remarkPageBreak } from '../lib/pagebreak'
+import { resolveEffectiveStyle } from '../lib/proFeatures'
 import { getSplitPagePlan, type SplitPagePlan } from '../lib/splitPagination'
 import { useAppStore } from '../store'
 import type { InputKind } from '../types'
@@ -41,6 +40,7 @@ interface MarkdownPreviewProps {
   inputKind?: InputKind
   codeLanguage?: string
   surfaceId?: string
+  forceFree?: boolean
 }
 
 const remarkPlugins = [remarkPageBreak, remarkGfm, remarkMath]
@@ -82,6 +82,7 @@ export function MarkdownPreview({
   inputKind: explicitInputKind,
   codeLanguage: explicitCodeLanguage,
   surfaceId = 'md2img-export-surface',
+  forceFree = false,
 }: MarkdownPreviewProps) {
   const storedMarkdown = useAppStore((state) => state.markdown)
   const storedInputKind = useAppStore((state) => state.inputKind)
@@ -90,14 +91,42 @@ export function MarkdownPreview({
   const inputKind = explicitInputKind ?? storedInputKind
   const codeLanguage = explicitCodeLanguage ?? storedCodeLanguage
   const selectedTheme = useAppStore((state) => state.themeId)
+  const freeThemeId = useAppStore((state) => state.freeThemeId)
+  const freeRemoveWatermark = useAppStore((state) => state.freeRemoveWatermark)
+  const proPreviewSuppressed = useAppStore(
+    (state) => state.proPreviewSuppressed,
+  )
   const canvas = useAppStore((state) => state.canvas)
   const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
   const { pro } = useAccount()
-  const fallback = !pro && isCreatorTheme(selectedTheme)
-  const trial = useStylePreview()
-  const preview = pro || surfaceId === 'md2img-batch-export-surface' ? undefined : trial
-  const themeId = preview?.theme ?? (fallback ? 'paper' : selectedTheme)
+  const effective = useMemo(
+    () =>
+      resolveEffectiveStyle(
+        {
+          themeId: selectedTheme,
+          freeThemeId,
+          freeRemoveWatermark,
+          proPreviewSuppressed: forceFree ? true : proPreviewSuppressed,
+          canvas,
+          signature,
+          export: exportConfig,
+        },
+        forceFree ? false : pro,
+      ),
+    [
+      canvas,
+      exportConfig,
+      forceFree,
+      freeRemoveWatermark,
+      freeThemeId,
+      pro,
+      proPreviewSuppressed,
+      selectedTheme,
+      signature,
+    ],
+  )
+  const themeId = effective.themeId
   const locale = useAppStore((state) => state.locale)
   const customCss = useAppStore((state) => state.customCss)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -113,8 +142,7 @@ export function MarkdownPreview({
   const [katexPlugin, setKatexPlugin] = useState<RehypePlugin>()
   const [highlightPlugin, setHighlightPlugin] = useState<RehypePlugin>()
   const theme = useMemo(() => getTheme(themeId), [themeId])
-  const cleanExportEnabled =
-    pro && (exportConfig.removeWatermark || emptyPersonalSignature(signature))
+  const cleanExportEnabled = effective.hideSignature
   const needsKatex = useMemo(
     () => inputKind === 'markdown' && containsMath(markdown),
     [inputKind, markdown],
@@ -287,14 +315,12 @@ export function MarkdownPreview({
       ? backgroundAsset.url
       : undefined
 
-  const color =
-    fallback || preview?.theme ? theme.surface : canvas.backgroundColor
-  const settings = pro ? canvas : preview
+  const color = effective.backgroundColor
   const fill =
-    settings?.gradient !== undefined
-      ? gradient(settings.gradient, settings.gradientAngle)
+    effective.gradient !== undefined
+      ? gradient(effective.gradient, effective.gradientAngle)
       : undefined
-  const tint = Math.round(255 * (1 - (settings?.gradientStrength ?? 30) / 100))
+  const tint = Math.round(255 * (1 - (effective.gradientStrength ?? 30) / 100))
     .toString(16)
     .padStart(2, '0')
   const style = {
@@ -396,7 +422,11 @@ export function MarkdownPreview({
             </article>
             {!cleanExportEnabled && (
               <ExportSignature
-                config={pro ? signature : { ...signature, custom: false }}
+                config={
+                  effective.customSignature
+                    ? signature
+                    : { ...signature, custom: false }
+                }
                 inputKind={inputKind}
                 locale={locale}
                 themeId={themeId}

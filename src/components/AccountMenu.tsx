@@ -32,6 +32,7 @@ export function AccountMenu() {
     setError('')
     try {
       await signOut()
+      useAppStore.getState().setProPreviewSuppressed(true)
       close()
       await sessionChanged()
     } catch {

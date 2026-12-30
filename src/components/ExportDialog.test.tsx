@@ -7,6 +7,9 @@ import { ExportDialog } from './ExportDialog'
 const exportMock = vi.hoisted(() => vi.fn())
 const printMock = vi.hoisted(() => vi.fn())
 const accountMock = vi.hoisted(() => ({
+  access: {
+    plan: { id: 'pro-lifetime', name: 'MarkGleam PRO', price: 1500, credits: 0 },
+  },
   user: { id: 'u1', name: 'Test', email: 'test@example.com' },
   pro: false,
   loading: false,
@@ -38,6 +41,11 @@ describe('ExportDialog', () => {
     useAppStore.setState({
       markdown: '# Retry export',
       locale: 'en',
+      themeId: 'paper',
+      freeThemeId: 'paper',
+      freeRemoveWatermark: false,
+      proPreviewSuppressed: false,
+      signature: { style: 'minimal', tone: 'subtle' },
       export: { ...defaultExport, filename: 'retry-export' },
     })
   })
@@ -74,14 +82,14 @@ describe('ExportDialog', () => {
     expect(exportMock).toHaveBeenCalledTimes(2)
   })
 
-  it('honors an existing member’s choice to export without the signature', async () => {
+  it('lets free users export without the MarkGleam signature', async () => {
     exportMock.mockResolvedValueOnce({
       filename: 'retry-export.png',
       format: 'png',
     })
     const onToast = vi.fn()
 
-    accountMock.pro = true
+    accountMock.pro = false
 
     render(
       <ExportDialog
@@ -97,6 +105,56 @@ describe('ExportDialog', () => {
     expect(exportMock.mock.calls[0]?.[1]).toMatchObject({
       removeWatermark: true,
     })
+  })
+
+  it('shows the PRO export gate with return link and preserves drafts on free fallback', async () => {
+    exportMock.mockResolvedValueOnce({
+      filename: 'retry-export.png',
+      format: 'png',
+    })
+    window.history.replaceState({}, '', '/en/markdown-to-pdf/')
+    useAppStore.setState({
+      themeId: 'editorial',
+      freeThemeId: 'paper',
+      proPreviewSuppressed: false,
+      signature: {
+        style: 'minimal',
+        tone: 'subtle',
+        custom: true,
+        name: 'Atlas Studio',
+      },
+      export: { ...defaultExport, format: 'pdf', pdfCover: true },
+    })
+
+    render(
+      <ExportDialog
+        surface={document.createElement('div')}
+        onClose={vi.fn()}
+        onToast={vi.fn()}
+      />,
+    )
+
+    const upgradeLink = screen.getByRole('link', { name: /Upgrade to PRO & export/ })
+    expect(upgradeLink).toHaveAttribute(
+      'href',
+      '/en/pricing/?returnTo=%2Fen%2Fmarkdown-to-pdf%2F',
+    )
+    expect(screen.getByText('Creator theme')).toBeInTheDocument()
+    expect(screen.getByText('Custom signature')).toBeInTheDocument()
+    expect(screen.getByText('PDF cover & header')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Export free style/ }))
+    await waitFor(() => expect(exportMock).toHaveBeenCalledOnce())
+    expect(exportMock.mock.calls[0]?.[1]).toMatchObject({
+      pdfCover: false,
+    })
+    expect(useAppStore.getState()).toMatchObject({
+      themeId: 'editorial',
+      proPreviewSuppressed: true,
+      signature: { custom: true, name: 'Atlas Studio' },
+      export: { pdfCover: true },
+    })
+    window.history.replaceState({}, '', '/')
   })
 
   it('shows page progress and cancels an in-progress export', async () => {

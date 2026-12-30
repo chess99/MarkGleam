@@ -1,23 +1,23 @@
 {
   "visual-workspace": {
     "title": "MarkGleam：Markdown・コード・図表を画像に変換",
-    "description": "Markdown、コード、Mermaid、LaTeX を共有しやすい PNG、WebP、SVG、PDF に変換。処理はブラウザ内で完結し、PRO では透かしの削除やオリジナル署名の追加ができます。",
+    "description": "Markdown、コード、Mermaid、LaTeX を共有しやすい PNG、WebP、SVG、PDF に変換。処理はブラウザ内で完結し、無料版でも透かしなしで書き出せます。PRO では独自ブランド署名と限定スタイルを利用できます。",
     "h1": "構造化コンテンツを共有しやすいビジュアルに",
     "intro": "Markdown、コード、Mermaid、LaTeX を一つのワークスペースで編集できます。テーマ、キャンバス、文字を調整し、文書やSNS向けの画像・PDFとして書き出せます。",
     "steps": ["コンテンツの種類を選び、元の内容を貼り付ける", "テーマ、キャンバス、ブランド署名を調整する", "画像または PDF を選んで書き出す"],
-    "limitations": "リモート画像を書き出せるかどうかは、配信元サイトの CORS 設定に依存します。無料版ではプレビューに表示される MarkGleam の署名が残ります。",
+    "limitations": "リモート画像を書き出せるかどうかは、配信元サイトの CORS 設定に依存します。無料版でも透かしなし書き出しに切り替えでき、PRO では独自ブランド署名を利用できます。",
     "sample": "# Markdown を画像にする\n\n左側で編集すると、プレビューがすぐに更新されます。書き出す前にテーマ、キャンバス、余白を調整できます。\n\n## 大切なポイント\n\n- **明快な構成**：見出し、リスト、表で情報を整理\n- **技術文書に対応**：コードのハイライトと KaTeX 数式を表示\n- **ローカル処理**：本文とローカル素材はこのブラウザ内に保持\n\n> 良い組版は、細部より先に要点を伝えます。\n\n```ts\nconst document = { title: '四半期レビュー', status: 'ready' }\nconsole.log(`${document.title}: ${document.status}`)\n```\n\n$E = mc^2$ のようなインライン数式も自然に配置できます。\n\n$$\n\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\n| 形式 | 用途 |\n| --- | --- |\n| PNG / WebP | Web ページや SNS 投稿 |\n| SVG | 拡大・縮小が必要なコンテンツ |\n| PDF | 共有や印刷 |",
-    "schemaFeatures": ["Markdown、コード、Mermaid、LaTeX の入力", "PNG、JPEG、WebP、SVG、PDF への書き出し", "ブラウザ内でのローカル処理と無料版のブランド署名"]
+    "schemaFeatures": ["Markdown、コード、Mermaid、LaTeX の入力", "PNG、JPEG、WebP、SVG、PDF への書き出し", "ブラウザ内でのローカル処理と無料の透かしなし書き出し"]
   },
   "markdown-to-image": {
     "title": "無料 Markdown 画像変換：PNG・WebP・SVG · MarkGleam",
-    "description": "Markdown を PNG、JPEG、WebP、SVG、PDF に無料で変換。コードハイライト、KaTeX、Mermaid に対応し、処理はブラウザ内で完結します。無料版には小さなブランド署名が入ります。",
+    "description": "Markdown を PNG、JPEG、WebP、SVG、PDF に無料で変換。コードハイライト、KaTeX、Mermaid に対応し、処理はブラウザ内で完結します。無料版でも透かしなしで書き出せます。",
     "h1": "Markdown を画像に変換",
     "intro": "Markdown を貼り付け、テーマ、キャンバス、文字を調整して、必要な画像形式で書き出せます。文書とローカル素材はこのブラウザ内だけで処理されます。",
     "steps": ["Markdown を貼り付けるかファイルを読み込む", "プレビューでテーマとキャンバスを調整する", "形式を選んで書き出す"],
     "limitations": "リモート画像を書き出せるかどうかは画像配信元の CORS 設定に依存します。ブロックされた場合は、画像をダウンロードしてからエディターへドロップしてください。",
     "sample": "# Markdown を画像にする\n\n左側で編集すると、プレビューがすぐに更新されます。書き出す前にテーマ、キャンバス、余白を調整できます。\n\n## 大切なポイント\n\n- **明快な構成**：見出し、リスト、表で情報を整理\n- **技術文書に対応**：コードのハイライトと KaTeX 数式を表示\n- **ローカル処理**：本文とローカル素材はこのブラウザ内に保持\n\n> 良い組版は、細部より先に要点を伝えます。\n\n```ts\nconst document = { title: '四半期レビュー', status: 'ready' }\nconsole.log(`${document.title}: ${document.status}`)\n```\n\n$E = mc^2$ のようなインライン数式も自然に配置できます。\n\n$$\n\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}\n$$\n\n| 形式 | 用途 |\n| --- | --- |\n| PNG / WebP | Web ページや SNS 投稿 |\n| SVG | 拡大・縮小が必要なコンテンツ |\n| PDF | 共有や印刷 |",
-    "schemaFeatures": ["Markdown を PNG、JPEG、WebP、SVG、PDF に変換", "コードハイライト、KaTeX 数式、Mermaid 図表", "ブラウザ内でのローカル処理と無料版のブランド署名"]
+    "schemaFeatures": ["Markdown を PNG、JPEG、WebP、SVG、PDF に変換", "コードハイライト、KaTeX 数式、Mermaid 図表", "ブラウザ内でのローカル処理と無料の透かしなし書き出し"]
   },
   "markdown-long-image": {
     "title": "Markdown を縦長画像・分割 ZIP に変換 · MarkGleam",

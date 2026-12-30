@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { endStylePreview } from '../lib/stylePreview'
+import { useAppStore } from '../store'
 import {
   clearSocialReturn,
   fetchAccount,
@@ -49,7 +49,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (!controller.signal.aborted) {
         const temporary = snapshot.entitlement === 'trial' || snapshot.entitlement === 'member'
         const expired = temporary && (snapshot.membership?.expiresAt ?? 0) <= Date.now()
-        if (snapshot.user && !expired && snapshot.entitlement !== 'free') endStylePreview()
+        if (snapshot.user && !expired && snapshot.entitlement !== 'free') {
+          useAppStore.getState().setProPreviewSuppressed(false)
+        }
         setAccess(expired ? { ...snapshot, entitlement: 'free', membership: null } : snapshot)
         setFailed(false)
         if (returning.current) {

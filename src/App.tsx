@@ -1,4 +1,4 @@
-import { useStylePreview, previewActive, endStylePreview } from './lib/stylePreview'
+import { getConfiguredProFeatures } from './lib/proFeatures'
 import { localize } from './lib/copy'
 import { accountPath } from './lib/account'
 import { PolicyLinks } from './components/PolicyPage'
@@ -7,6 +7,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -32,9 +33,11 @@ import {
 import { AccountMenu } from './components/AccountMenu'
 import { useAccount } from './components/AccountProvider'
 import { PoweredBy } from '../saas/src/ui/PoweredBy'
-import { pricingLocaleFor, homePath, pricingPath } from './config/pricing'
+import { pricingLocaleFor, homePath, pricingPath, pricingUrlWithReturn } from './config/pricing'
 import pricing from './data/pricing.json'
 import { EditorPane } from './components/EditorPane'
+import { ExportDialog } from './components/ExportDialog'
+import { GitHubReadmeImporter } from './components/GitHubReadmeImporter'
 import { BrandMark } from './components/BrandMark'
 import { ChangelogPage } from './components/ChangelogPage'
 import { Inspector } from './components/Inspector'
@@ -71,21 +74,9 @@ const shortcutItems = [
   { key: '/', action: { 'zh-CN': '打开帮助', en: 'Open help', ja: 'ヘルプを開く' } },
 ] as const
 
-const ExportDialog = lazy(() =>
-  import('./components/ExportDialog').then((module) => ({
-    default: module.ExportDialog,
-  })),
-)
-
 const BatchPane = lazy(() =>
   import('./components/BatchPane').then((module) => ({
     default: module.BatchPane,
-  })),
-)
-
-const GitHubReadmeImporter = lazy(() =>
-  import('./components/GitHubReadmeImporter').then((module) => ({
-    default: module.GitHubReadmeImporter,
   })),
 )
 
@@ -101,7 +92,14 @@ function App() {
       ? resolvedPage.locale
       : storedLocale)
   const { pro } = useAccount()
-  const previewing = useStylePreview(previewActive) && !pro
+  const themeId = useAppStore((state) => state.themeId)
+  const signature = useAppStore((state) => state.signature)
+  const proPreviewSuppressed = useAppStore(
+    (state) => state.proPreviewSuppressed,
+  )
+  const setProPreviewSuppressed = useAppStore(
+    (state) => state.setProPreviewSuppressed,
+  )
   const isBatch = resolvedPage?.page.id === 'batch-markdown-to-image'
   const [batchPreview, setBatchPreview] = useState<string>()
   const draft = useAppStore((state) => state.markdown)
@@ -110,6 +108,18 @@ function App() {
   const appearance = useAppStore((state) => state.appearance)
   const canvas = useAppStore((state) => state.canvas)
   const exportConfig = useAppStore((state) => state.export)
+  const configuredPro = useMemo(
+    () =>
+      pro
+        ? []
+        : getConfiguredProFeatures(
+            { themeId, canvas, signature, export: exportConfig },
+            { format: exportConfig.format },
+          ),
+    [canvas, exportConfig, pro, signature, themeId],
+  )
+  const hasConfiguredPro = configuredPro.length > 0
+  const previewing = hasConfiguredPro && !proPreviewSuppressed
   const editorCollapsed = useAppStore((state) => state.editorCollapsed)
   const inspectorCollapsed = useAppStore((state) => state.inspectorCollapsed)
   const mobilePane = useAppStore((state) => state.mobilePane)
@@ -204,7 +214,7 @@ function App() {
     [],
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.lang = locale
     if (storedLocale !== locale) syncLocale(locale)
   }, [locale, storedLocale, syncLocale])
@@ -217,7 +227,7 @@ function App() {
     }
   }, [locale, resolvedPage])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (changelogOpen) {
       document.title = t(locale, 'changelogTitle')
       return
@@ -290,7 +300,7 @@ function App() {
     setToolId,
   ])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.appearance = appearance
   }, [appearance])
 
@@ -629,7 +639,11 @@ function App() {
           </div>
           <a
             className="pricing-link"
-            href={pro ? accountPath(locale, '/settings/billing') : pricingPath(locale)}
+            href={
+              pro
+                ? accountPath(locale, '/settings/billing')
+                : pricingUrlWithReturn(locale, window.location.pathname)
+            }
             aria-label={pro ? localize(locale)('PRO 会员与账单', 'PRO membership and billing', 'PRO 会員とお支払い') : undefined}
           >
             PRO
@@ -644,14 +658,12 @@ function App() {
 
       <ToolContext resolved={{ ...resolvedPage, locale }}>
         {resolvedPage.page.id === 'github-readme-to-image' && (
-          <Suspense fallback={null}>
-            <GitHubReadmeImporter
-              locale={locale}
-              initialUrl={getLocalizedPageContent(resolvedPage.page, locale).sample}
-              onImported={replaceDraft}
-              onToast={(message, kind) => { if (kind === 'error') showToast(message, kind) }}
-            />
-          </Suspense>
+          <GitHubReadmeImporter
+            locale={locale}
+            initialUrl={getLocalizedPageContent(resolvedPage.page, locale).sample}
+            onImported={replaceDraft}
+            onToast={(message, kind) => { if (kind === 'error') showToast(message, kind) }}
+          />
         )}
       </ToolContext>
 
@@ -661,7 +673,15 @@ function App() {
         } mobile-${mobilePane}`}
       >
         {isBatch ? (
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <section className="pane editor-pane" aria-busy="true" aria-label={editorLabel}>
+                <div className="desktop-editor-loading">
+                  <span className="desktop-editor-loading-bar" aria-hidden="true" />
+                </div>
+              </section>
+            }
+          >
             <BatchPane
               locale={locale}
               inputRef={importRef}
@@ -697,11 +717,25 @@ function App() {
               </span>
               <span>{t(locale, 'preview')}</span>
             </div>
-            {previewing && (
-              <button type="button" className="end-preview" onClick={endStylePreview}>
-                {localize(locale)('退出 PRO 预览', 'Exit PRO preview', 'PRO プレビュー終了')}
-                <X size={13} />
-              </button>
+            {hasConfiguredPro && (
+              previewing ? (
+                <button
+                  type="button"
+                  className="end-preview"
+                  onClick={() => setProPreviewSuppressed(true)}
+                >
+                  {localize(locale)('隐藏 PRO 效果', 'Hide PRO preview', 'PRO プレビューを隠す')}
+                  <X size={13} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="resume-preview"
+                  onClick={() => setProPreviewSuppressed(false)}
+                >
+                  {localize(locale)('恢复 PRO 预览', 'Show PRO preview', 'PRO プレビューを表示')}
+                </button>
+              )
             )}
             <div className="preview-meta">
               <span data-testid="preview-output-summary">
@@ -787,14 +821,12 @@ function App() {
       </nav>
 
       {exportOpen && exportSurface && (
-        <Suspense fallback={null}>
-          <ExportDialog
-            source={batchPreview}
-            surface={exportSurface}
-            onClose={() => setExportOpen(false)}
-            onToast={showToast}
-          />
-        </Suspense>
+        <ExportDialog
+          source={batchPreview}
+          surface={exportSurface}
+          onClose={() => setExportOpen(false)}
+          onToast={showToast}
+        />
       )}
 
       {infoModal && (

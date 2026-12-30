@@ -1,4 +1,3 @@
-import { useStylePreview, endStylePreview } from '../lib/stylePreview'
 import { ProBadge } from './ProBadge'
 import { GradientPicker } from './GradientPicker'
 import { PresetLibrary } from './PresetLibrary'
@@ -7,6 +6,7 @@ import { Check, ImagePlus, RotateCcw, Sparkles, Type, X } from 'lucide-react'
 import { themes, isCreatorTheme } from '../data/themes'
 import { t } from '../i18n'
 import { deleteAsset, saveAsset } from '../lib/assets'
+import { resolveEffectiveStyle } from '../lib/proFeatures'
 import { useAppStore } from '../store'
 import type {
   CanvasPreset,
@@ -129,15 +129,28 @@ export function Inspector({
 }) {
   const locale = useAppStore((state) => state.locale)
   const selectedTheme = useAppStore((state) => state.themeId)
+  const freeThemeId = useAppStore((state) => state.freeThemeId)
+  const freeRemoveWatermark = useAppStore((state) => state.freeRemoveWatermark)
+  const proPreviewSuppressed = useAppStore(
+    (state) => state.proPreviewSuppressed,
+  )
   const canvas = useAppStore((state) => state.canvas)
   const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
   const { pro } = useAccount()
-  const previewTheme = useStylePreview((s) => s.theme)
-  const themeId = pro
-    ? selectedTheme
-    : (previewTheme ??
-      (isCreatorTheme(selectedTheme) ? 'paper' : selectedTheme))
+  const effective = resolveEffectiveStyle(
+    {
+      themeId: selectedTheme,
+      freeThemeId,
+      freeRemoveWatermark,
+      proPreviewSuppressed,
+      canvas,
+      signature,
+      export: exportConfig,
+    },
+    pro,
+  )
+  const themeId = effective.themeId
   const customCss = useAppStore((state) => state.customCss)
   const activeTab = useAppStore((state) => state.inspectorTab)
   const toolRecommendation = useAppStore((state) =>
@@ -146,12 +159,7 @@ export function Inspector({
       : undefined,
   )
   const setThemeId = useAppStore((state) => state.setThemeId)
-  const saveCanvas = useAppStore((state) => state.updateCanvas)
-  const updateCanvas = (patch: Parameters<typeof saveCanvas>[0]) => {
-    if (patch.transparent || patch.backgroundAssetId || patch.backgroundColor)
-      useStylePreview.setState({ gradient: undefined })
-    saveCanvas(patch)
-  }
+  const updateCanvas = useAppStore((state) => state.updateCanvas)
   const updateSignature = useAppStore((state) => state.updateSignature)
   const updateExport = useAppStore((state) => state.updateExport)
   const setCustomCss = useAppStore((state) => state.setCustomCss)
@@ -169,8 +177,7 @@ export function Inspector({
     (patchDiffers(canvas, toolRecommendation.canvas) ||
       patchDiffers(exportConfig, toolRecommendation.export)),
   )
-  const cleanExportEnabled =
-    pro && exportConfig.removeWatermark
+  const cleanExportEnabled = effective.hideSignature
 
   const undoAction = (token: number): ToastAction => ({
     label: t(locale, 'undo'),
@@ -194,7 +201,6 @@ export function Inspector({
   }
 
   const handleResetAll = () => {
-    endStylePreview()
     const token = resetAllSettings()
     onToast(t(locale, 'allSettingsReset'), 'success', undoAction(token))
   }
@@ -277,14 +283,7 @@ export function Inspector({
                     type="button"
                     className={`theme-card ${themeId === theme.id ? 'active' : ''}`}
                     aria-pressed={themeId === theme.id}
-                    onClick={() => {
-                      if (isCreatorTheme(theme.id) && !pro)
-                        useStylePreview.setState({ theme: theme.id })
-                      else {
-                        useStylePreview.setState({ theme: undefined })
-                        setThemeId(theme.id)
-                      }
-                    }}
+                    onClick={() => setThemeId(theme.id)}
                   >
                     <span
                       className="theme-swatch"

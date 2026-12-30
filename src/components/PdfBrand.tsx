@@ -1,35 +1,44 @@
 import { getTheme } from '../data/themes'
-import { useState } from 'react'
 import { localize } from '../lib/copy'
+import { resolveEffectiveStyle } from '../lib/proFeatures'
 import { useAppStore } from '../store'
 import { useAccount } from './AccountProvider'
 import { ProBadge } from './ProBadge'
-import { ProDialog } from './ProDialog'
 import type { ExportConfig } from '../types'
 
 export function PdfBrand() {
   const locale = useAppStore((s) => s.locale)
+  const themeId = useAppStore((s) => s.themeId)
+  const freeThemeId = useAppStore((s) => s.freeThemeId)
+  const freeRemoveWatermark = useAppStore((s) => s.freeRemoveWatermark)
+  const proPreviewSuppressed = useAppStore((s) => s.proPreviewSuppressed)
+  const canvas = useAppStore((s) => s.canvas)
   const config = useAppStore((s) => s.export)
-  const theme = getTheme(useAppStore((s) => s.themeId))
   const signature = useAppStore((s) => s.signature)
   const heading = useAppStore((s) => s.markdown.match(/^#{1,2}\s+(.+)$/m)?.[1])
   const update = useAppStore((s) => s.updateExport)
   const { pro } = useAccount()
-  const [locked, setLocked] = useState(false)
   const l = localize(locale)
+  const effective = resolveEffectiveStyle(
+    {
+      themeId,
+      freeThemeId,
+      freeRemoveWatermark,
+      proPreviewSuppressed,
+      canvas,
+      signature,
+      export: config,
+    },
+    pro,
+  )
+  const theme = getTheme(effective.themeId)
   const title = l('品牌封面与页眉', 'Cover & header style', '表紙とヘッダー')
-  if (!pro)
-    return (
-      <>
-        <button className="asset-button" onClick={() => setLocked(true)}>
-          {title}
-          <ProBadge locale={locale} />
-        </button>
-        {locked && <ProDialog onClose={() => setLocked(false)} />}
-      </>
-    )
   return (
     <div className="brand-fields">
+      <div className="mode-title">
+        {title}
+        {!pro && <ProBadge locale={locale} />}
+      </div>
       <label>
         {l('页眉样式', 'Header style', 'ヘッダーのスタイル')}
         <select
@@ -68,8 +77,12 @@ export function PdfBrand() {
               </strong>
               <span>{config.pdfCoverSubtitle}</span>
             </div>
-            {!config.removeWatermark && (
-              <small>{signature.custom ? signature.name : 'MarkGleam'}</small>
+            {!effective.hideSignature && (
+              <small>
+                {effective.customSignature
+                  ? signature.name || signature.handle
+                  : 'MarkGleam'}
+              </small>
             )}
           </div>
           <label>

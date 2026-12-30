@@ -1,4 +1,7 @@
-import { useStylePreview, previewActive } from '../lib/stylePreview'
+import {
+  getConfiguredProFeatures,
+  resolveEffectiveStyle,
+} from '../lib/proFeatures'
 import { ProDialog } from './ProDialog'
 import { useAccount } from './AccountProvider'
 import { CleanExportControl } from './CleanExportControl'
@@ -119,9 +122,29 @@ export function BatchPane({
 }) {
   const labels = batchCopy[locale]
   const { loading, pro } = useAccount()
-  const preview = useStylePreview(previewActive) && !pro
-  const [prompt, setPrompt] = useState(false)
+  const themeId = useAppStore((state) => state.themeId)
+  const freeThemeId = useAppStore((state) => state.freeThemeId)
+  const freeRemoveWatermark = useAppStore(
+    (state) => state.freeRemoveWatermark,
+  )
+  const proPreviewSuppressed = useAppStore(
+    (state) => state.proPreviewSuppressed,
+  )
+  const setProPreviewSuppressed = useAppStore(
+    (state) => state.setProPreviewSuppressed,
+  )
+  const canvas = useAppStore((state) => state.canvas)
+  const signature = useAppStore((state) => state.signature)
   const exportConfig = useAppStore((state) => state.export)
+  const activeProFeatures =
+    !pro && !proPreviewSuppressed
+      ? getConfiguredProFeatures(
+          { themeId, canvas, signature, export: exportConfig },
+          { format: 'png' },
+        )
+      : []
+  const preview = activeProFeatures.length > 0
+  const [prompt, setPrompt] = useState(false)
   const [items, setItems] = useState<BatchItem[]>([])
   const [renderSource, setRenderSource] = useState('')
   const [running, setRunning] = useState(false)
@@ -179,11 +202,27 @@ export function BatchPane({
     )
   }
 
-  const runBatch = async () => {
+  const runBatch = async (freeFallback = false) => {
     if (!items.length || running) return
     canceledRef.current = false
     setRunning(true)
     setCompleted(0)
+    if (freeFallback) {
+      setProPreviewSuppressed(true)
+      await nextFrame()
+    }
+    const effective = resolveEffectiveStyle(
+      {
+        themeId,
+        freeThemeId,
+        freeRemoveWatermark,
+        proPreviewSuppressed: freeFallback ? true : proPreviewSuppressed,
+        canvas,
+        signature,
+        export: exportConfig,
+      },
+      freeFallback ? false : pro,
+    )
     setItems((current) =>
       current.map((item) => ({ ...item, status: 'ready', error: undefined })),
     )
@@ -203,7 +242,12 @@ export function BatchPane({
         const base = sanitizeFilename(item.file.name.replace(/\.[^.]+$/, ''))
         const artifact = await generateImageArtifact(
           surface,
-          { ...exportConfig, removeWatermark:pro && exportConfig.removeWatermark, filename: base, format: 'png' },
+          {
+            ...exportConfig,
+            removeWatermark: effective.hideSignature,
+            filename: base,
+            format: 'png',
+          },
           'png',
         )
         const filename = uniqueName(artifact.filename, usedNames)
@@ -304,10 +348,12 @@ export function BatchPane({
       {prompt && preview && (
         <ProDialog
           preview
+          features={activeProFeatures}
+          returnTo={window.location.pathname}
           onClose={() => setPrompt(false)}
           onRestore={() => {
             setPrompt(false)
-            void runBatch()
+            void runBatch(true)
           }}
         />
       )}
@@ -351,6 +397,7 @@ export function BatchPane({
           source={renderSource}
           inputKind="markdown"
           surfaceId="md2img-batch-export-surface"
+          forceFree={!pro}
         />
       </div>, document.body)}
     </section>

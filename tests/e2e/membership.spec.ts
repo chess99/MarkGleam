@@ -194,7 +194,7 @@ test('a returning customer waits for the account grant before entering PRO', asy
   await expect(page.getByRole('button', { name: 'Pay $15' })).toHaveCount(0)
 })
 
-test('a saved creator theme and signature fall back to free on logout', async ({ page }) => {
+test('a saved creator theme and signature fall back to free on sign out', async ({ page }) => {
   await mock(page, 'pro')
   await page.goto('/en/')
   await page.getByRole('button', { name: 'Desktop', exact: true }).click()
@@ -208,13 +208,19 @@ test('a saved creator theme and signature fall back to free on logout', async ({
   })
   await expect(page.getByTestId('export-surface').locator('.signature-logo')).toBeVisible()
   await mock(page, 'guest')
+  await page.route('**/api/auth/logout', (route) => route.fulfill({ json: { ok: true } }))
   await page.reload()
-  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'paper')
+  await mock(page, 'pro')
+  await page.reload()
+  await page.locator('.account-trigger').click()
+  await mock(page, 'guest')
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.locator('#md2img-export-surface')).toHaveAttribute('data-theme', 'paper')
   await expect(page.locator('[data-export-signature]')).toContainText('MarkGleam')
   await expect(page.locator('[data-export-signature]')).not.toContainText('Personal')
 })
 
-test('free theme and gradient trials stay local to the tab and restore on export', async ({
+test('free PRO previews persist, export falls back cleanly, and checkout return keeps all settings', async ({
   page,
 }) => {
   await mock(page)
@@ -225,17 +231,53 @@ test('free theme and gradient trials stay local to the tab and restore on export
   await page.locator('.inspector-tabs button').nth(1).click()
   await page.getByRole('button', { name: 'Aurora' }).click()
   await expect(canvas).toHaveCSS('background-image', /linear-gradient/)
-  const saved = await page.evaluate(
-    () => JSON.parse(localStorage.getItem('md2img-state-v1')!).state,
-  )
-  expect(saved.themeId).toBe('paper')
-  expect(saved.canvas.gradient).toBeUndefined()
+  await page.locator('.signature-mode button').filter({ hasText: 'Custom' }).click()
+  await page.getByLabel('Display name').fill('Morning Studio')
+  await expect(canvas.locator('[data-export-signature]')).toContainText('Morning Studio')
+
+  await page.reload()
+  await expect(canvas).toHaveAttribute('data-theme', 'window')
+  await expect(canvas).toHaveCSS('background-image', /linear-gradient/)
+  await expect(canvas.locator('[data-export-signature]')).toContainText('Morning Studio')
+
   await page.locator('.top-export').click()
+  await expect(page.locator('.pro-export-gate')).toBeVisible()
   await expect(page.locator('.export-now')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Restore original style for free export' }).click()
-  await expect(page.locator('.export-now')).toBeEnabled()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: /Export free style/ }).click()
+  await download
   await expect(canvas).toHaveAttribute('data-theme', 'paper')
   await expect(canvas).toHaveCSS('background-image', 'none')
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Show PRO preview' }).click()
+  await expect(canvas).toHaveAttribute('data-theme', 'window')
+  await expect(canvas.locator('[data-export-signature]')).toContainText('Morning Studio')
+
+  // Checkout return preservation from a deep tool route
+  await page.goto('/en/markdown-to-pdf/')
+  await page.locator('.inspector-tabs button').first().click()
+  await page.getByRole('button', { name: 'Editorial', exact: true }).click()
+  await page.locator('.top-export').click()
+  await page.getByLabel('Add a cover page').check()
+  await page.getByLabel('Cover title').fill('Atlas · Issue 01')
+  const upgradeLink = page.getByRole('link', { name: /Upgrade to PRO & export/ })
+  await expect(upgradeLink).toHaveAttribute(
+    'href',
+    '/en/pricing/?returnTo=%2Fen%2Fmarkdown-to-pdf%2F',
+  )
+  await upgradeLink.click()
+  await expect(page).toHaveURL(/\/en\/pricing\/\?returnTo=%2Fen%2Fmarkdown-to-pdf%2F/)
+  await mock(page, 'pro')
+  await page.reload()
+  await page.getByRole('link', { name: 'Open editor' }).click()
+  await expect(page).toHaveURL(/\/en\/markdown-to-pdf\/$/)
+  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'editorial')
+  await expect(page.getByTestId('export-surface').locator('[data-export-signature]')).toContainText('Morning Studio')
+  await page.locator('.top-export').click()
+  await expect(page.getByLabel('Add a cover page')).toBeChecked()
+  await expect(page.getByLabel('Cover title')).toHaveValue('Atlas · Issue 01')
+  await expect(page.locator('.export-now')).toBeEnabled()
 })
 
 test('an unbound order can be canceled on mobile before buying again', async ({ page }) => {
@@ -315,11 +357,13 @@ test('previewing a creator theme offers the original style for batch exports', a
   await page.locator('.inspector-tabs button').first().click()
   await page.getByRole('button', { name: 'Editorial', exact: true }).click()
   await page.getByRole('button', { name: 'Export PNG ZIP' }).click()
-  const button = page.getByRole('button', { name: 'Restore original style for free export' })
+  const button = page.getByRole('button', { name: /Export free style/ })
   await expect(button).toBeVisible()
   const [zip] = await Promise.all([page.waitForEvent('download'), button.click()])
   expect(zip.suggestedFilename()).toBe('markgleam-batch.zip')
   await expect(page.locator('#md2img-batch-export-surface')).toHaveAttribute('data-theme', 'paper')
+  await expect(page.locator('#md2img-export-surface')).toHaveAttribute('data-theme', 'paper')
+  await expect(page.getByRole('button', { name: 'Show PRO preview' })).toBeVisible()
 })
 
 test('processing payments stay locked while the buyer can refresh', async ({ page }) => {
@@ -376,9 +420,9 @@ test('standalone policy page preserves dark appearance and signing into PRO hide
 
   await page.goto('/en/')
   await page.getByRole('button', { name: 'Editorial', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Exit PRO preview' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hide PRO preview' })).toBeVisible()
 
   await mock(page, 'pro')
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(page.getByRole('button', { name: 'Exit PRO preview' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Hide PRO preview' })).toHaveCount(0)
 })

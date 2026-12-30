@@ -11,14 +11,14 @@
     "ja": "いつものスタイルで、あなたらしく"
   },
   "description": {
-    "zh-CN": "免费制作图片和 PDF。一次购买 MarkGleam PRO，使用个人署名、样式预设、专属主题和渐变背景。",
-    "en": "Create images and PDFs for free. Buy MarkGleam PRO once for custom signatures, reusable presets, exclusive themes and gradients.",
-    "ja": "画像と PDF は無料で作成できます。買い切りの MarkGleam PRO で独自の署名、プリセット、限定テーマとグラデーションを利用できます。"
+    "zh-CN": "免费制作无水印图片和 PDF。一次购买 MarkGleam PRO，使用个人品牌署名、样式预设、专属主题和渐变背景。",
+    "en": "Create watermark-free images and PDFs for free. Buy MarkGleam PRO once for custom brand signatures, reusable presets, exclusive themes and gradients.",
+    "ja": "透かしなしの画像と PDF を無料で作成できます。買い切りの MarkGleam PRO で独自ブランド署名、プリセット、限定テーマとグラデーションを利用できます。"
   },
   "intro": {
-    "zh-CN": "免费版支持所有格式，不限导出次数。PRO 一次购买，永久使用，无需续费。",
-    "en": "Unlimited exports for free. Pay once for PRO and keep it for life.",
-    "ja": "無料版も書き出し回数は無制限。PRO は一度の購入で、更新料はかかりません。"
+    "zh-CN": "免费版支持全部格式与无水印导出，不限次数。PRO 一次购买，永久使用，无需续费。",
+    "en": "Unlimited watermark-free exports for free. Pay once for PRO and keep it for life.",
+    "ja": "無料版も透かしなし・書き出し回数無制限。PRO は一度の購入で、更新料はかかりません。"
   },
   "salesPaused": {
     "zh-CN": "PRO 暂停销售，免费版可正常使用。",
@@ -45,19 +45,19 @@
   },
   "schemaFeatures": {
     "zh-CN": [
-      "去除水印，或换成自己的头像、名称和账号",
+      "自定义个人品牌角标（头像、名称、账号与样式）",
       "保存多套样式预设，支持 JSON 导入导出",
       "8 款创作者主题与 12 款渐变背景",
       "PDF 品牌封面与页眉样式"
     ],
     "en": [
-      "Remove the watermark or add your logo, name and handle",
+      "Custom personal brand signature with your logo, name and handle",
       "Save style presets and share them as JSON",
       "8 creator themes and 12 gradient backgrounds",
       "Branded PDF covers and header styles"
     ],
     "ja": [
-      "透かしの削除、ロゴ・名前・アカウントの追加",
+      "ロゴ・名前・アカウント入りの独自ブランド署名",
       "複数のスタイルを保存し、JSON で入出力",
       "限定テーマ 8 種とグラデーション 12 種",
       "PDF のブランド表紙とヘッダーの設定"
