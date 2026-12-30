@@ -1,1 +1,9 @@
-{}
+{
+  "presets": {
+    "version": 1,
+    "deps": ["billing"],
+    "routes": [],
+    "tables": ["preset_assets", "style_presets"],
+    "operations": []
+  }
+}

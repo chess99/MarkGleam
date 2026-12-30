@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const port = Number(process.env.MARKGLEAM_E2E_PORT || 4327)
+const baseURL = `http://127.0.0.1:${port}`
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -11,7 +14,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://127.0.0.1:4327',
+    baseURL,
     locale: 'zh-CN',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
@@ -19,17 +22,17 @@ export default defineConfig({
   webServer: {
     command:
       process.env.MARKGLEAM_E2E_DEV === 'true'
-        ? 'npm run dev -- --host 127.0.0.1 --port 4327 --strictPort --force'
+        ? `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort --force`
         : 'node tests/browser-server.mjs',
     env: {
       TENON_SANDBOX: 'true',
       TENON_DATA_DIR: '.data/e2e-' + process.pid,
       DATABASE_URL: '',
       TURSO_DATABASE_URL: '',
-      APP_URL: 'http://127.0.0.1:4327',
-      BETTER_AUTH_URL: 'http://127.0.0.1:4327',
+      APP_URL: baseURL,
+      BETTER_AUTH_URL: baseURL,
     },
-    url: 'http://127.0.0.1:4327/api/access',
+    url: `${baseURL}/api/access`,
     reuseExistingServer: false,
   },
   projects: [

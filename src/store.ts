@@ -530,7 +530,13 @@ export const useAppStore = create<AppStore>()(
           const revealsPro =
             patch.gradient !== undefined ||
             patch.gradientAngle !== undefined ||
-            patch.gradientStrength !== undefined
+            patch.gradientStrength !== undefined ||
+            patch.backdropFrame === true ||
+            patch.framePadding !== undefined ||
+            patch.cardSurface !== undefined ||
+            (patch.grain !== undefined && patch.grain !== 'none') ||
+            (patch.backgroundEffect !== undefined &&
+              patch.backgroundEffect.mode !== 'overall')
           return {
             canvas: { ...state.canvas, ...patch },
             ...(revealsPro ? { proPreviewSuppressed: false } : {}),

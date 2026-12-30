@@ -11,7 +11,7 @@ import { maintain } from './db/select.ts'
 import { withHyperdrive, scopedHyperdrive, deferInScope } from './db/hyperdrive.ts'
 import { connectD1 } from './db/runtime.ts'
 
-export type Bindings = Settings & { DB?: D1Database; HYPERDRIVE?: { connectionString: string }; JOURNAL_FILES?:R2Bucket; TICKET_FILES?:R2Bucket }
+export type Bindings = Settings & { DB?: D1Database; HYPERDRIVE?: { connectionString: string }; JOURNAL_FILES?:R2Bucket; TICKET_FILES?:R2Bucket; PRESET_FILES?:R2Bucket }
 function bucket(binding:R2Bucket|undefined, prefix:string):ObjectStore|undefined {
   if(!binding)return
   function key(id:string) {
@@ -72,6 +72,7 @@ export async function runtime(request: Request) {
     blog:bucket(env.JOURNAL_FILES,store.mode+'/journal'),
     tickets:bucket(env.TICKET_FILES,store.mode+'/tickets'),
     avatars:bucket(env.TICKET_FILES,store.mode+'/avatars'),
+    presets:bucket(env.PRESET_FILES ?? env.TICKET_FILES,store.mode+'/presets'),
   })
   const handle = createApi(store, env, { defer: cf.context ? task => cf.context!.waitUntil(deferInScope(task)) : undefined, files })
   return { store, settings: withFileChecks(env, files), handle, address: request.headers.get('CF-Connecting-IP') || 'unknown' }

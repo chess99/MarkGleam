@@ -35,6 +35,7 @@ export async function openWorker({ port, bindings, data = undefined, outboundSer
       },
       bindings,
       d1Databases: { DB: 'markgleam-test' },
+      r2Buckets: { PRESET_FILES: 'markgleam-presets-test' },
       ...(data && { resourcePersistencePath: data }),
       outboundService:
         outboundService ?? (() => new Response('External requests disabled', { status: 503 })),

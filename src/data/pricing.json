@@ -39,27 +39,30 @@
     ]
   },
   "limitations": {
-    "zh-CN": "同一账号可跨设备使用 PRO。文档、图片、字体和预设保存在当前浏览器，换设备可用 JSON 转移预设。",
-    "en": "Sign in on any device to use PRO. Documents, images, fonts and presets stay in this browser. Transfer presets with a JSON file.",
-    "ja": "同じアカウントで別の端末でも PRO を使えます。文書、画像、フォント、プリセットはブラウザ内に保存され、プリセットは JSON で移行できます。"
+    "zh-CN": "PRO 账号跨设备同步云端预设（最多 20 套 / 15 MB，含背景图与头像角标），也支持 JSON 导入导出。文档正文、自定义字体、自定义 CSS 与导出文件始终保留在当前浏览器。",
+    "en": "PRO syncs up to 20 presets (15 MB including preset backgrounds and logos) across devices, plus JSON import/export. Documents, custom fonts, custom CSS and exports stay in this browser.",
+    "ja": "PRO はスタイルプリセット（最大 20 件 / 15 MB、背景画像・ロゴ含む）を端末間で同期し、JSON 入出力にも対応します。文書、カスタムフォント、カスタム CSS、書き出しファイルはブラウザ内に残ります。"
   },
   "schemaFeatures": {
     "zh-CN": [
       "自定义个人品牌角标（头像、名称、账号与样式）",
-      "保存多套样式预设，支持 JSON 导入导出",
-      "8 款创作者主题与 12 款渐变背景",
+      "云端预设跨设备同步（20 套 / 15 MB）与 JSON 导入导出",
+      "8 款出版级创作者主题、12 款弥散光影与装裱卡片",
+      "背景图渐隐精修（方向渐隐、边缘羽化、局部透字）",
       "PDF 品牌封面与页眉样式"
     ],
     "en": [
       "Custom personal brand signature with your logo, name and handle",
-      "Save style presets and share them as JSON",
-      "8 creator themes and 12 gradient backgrounds",
+      "Cloud preset sync across devices (20 presets / 15 MB) & JSON share",
+      "8 editorial creator themes, 12 mesh backdrops & framed card studio",
+      "Image fade studio (gradient fade, edge feather & local region)",
       "Branded PDF covers and header styles"
     ],
     "ja": [
       "ロゴ・名前・アカウント入りの独自ブランド署名",
-      "複数のスタイルを保存し、JSON で入出力",
-      "限定テーマ 8 種とグラデーション 12 種",
+      "クラウドプリセット同期（20 件 / 15 MB）と JSON 入出力",
+      "限定テーマ 8 種・メッシュ背景 12 種・カード装丁",
+      "背景画像のフェード加工（線形・放射・縁ぼかし・部分透過）",
       "PDF のブランド表紙とヘッダーの設定"
     ]
   }

@@ -415,7 +415,28 @@ export const english: Record<string, string> = {
   "Creem 退款金额无效": "Invalid Creem refund amount.",
   "支付渠道请求失败，请稍后重试": "The payment provider did not respond. Try again later.",
   "无效页面路径": "Invalid page path.",
-  "该模块未安装": "This module is not installed."
+  "该模块未安装": "This module is not installed.",
+  "素材不存在": "Asset not found.",
+  "素材类型无效": "Invalid asset kind.",
+  "云端图片存储未配置": "Cloud image storage is not configured.",
+  "需要 PRO 会员才能上传云端预设素材": "PRO membership is required to upload cloud preset assets.",
+  "图片体积超出限制": "Image exceeds the allowed size limit.",
+  "云端素材数量已达上限": "Cloud asset limit reached.",
+  "云端素材容量已达上限（15 MB）": "Cloud asset storage quota reached (15 MB).",
+  "需要 PRO 会员才能保存云端预设": "PRO membership is required to save cloud presets.",
+  "背景图素材不存在或无权使用": "Background asset not found or unavailable.",
+  "头像素材不存在或无权使用": "Avatar asset not found or unavailable.",
+  "预设不存在": "Preset not found.",
+  "云端预设数量已达上限（20 套）": "Cloud preset limit reached (20 presets).",
+  "预设名称无效": "Invalid preset name.",
+  "预设名称须为 1–48 个字符": "Preset name must be 1–48 characters.",
+  "背景图参数无效": "Invalid background fade settings.",
+  "预设内容无效": "Invalid preset configuration.",
+  "预设结构不完整": "Incomplete preset configuration.",
+  "画布宽度须大于两侧内边距": "Canvas width must exceed horizontal padding.",
+  "背景色格式无效": "Invalid background color.",
+  "缩放倍数无效": "Invalid export scale.",
+  "预设配置超过 16 KB 上限": "Preset configuration exceeds the 16 KB limit."
 }
 
 export const chinese: Record<string, string> = {

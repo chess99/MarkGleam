@@ -155,9 +155,9 @@ export function PricingPage({
           </summary>
           <p>
             {l(
-              '账号可永久使用购买时列明的本地 PRO 功能。将来单独提供的云端或 AI 服务另计。',
-              'Lifetime access covers the local PRO features listed at purchase. Future cloud or AI services may be sold separately.',
-              '購入時に記載されたローカル PRO 機能を無期限に利用できます。将来のクラウドや AI サービスは別料金となる場合があります。',
+              '账号可永久使用购买时列明的 PRO 功能与云端预设配额（最多 20 套 / 15 MB）。将来单独提供的其他云端或 AI 服务另计。',
+              'Lifetime access covers the PRO features and cloud preset quota (20 presets / 15 MB) listed at purchase. Other future cloud or AI services may be sold separately.',
+              '購入時に記載された PRO 機能およびクラウドプリセット枠（20 件 / 15 MB）を無期限に利用できます。将来の別売クラウドや AI サービスは別料金となる場合があります。',
             )}
           </p>
         </details>

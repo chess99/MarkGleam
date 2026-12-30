@@ -6,7 +6,7 @@
       "title":{"zh-CN":"隐私政策","en":"Privacy Policy","ja":"プライバシーポリシー"},
       "sections":{
         "zh-CN":[
-          ["文稿与本地存储","编辑、排版和文件导出在浏览器内完成。MarkGleam 不接收你的正文、本地图片、字体、品牌素材或导出文件。当前草稿和设置保存在浏览器本地存储，素材与预设保存在 IndexedDB。清除站点数据会删除这些内容，请先备份。"],
+          ["文稿与本地存储","编辑、排版和文件导出在浏览器内完成。MarkGleam 不接收你的正文、自定义字体、自定义 CSS 或导出文件。当前草稿和设置保存在浏览器本地存储，本机素材保存在 IndexedDB。仅在你主动点击保存到云端预设时，才会将样式参数及所选预设背景图/头像（最多 20 套、15 MB）加密同步至你的账号，可随时删除，注销账号时一并清除。"],
           ["外部内容与访问统计","加载远程图片或导入公开 README 时，浏览器会向相应网站或 GitHub 发出请求，对方可能收到 IP 地址和请求网址。你可以关闭本站的访问来源统计和邀请归因。仅在你主动允许后，生产站点才会使用 Google Analytics 和百度统计了解页面访问和功能使用情况。它们可能使用 Cookie。我们不向统计服务发送文稿或导出文件。"],
           ["登录与付款","Cloudflare 托管站点并存储账号、登录会话、注册事件、会员权益与订单。登录需要会话 Cookie。使用 Google 或 GitHub 时，我们接收其提供的账号标识、邮箱、姓名和头像，并保存登录所需的凭据。使用邮箱登录时，Resend 处理邮箱及验证码邮件。"],
           ["支付服务商","Creem 作为名义商户负责销售、收款和相关税务。我们向 Creem 提供订单号、美元报价和已验证的账号邮箱。付款资料由 Creem 及其支付服务商处理。"],
@@ -14,7 +14,7 @@
           ["删除账号与联系我们","可在账号菜单的「登录与安全」中删除账号。登录数据和权益将删除，本机文稿及预设不会自动清空。我们会解除订单和账号的关联，保留对账、退款和法定义务所需的交易记录。服务商可能在你所在地区以外处理数据。如需查询、更正或删除个人信息，请联系下方邮箱。"]
         ],
         "en":[
-          ["Documents and local storage","Editing, layout and export run in your browser. MarkGleam does not receive your document text, local images, fonts, brand assets or exported files. Drafts and preferences use browser storage. Assets and presets use IndexedDB. Back up your work before clearing site data."],
+          ["Documents and local storage","Editing, layout and export run in your browser. MarkGleam does not receive your document text, custom fonts, custom CSS or exported files. Drafts and preferences use browser storage and local assets use IndexedDB. Only when you explicitly save a cloud preset are style parameters and optional preset background/logo images (up to 20 presets / 15 MB) stored in your account; you can delete them anytime and they are removed on account deletion."],
           ["External content and analytics","Loading a remote image or importing a public README connects your browser to the source website or GitHub. They may receive your IP address and the requested URL. You can turn off site measurement and referral attribution. With your permission, our production site uses Google Analytics and Baidu Analytics to measure page visits and feature usage. They may use cookies. We do not send them document text or exports."],
           ["Sign-in and payment","Cloudflare hosts the site and stores accounts, sessions, registration events, access rights and orders. Sign-in uses a session cookie. Google or GitHub may provide an account identifier, email, name and avatar. We store credentials needed for sign-in. For email sign-in, Resend processes the recipient address and the verification message."],
           ["Payment providers","Creem is the merchant of record and handles sales, payments and applicable taxes. We share the order ID, USD price and verified account email with Creem. Creem and its payment providers process payment details."],
@@ -22,7 +22,7 @@
           ["Deletion and privacy requests","Open Security in the account menu to delete your account. This removes sign-in data and access rights. Local drafts and presets remain on your device. We unlink orders from your account and retain transaction records needed for reconciliation, refunds and legal obligations. Providers may process data outside your region. Contact us below to access, correct or delete personal data."]
         ],
         "ja":[
-          ["文書とローカル保存","編集、レイアウト、書き出しはブラウザ内で行います。本文、端末の画像、フォント、ブランド素材、書き出したファイルは MarkGleam に送信されません。下書きと設定はブラウザに、素材とプリセットは IndexedDB に保存されます。サイトデータを消去する前にバックアップしてください。"],
+          ["文書とローカル保存","編集、レイアウト、書き出しはブラウザ内で行います。本文、カスタムフォント、カスタム CSS、書き出したファイルは MarkGleam に送信されません。下書きと設定はブラウザに、ローカル素材は IndexedDB に保存されます。クラウドプリセットへ明示的に保存した場合のみ、スタイル設定と任意の背景・ロゴ画像（最大 20 件 / 15 MB）をアカウントに保存し、いつでも削除でき、アカウント削除時にも消去されます。"],
           ["外部コンテンツとアクセス解析","外部画像や公開 README を読み込む際、ブラウザは配信元や GitHub に接続します。IP アドレスやリクエスト URL が相手に伝わる場合があります。サイト内のアクセス元の集計と紹介元の記録は無効にできます。許可した場合のみ、公開サイトでは Google Analytics と百度統計を使用して閲覧や機能の利用状況を集計します。Cookie を使用する場合があります。本文や書き出したファイルは解析サービスに送りません。"],
           ["ログインと決済","Cloudflare がサイトをホストし、アカウント、セッション、登録記録、利用権、注文を保存します。ログインにはセッション Cookie を使用します。Google または GitHub から識別子、メールアドレス、名前、画像を取得し、認証に必要な情報を保持します。メール認証では Resend が宛先と認証メールを処理します。"],
           ["決済サービス","販売元の Creem が決済と税務を担当します。注文番号、米ドルでの価格、確認済みのメールアドレスを Creem に送ります。決済情報は Creem および決済会社が取り扱います。"],
@@ -38,19 +38,19 @@
       "sections":{
         "zh-CN":[
           ["作品与授权","你保留对自己作品的权利。请确保有权使用、发布和分享输入的内容、字体、图片及品牌素材。不得侵害他人权利、干扰服务运行或转售账号。"],
-          ["免费版与 PRO 永久版","免费版可不限次数导出，支持一键切换无水印或保留 MarkGleam 署名。PRO 永久版一次付款，不自动续费，绑定购买账号，可跨设备使用。永久权益覆盖购买时列明的本地 PRO 功能，包括自定义个人品牌署名、样式预设、创作者主题、渐变和 PDF 品牌设计。未来另售的云端或 AI 服务不在此范围内。"],
+          ["免费版与 PRO 永久版","免费版可不限次数导出，支持一键切换无水印或保留 MarkGleam 署名。PRO 永久版一次付款，不自动续费，绑定购买账号，可跨设备使用。永久权益覆盖购买时列明的 PRO 功能，包括自定义个人品牌署名、云端预设同步（最多 20 套 / 15 MB）、创作者主题、弥散光影与装裱卡片、背景图渐隐精修及 PDF 品牌设计。未来另售的其他云端或 AI 服务不在此范围内。"],
           ["结账与账号","请在支付前确认账号、价格和币种。支付确认后开通权益。妥善保管登录账号和验证码。删除账号将永久失去权益，退款需单独申请。"],
           ["保存与兼容性","请备份重要文稿和素材。浏览器性能、第三方图片加载权限和字体支持可能影响导出。遇到问题请附上浏览器版本和复现步骤联系我们。适用法律赋予消费者的权利不受影响。"]
         ],
         "en":[
           ["Your work","You retain your rights to your work. Make sure you have permission to use and share the text, images, fonts and brand assets you supply. Do not infringe others’ rights, disrupt the service or resell accounts."],
-          ["Free and PRO Lifetime","Free exports are unlimited and let you toggle between watermark-free output or a MarkGleam signature. PRO Lifetime is a one-time purchase for your account across devices, with no automatic renewal. It covers the local PRO features listed at purchase, including custom brand signatures, presets, creator themes, gradients and PDF branding. Separately sold future cloud or AI services are excluded."],
+          ["Free and PRO Lifetime","Free exports are unlimited and let you toggle between watermark-free output or a MarkGleam signature. PRO Lifetime is a one-time purchase for your account across devices, with no automatic renewal. It covers the PRO features listed at purchase, including custom brand signatures, cloud preset sync (up to 20 presets / 15 MB), creator themes, mesh backdrops & framed cards, background fade studio and PDF branding. Separately sold future cloud or AI services are excluded."],
           ["Payment and access","Check the account, price and currency before paying. Access begins after payment confirmation. Protect your account and login codes. Deleting your account permanently ends access. Refunds require a separate request."],
           ["Storage and compatibility","Back up important documents and assets. Browser limits, remote image permissions and font support can affect exports. For help, send your browser version and steps to reproduce the problem. Your statutory consumer rights remain unchanged."]
         ],
         "ja":[
           ["作品と権利","作品の権利はご本人に帰属します。使用・共有する文章、画像、フォント、ブランド素材の権利をご確認ください。権利侵害、サービスの妨害、アカウントの転売は禁止します。"],
-          ["無料版と PRO 買い切り版","無料版は回数無制限で、透かしなしと MarkGleam 署名を自由に切り替えられます。PRO は一度のお支払いで、購入アカウントを複数の端末で利用でき、自動更新はありません。購入時に記載された独自署名、プリセット、限定テーマ、グラデーション、PDF のブランド設定などのローカル機能が対象です。将来別売りとなるクラウド・AI サービスは対象外です。"],
+          ["無料版と PRO 買い切り版","無料版は回数無制限で、透かしなしと MarkGleam 署名を自由に切り替えられます。PRO は一度のお支払いで、購入アカウントを複数の端末で利用でき、自動更新はありません。購入時に記載された独自署名、クラウドプリセット同期（最大 20 件 / 15 MB）、限定テーマ、メッシュ背景とカード装丁、背景フェード加工、PDF ブランド設定が対象です。将来別売りとなるその他のクラウド・AI サービスは対象外です。"],
           ["お支払いとアカウント","決済前にアカウント、金額、通貨をご確認ください。入金確認後に利用できます。認証コードは他人に渡さないでください。アカウント削除で利用権は失われ、返金には別途申請が必要です。"],
           ["保存と互換性","大切な文書や素材はバックアップしてください。ブラウザの性能、外部画像の制限、フォントの対応状況により書き出し結果が変わる場合があります。不具合の際はブラウザのバージョンと手順をお知らせください。法令上の消費者の権利は制限されません。"]
         ]

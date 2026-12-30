@@ -13,8 +13,10 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import type { Components } from 'react-markdown'
 import { getTheme } from '../data/themes'
+import { getFontPreset } from '../data/fonts'
 import { t } from '../i18n'
 import { loadAssetUrl } from '../lib/assets'
+import { renderFadedBackground } from '../lib/backgroundFade'
 import { scopeCustomCss } from '../lib/css'
 import { remarkPageBreak } from '../lib/pagebreak'
 import { resolveEffectiveStyle } from '../lib/proFeatures'
@@ -137,6 +139,10 @@ export function MarkdownPreview({
   const [scopedCss, setScopedCss] = useState('')
   const [backgroundAsset, setBackgroundAsset] = useState<{
     id: string
+    url?: string
+  }>()
+  const [processedBg, setProcessedBg] = useState<{
+    key: string
     url?: string
   }>()
   const [katexPlugin, setKatexPlugin] = useState<RehypePlugin>()
@@ -319,15 +325,116 @@ export function MarkdownPreview({
     backgroundAsset && backgroundAsset.id === canvas.backgroundAssetId
       ? backgroundAsset.url
       : undefined
+  const backgroundEffectKey = useMemo(
+    () =>
+      backgroundUrl && effective.backgroundEffect && !canvas.transparent
+        ? JSON.stringify([
+            backgroundUrl,
+            canvas.width,
+            Math.max(canvas.minHeight, surfaceHeight),
+            effective.backgroundEffect,
+          ])
+        : '',
+    [
+      backgroundUrl,
+      canvas.minHeight,
+      canvas.transparent,
+      canvas.width,
+      effective.backgroundEffect,
+      surfaceHeight,
+    ],
+  )
 
+  useEffect(() => {
+    if (!backgroundEffectKey || !backgroundUrl || !effective.backgroundEffect) {
+      return
+    }
+    let active = true
+    const timer = window.setTimeout(() => {
+      void renderFadedBackground(
+        backgroundUrl,
+        canvas.width,
+        Math.max(canvas.minHeight, surfaceHeight),
+        effective.backgroundEffect!,
+      )
+        .then((url) => {
+          if (active && url) setProcessedBg({ key: backgroundEffectKey, url })
+        })
+        .catch(() => {
+          if (active) setProcessedBg(undefined)
+        })
+    }, 60)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [
+    backgroundEffectKey,
+    backgroundUrl,
+    canvas.minHeight,
+    canvas.width,
+    effective.backgroundEffect,
+    surfaceHeight,
+  ])
+
+  const processedBgUrl =
+    processedBg && processedBg.key === backgroundEffectKey
+      ? processedBg.url
+      : undefined
+
+  const fontPreset = getFontPreset(canvas.fontPreset)
   const color = effective.backgroundColor
+  const framed = !canvas.transparent && effective.backdropFrame
+  const framePad = framed ? (canvas.framePadding ?? 48) : 0
   const fill =
     effective.gradient !== undefined
       ? gradient(effective.gradient, effective.gradientAngle)
       : undefined
-  const tint = Math.round(255 * (1 - (effective.gradientStrength ?? 30) / 100))
+  const tint = Math.round(
+    255 * (1 - (effective.gradientStrength ?? 45) / 100),
+  )
     .toString(16)
     .padStart(2, '0')
+  const bgLayers: string[] = []
+  const bgSizes: string[] = []
+  const bgRepeats: string[] = []
+  const bgPositions: string[] = []
+  if (!canvas.transparent) {
+    if (processedBgUrl) {
+      bgLayers.push(`url("${processedBgUrl}")`)
+      bgSizes.push('100% 100%')
+      bgRepeats.push('no-repeat')
+      bgPositions.push('center')
+    } else if (backgroundUrl) {
+      if (!framed) bgLayers.push(`linear-gradient(${color}d9, ${color}d9)`)
+      bgLayers.push(`url("${backgroundUrl}")`)
+      bgSizes.push(...(!framed ? ['auto', 'cover'] : ['cover']))
+      bgRepeats.push(...(!framed ? ['no-repeat', 'no-repeat'] : ['no-repeat']))
+      bgPositions.push(...(!framed ? ['center', 'center'] : ['center']))
+    }
+    if (fill) {
+      if (!framed && !processedBgUrl && !backgroundUrl) {
+        bgLayers.push(`linear-gradient(${color}${tint}, ${color}${tint})`)
+        bgSizes.push('auto')
+        bgRepeats.push('no-repeat')
+        bgPositions.push('center')
+      }
+      bgLayers.push(fill)
+      bgSizes.push('cover')
+      bgRepeats.push('no-repeat')
+      bgPositions.push('center')
+    }
+  }
+  const headingFont = canvas.customFontAssetId
+    ? '"MarkGleam Custom", sans-serif'
+    : (fontPreset.headingFont ?? theme.headingFont)
+  const bodyFont = canvas.customFontAssetId
+    ? '"MarkGleam Custom", sans-serif'
+    : (fontPreset.bodyFont ?? theme.bodyFont)
+  const windowTopPad =
+    themeId === 'window'
+      ? canvas.paddingY + canvas.fontSize * 1.5
+      : canvas.paddingY
   const style = {
     '--theme-surface': canvas.transparent ? 'transparent' : theme.surface,
     '--theme-text': theme.text,
@@ -336,33 +443,31 @@ export function MarkdownPreview({
     '--theme-accent-soft': theme.accentSoft,
     '--theme-border': theme.border,
     '--theme-code': theme.codeBackground,
-    '--theme-heading-font': canvas.customFontAssetId
-      ? '"MarkGleam Custom", sans-serif'
-      : theme.headingFont,
-    '--theme-body-font': canvas.customFontAssetId
-      ? '"MarkGleam Custom", sans-serif'
-      : theme.bodyFont,
+    '--theme-heading-font': headingFont,
+    '--theme-body-font': bodyFont,
+    '--theme-heading-weight': fontPreset.headingWeight ?? 750,
     '--content-font-size': `${canvas.fontSize}px`,
     '--content-line-height': canvas.lineHeight,
     '--signature-safe-gap': cleanExportEnabled
       ? '0px'
       : `${Math.min(52, Math.max(24, canvas.width * 0.036))}px`,
     '--canvas-radius': `${canvas.cornerRadius}px`,
+    '--frame-pad': `${framePad}px`,
+    '--card-surface':
+      canvas.cardSurface === 'glass'
+        ? `color-mix(in srgb, ${color} 80%, transparent)`
+        : color,
+    '--card-radius': `${Math.max(10, Math.min(28, canvas.cornerRadius))}px`,
+    '--window-y': `${framePad + canvas.paddingY}px`,
+    '--window-x': `${framePad + canvas.paddingX}px`,
     width: `${canvas.width}px`,
     minHeight: `${canvas.minHeight}px`,
-    padding: `${canvas.paddingY}px ${canvas.paddingX}px`,
-    paddingTop:
-      themeId === 'window'
-        ? `${canvas.paddingY + canvas.fontSize * 1.5}px`
-        : `${canvas.paddingY}px`,
-    '--window-y': `${canvas.paddingY}px`,
+    padding: `${framePad + windowTopPad}px ${framePad + canvas.paddingX}px ${framePad + canvas.paddingY}px`,
     backgroundColor: canvas.transparent ? 'transparent' : color,
-    backgroundImage:
-      !canvas.transparent && fill
-        ? `linear-gradient(${color}${tint}, ${color}${tint}), ${fill}`
-        : !canvas.transparent && backgroundUrl
-          ? `linear-gradient(${color}d9, ${color}d9), url("${backgroundUrl}")`
-          : undefined,
+    backgroundImage: bgLayers.length ? bgLayers.join(', ') : undefined,
+    backgroundSize: bgSizes.length ? bgSizes.join(', ') : undefined,
+    backgroundRepeat: bgRepeats.length ? bgRepeats.join(', ') : undefined,
+    backgroundPosition: bgPositions.length ? bgPositions.join(', ') : undefined,
   } as React.CSSProperties
 
   return (
@@ -399,10 +504,26 @@ export function MarkdownPreview({
             data-input-kind={inputKind}
             data-theme={themeId}
             data-transparent={canvas.transparent || undefined}
+            data-framed={framed || undefined}
+            data-md2img-bg-processed={processedBgUrl ? 'true' : undefined}
             data-md2img-background-asset-id={
-              fill || canvas.transparent ? undefined : canvas.backgroundAssetId
+              canvas.transparent ? undefined : canvas.backgroundAssetId
             }
           >
+            {effective.grain !== 'none' && !canvas.transparent && (
+              <div
+                className="surface-grain-layer"
+                data-grain={effective.grain}
+                aria-hidden="true"
+              />
+            )}
+            {framed && (
+              <div
+                className="surface-card-plate"
+                data-card-surface={canvas.cardSurface ?? 'solid'}
+                aria-hidden="true"
+              />
+            )}
             {scopedCss && <style>{scopedCss}</style>}
             <article
               className="markdown-body"

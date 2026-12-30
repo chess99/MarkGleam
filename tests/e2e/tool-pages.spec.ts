@@ -381,7 +381,7 @@ test('restores only the Xiaohongshu output contract while keeping personal styli
   const recommendation = inspector.getByTestId('tool-recommendation-card')
 
   await inspector.getByRole('tab', { name: '主题' }).click()
-  await inspector.getByRole('button', { name: /晴海$/ }).click()
+  await inspector.getByRole('button', { name: /雾海$/ }).click()
   await inspector.getByLabel('字号').fill('34')
 
   await inspector.getByRole('tab', { name: '画布' }).click()
@@ -429,7 +429,7 @@ test('restores only the Xiaohongshu output contract while keeping personal styli
 
   await inspector.getByRole('tab', { name: '主题' }).click()
   await expect(
-    inspector.getByRole('button', { name: /晴海$/ }),
+    inspector.getByRole('button', { name: /雾海$/ }),
   ).toHaveClass(/active/)
   await expect(inspector.getByLabel('字号')).toHaveValue('34')
 
@@ -454,7 +454,7 @@ test('resets Xiaohongshu styling with undo and leaves a clean workspace baseline
   const inspector = page.locator('.inspector-pane')
 
   await inspector.getByRole('tab', { name: '主题' }).click()
-  await inspector.getByRole('button', { name: /晴海$/ }).click()
+  await inspector.getByRole('button', { name: /雾海$/ }).click()
   await inspector.getByLabel('字号').fill('34')
   await inspector.getByRole('tab', { name: '画布' }).click()
   await inspector.getByRole('button', { name: 'LinkedIn' }).click()
@@ -496,7 +496,7 @@ test('resets Xiaohongshu styling with undo and leaves a clean workspace baseline
   )
   await inspector.getByRole('tab', { name: '主题' }).click()
   await expect(
-    inspector.getByRole('button', { name: /晴海$/ }),
+    inspector.getByRole('button', { name: /雾海$/ }),
   ).toHaveClass(/active/)
   await expect(inspector.getByLabel('字号')).toHaveValue('34')
   await inspector.getByRole('tab', { name: '画布' }).click()
@@ -515,7 +515,7 @@ test('resets Xiaohongshu styling with undo and leaves a clean workspace baseline
   )
   await inspector.getByRole('tab', { name: '主题' }).click()
   await expect(
-    inspector.getByRole('button', { name: /暖纸$/ }),
+    inspector.getByRole('button', { name: /暖棉纸$/ }),
   ).toHaveClass(/active/)
   await expect(inspector.getByLabel('字号')).toHaveValue('28')
   await inspector.getByRole('tab', { name: '画布' }).click()
@@ -652,7 +652,7 @@ test('keeps code language and the active Inspector tab through both reset action
     'true',
   )
   await expect(
-    inspector.getByRole('button', { name: /暖纸$/ }),
+    inspector.getByRole('button', { name: /暖棉纸$/ }),
   ).toHaveClass(/active/)
 })
 

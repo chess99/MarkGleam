@@ -38,5 +38,5 @@ export function configuredFiles(env:MediaS3Config,mode:string,fallback:FileStore
       },
     }
   }
-  return {blog:area(published,'journal'),tickets:area(privateBucket,'tickets'),avatars:area(privateBucket,'avatars')}
+  return {blog:area(published,'journal'),tickets:area(privateBucket,'tickets'),avatars:area(privateBucket,'avatars'),presets:area(privateBucket,'presets')}
 }

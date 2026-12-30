@@ -23,5 +23,5 @@ export function localFiles(directory:string, mode:string):FileStores {
       async get(id){try{const buf=await readFile(await path(id,false));return Uint8Array.from(buf).buffer}
       catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return null;throw e}}}
   }
-  return {blog:area('journal'),tickets:area('tickets'),avatars:area('avatars')}
+  return {blog:area('journal'),tickets:area('tickets'),avatars:area('avatars'),presets:area('presets')}
 }

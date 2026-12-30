@@ -1070,7 +1070,7 @@ select:focus-visible {
   /* Keep user CSS inside a lower stacking context so it cannot cover the
      required free-export signature with positioned descendants. */
   position: relative !important;
-  z-index: 0 !important;
+  z-index: 1 !important;
   isolation: isolate !important;
   flex: 0 0 auto;
   padding-bottom: var(--signature-safe-gap);
@@ -1079,7 +1079,7 @@ select:focus-visible {
 .export-signature {
   --signature-font-size: 13px;
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   box-sizing: border-box;
   width: 100%;
@@ -1264,6 +1264,7 @@ select:focus-visible {
 .markdown-body h4 {
   color: var(--theme-text);
   font-family: var(--theme-heading-font);
+  font-weight: var(--theme-heading-weight, 750);
   line-height: 1.28;
   text-wrap: balance;
 }
@@ -1276,25 +1277,34 @@ select:focus-visible {
 
 .markdown-body h2 {
   position: relative;
-  margin: 1.7em 0 0.65em;
-  padding-left: 0.72em;
-  font-size: 1.34em;
+  margin: 1.65em 0 0.6em;
+  font-size: 1.32em;
+  letter-spacing: -0.015em;
 }
 
-.markdown-body h2::before {
+:is([data-theme='sunrise'], [data-theme='ocean'], [data-theme='forest']) .markdown-body h2 {
+  padding-left: 0.65em;
+}
+
+:is([data-theme='sunrise'], [data-theme='ocean'], [data-theme='forest']) .markdown-body h2::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 0.12em;
-  bottom: 0.1em;
-  width: 0.22em;
-  border-radius: 99px;
+  top: 0.16em;
+  bottom: 0.14em;
+  width: 0.16em;
+  border-radius: 2px;
   background: var(--theme-accent);
 }
 
+:is([data-theme='paper'], [data-theme='mono'], [data-theme='berry']) .markdown-body h2 {
+  padding-bottom: 0.28em;
+  border-bottom: 1px solid var(--theme-border);
+}
+
 .markdown-body h3 {
-  margin: 1.4em 0 0.5em;
-  font-size: 1.12em;
+  margin: 1.35em 0 0.45em;
+  font-size: 1.1em;
 }
 
 .markdown-body p,
@@ -1314,16 +1324,16 @@ select:focus-visible {
 
 .markdown-body strong {
   color: var(--theme-text);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .markdown-body blockquote {
-  padding: 0.72em 1em;
+  padding: 0.72em 1.05em;
   color: var(--theme-muted);
-  border: 1px solid var(--theme-border);
-  border-left: 0.28em solid var(--theme-accent);
-  border-radius: 0.5em;
-  background: var(--theme-accent-soft);
+  border: 0;
+  border-left: 3px solid var(--theme-accent);
+  border-radius: 0 0.35em 0.35em 0;
+  background: color-mix(in srgb, var(--theme-accent-soft) 68%, transparent);
 }
 
 .markdown-body blockquote > :first-child {

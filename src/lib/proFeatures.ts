@@ -1,4 +1,5 @@
 import { getTheme, isCreatorTheme } from '../data/themes'
+import { hasProBackgroundEffect } from './backgroundFade'
 import { emptyPersonalSignature } from './signature'
 import type {
   CanvasConfig,
@@ -10,7 +11,12 @@ import type {
   ThemeId,
 } from '../types'
 
-export type ProFeatureId = 'theme' | 'gradient' | 'signature' | 'pdfBrand'
+export type ProFeatureId =
+  | 'theme'
+  | 'gradient'
+  | 'backgroundEffect'
+  | 'signature'
+  | 'pdfBrand'
 
 export function getConfiguredProFeatures(
   state: Pick<DocumentState, 'themeId' | 'canvas' | 'signature' | 'export'>,
@@ -18,8 +24,16 @@ export function getConfiguredProFeatures(
 ): ProFeatureId[] {
   const features: ProFeatureId[] = []
   if (isCreatorTheme(state.themeId)) features.push('theme')
-  if (!state.canvas.transparent && state.canvas.gradient !== undefined) {
+  if (
+    !state.canvas.transparent &&
+    (state.canvas.gradient !== undefined ||
+      Boolean(state.canvas.backdropFrame) ||
+      Boolean(state.canvas.grain && state.canvas.grain !== 'none'))
+  ) {
     features.push('gradient')
+  }
+  if (hasProBackgroundEffect(state.canvas)) {
+    features.push('backgroundEffect')
   }
   if (
     state.signature.custom &&
@@ -67,6 +81,13 @@ export function resolveEffectiveStyle(
       ? getTheme(themeId).surface
       : state.canvas.backgroundColor
   const gradient = allowPro ? state.canvas.gradient : undefined
+  const backdropFrame = allowPro ? Boolean(state.canvas.backdropFrame) : false
+  const grain = allowPro ? (state.canvas.grain ?? 'none') : 'none'
+  const backgroundEffect = state.canvas.backgroundEffect
+    ? allowPro
+      ? state.canvas.backgroundEffect
+      : { ...state.canvas.backgroundEffect, mode: 'overall' as const }
+    : undefined
 
   let hideSignature: boolean
   let customSignature: boolean
@@ -93,6 +114,9 @@ export function resolveEffectiveStyle(
     gradient,
     gradientAngle: state.canvas.gradientAngle,
     gradientStrength: state.canvas.gradientStrength,
+    backdropFrame,
+    grain,
+    backgroundEffect,
     hideSignature,
     customSignature,
   }
@@ -105,9 +129,14 @@ const featureLabels: Record<ProFeatureId, Record<Locale, string>> = {
     ja: '限定テーマ',
   },
   gradient: {
-    'zh-CN': '渐变背景',
-    en: 'Gradient backdrop',
-    ja: 'グラデーション背景',
+    'zh-CN': '光影与装裱背景',
+    en: 'Backdrop & framing',
+    ja: '背景・カード装丁',
+  },
+  backgroundEffect: {
+    'zh-CN': '背景图渐隐精修',
+    en: 'Background fade',
+    ja: '背景フェード加工',
   },
   signature: {
     'zh-CN': '个人品牌署名',

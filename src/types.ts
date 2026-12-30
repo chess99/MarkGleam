@@ -71,6 +71,62 @@ export type PdfOrientation = 'portrait' | 'landscape'
 export type SignatureStyle = 'minimal' | 'camera' | 'stamp'
 export type SignatureTone = 'subtle' | 'solid'
 
+export type FontPresetId =
+  | 'theme'
+  | 'editorial-serif'
+  | 'modern-sans'
+  | 'swiss-grotesk'
+  | 'humanist-sans'
+  | 'literary-kai'
+  | 'mono-tech'
+  | 'display-cover'
+
+export type CardSurfaceStyle = 'solid' | 'glass'
+export type CanvasGrain = 'none' | 'paper' | 'film'
+export type BgFadeMode = 'overall' | 'gradient' | 'feather' | 'local'
+export type BgGradientType = 'linear' | 'radial' | 'sector'
+export type BgSectorDirection = 'around' | 'outward'
+export type BgFeatherShape = 'rect' | 'ellipse'
+export type BgFeatherEdges =
+  | 'all'
+  | 'lr'
+  | 'tb'
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right'
+export type BgLocalShape = 'rect' | 'ellipse'
+
+export interface BackgroundImageConfig {
+  mode: BgFadeMode
+  zoom: number
+  posX: number
+  posY: number
+  opacity: number
+  gradientType: BgGradientType
+  angle: number
+  fadeStart: number
+  fadeEnd: number
+  minOpacity: number
+  centerX: number
+  centerY: number
+  sectorDirection: BgSectorDirection
+  reverse: boolean
+  featherShape: BgFeatherShape
+  featherEdges: BgFeatherEdges
+  featherWidth: number
+  featherSoftness: number
+  edgeOpacity: number
+  localShape: BgLocalShape
+  localX: number
+  localY: number
+  localW: number
+  localH: number
+  localFeather: number
+  localOpacity: number
+  localInvert: boolean
+}
+
 export interface SignatureConfig {
   style: SignatureStyle
   tone: SignatureTone
@@ -111,6 +167,12 @@ export interface CanvasConfig {
   gradient?: number
   gradientAngle?: number
   gradientStrength?: number
+  fontPreset?: FontPresetId
+  backdropFrame?: boolean
+  framePadding?: number
+  cardSurface?: CardSurfaceStyle
+  grain?: CanvasGrain
+  backgroundEffect?: BackgroundImageConfig
   backgroundColor: string
   backgroundAssetId?: string
   customFontAssetId?: string

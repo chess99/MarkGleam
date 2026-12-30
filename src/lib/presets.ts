@@ -7,6 +7,35 @@ import { assetToBlob, getAsset, saveAsset } from './assets'
 
 const integer = (max: number, min = 0) => z.int().min(min).max(max)
 const image = z.string().regex(/^data:image\/(?:png|jpeg|webp|gif|avif);base64,[a-zA-Z0-9+/]+=*$/)
+const backgroundEffectSchema = z.object({
+  mode: z.enum(['overall', 'gradient', 'feather', 'local']),
+  zoom: z.number().min(100).max(250),
+  posX: z.number().min(0).max(100),
+  posY: z.number().min(0).max(100),
+  opacity: z.number().min(0).max(100),
+  gradientType: z.enum(['linear', 'radial', 'sector']),
+  angle: z.number().min(0).max(360),
+  fadeStart: z.number().min(0).max(98),
+  fadeEnd: z.number().min(2).max(100),
+  minOpacity: z.number().min(0).max(100),
+  centerX: z.number().min(0).max(100),
+  centerY: z.number().min(0).max(100),
+  sectorDirection: z.enum(['around', 'outward']),
+  reverse: z.boolean(),
+  featherShape: z.enum(['rect', 'ellipse']),
+  featherEdges: z.enum(['all', 'lr', 'tb', 'top', 'bottom', 'left', 'right']),
+  featherWidth: z.number().min(2).max(50),
+  featherSoftness: z.number().min(10).max(100),
+  edgeOpacity: z.number().min(0).max(100),
+  localShape: z.enum(['rect', 'ellipse']),
+  localX: z.number().min(0).max(100),
+  localY: z.number().min(0).max(100),
+  localW: z.number().min(6).max(100),
+  localH: z.number().min(6).max(100),
+  localFeather: z.number().min(0).max(35),
+  localOpacity: z.number().min(0).max(100),
+  localInvert: z.boolean(),
+})
 export const presetSchema = z.object({
   version: z.literal(1),
   name: z.string().trim().min(1).max(48),
@@ -38,7 +67,24 @@ export const presetSchema = z.object({
       backgroundColor: z.string().regex(/^#[a-fA-F0-9]{6}$/),
       gradient: integer(gradients.length - 1).optional(),
       gradientAngle: integer(360).optional(),
-      gradientStrength: integer(55, 5).optional(),
+      gradientStrength: integer(100, 5).optional(),
+      fontPreset: z
+        .enum([
+          'theme',
+          'editorial-serif',
+          'modern-sans',
+          'swiss-grotesk',
+          'humanist-sans',
+          'literary-kai',
+          'mono-tech',
+          'display-cover',
+        ])
+        .optional(),
+      backdropFrame: z.boolean().optional(),
+      framePadding: integer(96, 24).optional(),
+      cardSurface: z.enum(['solid', 'glass']).optional(),
+      grain: z.enum(['none', 'paper', 'film']).optional(),
+      backgroundEffect: backgroundEffectSchema.optional(),
     })
     .refine((c) => c.width > 2 * c.paddingX),
   signature: z.object({
@@ -104,7 +150,7 @@ async function embed(id?: string) {
 export async function capturePreset(name: string, state: DocumentState) {
   const { themeId, canvas, signature } = state
   const [background, font] = await Promise.all([
-    embed(canvas.transparent || canvas.gradient !== undefined ? undefined : canvas.backgroundAssetId),
+    embed(canvas.transparent ? undefined : canvas.backgroundAssetId),
     embed(canvas.customFontAssetId),
   ])
   // 白名单只保留样式，排除正文、文件名、封面文案、任意 CSS 及本机素材 ID。

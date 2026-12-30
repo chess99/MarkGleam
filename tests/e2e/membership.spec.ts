@@ -16,6 +16,44 @@ const access = {
   order: null,
 }
 async function mock(page: Page, plan: 'guest' | 'free' | 'pro' = 'guest') {
+  const cloudPresets: Record<string, unknown>[] = []
+  await page.route('**/api/presets', (route) => {
+    if (plan === 'guest') return route.fulfill({ status: 401, json: { error: 'auth' } })
+    return route.fulfill({
+      json: {
+        pro: plan === 'pro',
+        hasImageStorage: true,
+        limits: { maxPresets: 20, maxAssets: 20, maxTotalBytes: 15 * 1024 * 1024, maxBgBytes: 1_572_864, maxAvatarBytes: 262_144 },
+        usage: { presets: cloudPresets.length, assets: 0, bytes: 0 },
+        items: cloudPresets,
+      },
+    })
+  })
+  await page.route('**/api/presets/save', (route) => {
+    if (plan !== 'pro') return route.fulfill({ status: 403, json: { error: 'pro' } })
+    const body = route.request().postDataJSON()
+    const now = Date.now()
+    const item = {
+      id: body.id ?? crypto.randomUUID(),
+      name: body.name,
+      schemaVersion: 1,
+      config: body.config,
+      bgAssetId: body.bgAssetId ?? null,
+      avatarAssetId: body.avatarAssetId ?? null,
+      createdAt: now,
+      updatedAt: now,
+    }
+    const idx = cloudPresets.findIndex((entry) => entry.id === item.id)
+    if (idx >= 0) cloudPresets[idx] = item
+    else cloudPresets.unshift(item)
+    return route.fulfill({ status: idx >= 0 ? 200 : 201, json: item })
+  })
+  await page.route('**/api/presets/delete', (route) => {
+    const body = route.request().postDataJSON()
+    const idx = cloudPresets.findIndex((entry) => entry.id === body.id)
+    if (idx >= 0) cloudPresets.splice(idx, 1)
+    return route.fulfill({ json: { ok: true } })
+  })
   await page.route('**/api/access', (route) =>
     route.fulfill({
       json: {
@@ -111,7 +149,7 @@ test('creator style, brand, JSON round trip and clean export reset', async ({ pa
   const signature = page.locator('[data-export-signature]')
   await page.getByRole('button', { name: 'Editorial' }).click()
   await page.locator('.inspector-tabs button').nth(1).click()
-  await page.getByRole('button', { name: 'Aurora' }).click()
+  await page.getByRole('button', { name: 'Velvet' }).click()
   await page.locator('.signature-mode button').filter({ hasText: 'Custom' }).click()
   await page.getByLabel('Display name').fill('Morning Studio')
   await page.getByLabel('Handle or website').fill('@morning')
@@ -122,7 +160,7 @@ test('creator style, brand, JSON round trip and clean export reset', async ({ pa
   await page.locator('.inspector-tabs button').first().click()
   await page.getByRole('button', { name: 'My presets' }).click()
   await page.getByLabel('Preset name').fill('Newsletter')
-  await page.getByRole('button', { name: 'Save style' }).click()
+  await page.getByRole('button', { name: 'Save to cloud' }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export Newsletter' }).click()
   const json = await readFile(await (await download).path(), 'utf8')
@@ -197,7 +235,7 @@ test('a returning customer waits for the account grant before entering PRO', asy
 test('a saved creator theme and signature fall back to free on sign out', async ({ page }) => {
   await mock(page, 'pro')
   await page.goto('/en/')
-  await page.getByRole('button', { name: 'Desktop', exact: true }).click()
+  await page.getByRole('button', { name: 'Studio', exact: true }).click()
   await page.locator('.inspector-tabs button').nth(1).click()
   await page.locator('.signature-mode button').nth(2).click()
   await page.getByLabel('Display name').fill('Personal')
@@ -226,10 +264,10 @@ test('free PRO previews persist, export falls back cleanly, and checkout return 
   await mock(page)
   await page.goto('/en/')
   const canvas = page.getByTestId('export-surface')
-  await page.getByRole('button', { name: 'Desktop', exact: true }).click()
+  await page.getByRole('button', { name: 'Studio', exact: true }).click()
   await expect(canvas).toHaveAttribute('data-theme', 'window')
   await page.locator('.inspector-tabs button').nth(1).click()
-  await page.getByRole('button', { name: 'Aurora' }).click()
+  await page.getByRole('button', { name: 'Velvet' }).click()
   await expect(canvas).toHaveCSS('background-image', /linear-gradient/)
   await page.locator('.signature-mode button').filter({ hasText: 'Custom' }).click()
   await page.getByLabel('Display name').fill('Morning Studio')
@@ -334,7 +372,7 @@ test('pricing previews creator themes and links localized public policies', asyn
   await mock(page)
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/ja/pricing/')
-  await page.getByRole('button', { name: 'デスクトップ', exact: true }).click()
+  await page.getByRole('button', { name: 'スタジオ', exact: true }).click()
   await page.getByRole('button', { name: 'PDF 表紙' }).click()
   await expect(page.locator('.showcase-cover')).toHaveAttribute('data-theme', 'window')
   await expect(page.locator('.showcase-cover')).toContainText('Mika Ito')

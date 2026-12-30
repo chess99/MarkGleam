@@ -119,6 +119,46 @@ describe('MarkdownPreview', () => {
     expect(useAppStore.getState().signature.name).toBe('Preview Studio')
   })
 
+  it('renders font pairing, framed card plate, and grain texture and hides them when suppressed', () => {
+    accountMock.pro = false
+    useAppStore.setState({
+      canvas: {
+        ...defaultCanvas,
+        fontPreset: 'swiss-grotesk',
+        gradient: 4,
+        backdropFrame: true,
+        framePadding: 56,
+        cardSurface: 'glass',
+        grain: 'paper',
+      },
+      proPreviewSuppressed: false,
+    })
+    const surfaceRef = createRef<HTMLDivElement>()
+    const { rerender } = render(<MarkdownPreview surfaceRef={surfaceRef} />)
+
+    expect(surfaceRef.current).toHaveAttribute('data-framed', 'true')
+    expect(surfaceRef.current?.querySelector('.surface-card-plate')).toHaveAttribute(
+      'data-card-surface',
+      'glass',
+    )
+    expect(surfaceRef.current?.querySelector('.surface-grain-layer')).toHaveAttribute(
+      'data-grain',
+      'paper',
+    )
+    expect(
+      surfaceRef.current?.style.getPropertyValue('--theme-heading-font'),
+    ).toContain('Helvetica Neue')
+
+    useAppStore.getState().setProPreviewSuppressed(true)
+    rerender(<MarkdownPreview surfaceRef={surfaceRef} />)
+    expect(surfaceRef.current).not.toHaveAttribute('data-framed')
+    expect(surfaceRef.current?.querySelector('.surface-card-plate')).not.toBeInTheDocument()
+    expect(surfaceRef.current?.querySelector('.surface-grain-layer')).not.toBeInTheDocument()
+    expect(
+      surfaceRef.current?.style.getPropertyValue('--theme-heading-font'),
+    ).toContain('Helvetica Neue')
+  })
+
   it('uses the veiled canvas color without adding a panel and stacks on narrow canvases', () => {
     useAppStore.setState({
       themeId: 'night',

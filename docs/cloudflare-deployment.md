@@ -26,7 +26,7 @@ npx wrangler d1 migrations list DB --local --persist-to .data/migration-test --c
 
 ## 2. 新建生产资源
 
-- 创建名为 `markgleam-saas` 的空白 D1。在空库上执行 [初始迁移](../saas/migrations/0001_markgleam.sql)。生产请求只核验数据库结构。首次部署无需导入旧数据。
+- 创建名为 `markgleam-saas` 的空白 D1。在空库上执行 [初始迁移](../saas/migrations/0001_markgleam.sql) 及 [云端预设迁移](../saas/migrations/0002_presets.sql)。生产请求只核验数据库结构。首次部署无需导入旧数据。
 - 使用 [saas/wrangler.jsonc](../saas/wrangler.jsonc) 中的 Worker 名、DB 绑定、兼容日期和每分钟 Cron。数据库编号为全零占位。构建时传入生产环境的 `MARKGLEAM_D1_ID`，生成配置位于 `saas/.output-worker/server/wrangler.json`。每次构建都会覆盖生成配置。
 - 为 Worker 设置公开变量和 Secrets。名称见[配置清单](../.dev.vars.example)。确保 `TENON_SANDBOX=false`，初次上线建议设置 `TENON_SALES_PAUSED=true`。任何密钥都应独立生成并保存在平台托管的 Secrets 中。
 - 先在预发布环境验证，再把公开域名关联到生产 Worker。核对同域名下是否有其他 Pages、Worker 路由或重定向规则。不要让 CDN 缓存 `/api/*`、`/_serverFn/*`、登录、账户、后台及含身份或 Cookie 的响应。
@@ -49,7 +49,7 @@ npx wrangler d1 migrations list DB --local --persist-to .data/migration-test --c
 
 OAuth 在服务商后台登记完整 HTTPS 回调地址。验证码五分钟有效，重发有冷却，验证成功立即失效。按源地址限制 `/api/auth/otp/send`、`/api/auth/otp/verify` 的异常流量。需要设置首个密码时，用经过验证的邮箱完成找回流程。
 
-在 Resend 验证根域名 `markgleam.com`，检查 SPF、DKIM、DMARC 和收件 MX。为 `support@markgleam.com` 配置收信、回复与 `email.received` 提醒，检查当前收发配额。分别验证 Gmail、QQ、163 的验证码收取与回复地址。可选私有工单附件与头像存储使用独立 R2 桶，绑定名为 `TICKET_FILES`。启用前将绑定写入 Worker 配置并检查访问权限，不公开桶。
+在 Resend 验证根域名 `markgleam.com`，检查 SPF、DKIM、DMARC 和收件 MX。为 `support@markgleam.com` 配置收信、回复与 `email.received` 提醒，检查当前收发配额。分别验证 Gmail、QQ、163 的验证码收取与回复地址。可选私有工单附件、头像与云端预设素材存储使用独立 R2 桶，绑定名为 `TICKET_FILES` 或专用 `PRESET_FILES`（未配置 `PRESET_FILES` 时自动复用 `TICKET_FILES` 的 `${mode}/presets` 私有前缀；未绑定任一桶时纯 JSON 云端预设仍可用，图片上传返回 `503`）。启用前将绑定写入 Worker 配置并检查访问权限，不公开桶。
 
 ## 3. 价格、结账与售后
 

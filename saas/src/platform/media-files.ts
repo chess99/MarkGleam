@@ -13,7 +13,7 @@ export interface ObjectStore {
   get(id: string): Promise<ArrayBuffer | null>
   delete(id: string): Promise<void>
 }
-export type FileStores = { blog?: ObjectStore; tickets?: ObjectStore; avatars?: ObjectStore }
+export type FileStores = { blog?: ObjectStore; tickets?: ObjectStore; avatars?: ObjectStore; presets?: ObjectStore }
 export const uid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
 export const imageLimit = 8 * 1024 * 1024
 export const digest = async (bytes: Bytes) => hex(await crypto.subtle.digest('SHA-256', bytes))

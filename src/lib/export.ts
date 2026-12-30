@@ -189,7 +189,7 @@ const inlineLocalAssets = async (snapshot: HTMLElement) => {
   )
 
   const backgroundAssetId = snapshot.dataset.md2imgBackgroundAssetId
-  if (!backgroundAssetId) return
+  if (!backgroundAssetId || snapshot.dataset.md2imgBgProcessed === 'true') return
   const background = await getAsset(backgroundAssetId)
   if (!background) return
   const dataUrl = await blobToDataUrl(assetToBlob(background))

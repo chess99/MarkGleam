@@ -4,6 +4,8 @@ import { PresetLibrary } from './PresetLibrary'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ImagePlus, RotateCcw, Sparkles, Type, X } from 'lucide-react'
 import { themes, isCreatorTheme } from '../data/themes'
+import { fontPresets } from '../data/fonts'
+import { localize } from '../lib/copy'
 import { t } from '../i18n'
 import { deleteAsset, saveAsset } from '../lib/assets'
 import { resolveEffectiveStyle } from '../lib/proFeatures'
@@ -11,6 +13,7 @@ import { useAppStore } from '../store'
 import type {
   CanvasPreset,
   ExportFormat,
+  FontPresetId,
   InspectorTab,
   Locale,
   RouteDefaults,
@@ -18,6 +21,7 @@ import type {
   SignatureTone,
   ToastAction,
 } from '../types'
+import { BackgroundImageStudio } from './BackgroundImageStudio'
 import { CleanExportControl } from './CleanExportControl'
 import { useAccount } from './AccountProvider'
 import { Field, PixelField } from './Field'
@@ -343,6 +347,22 @@ export function Inspector({
 
             <section className="control-section">
               <div className="section-heading">{t(locale, 'fontSize')}</div>
+              <Field label={localize(locale)('字体搭配', 'Font pairing', 'フォント')}>
+                <select
+                  value={canvas.fontPreset ?? 'theme'}
+                  onChange={(event) =>
+                    updateCanvas({
+                      fontPreset: event.target.value as FontPresetId,
+                    })
+                  }
+                >
+                  {fontPresets.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.name[locale]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
               <Field
                 label={t(locale, 'fontSize')}
                 value={`${canvas.fontSize}px`}
@@ -523,18 +543,21 @@ export function Inspector({
                 {t(locale, 'backgroundImage')}
               </button>
               {canvas.backgroundAssetId && (
-                <button
-                  type="button"
-                  className="remove-asset"
-                  onClick={() =>
-                    void removeAsset(
-                      'backgroundAssetId',
-                      canvas.backgroundAssetId,
-                    )
-                  }
-                >
-                  <X size={13} /> {t(locale, 'remove')}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="remove-asset"
+                    onClick={() =>
+                      void removeAsset(
+                        'backgroundAssetId',
+                        canvas.backgroundAssetId,
+                      )
+                    }
+                  >
+                    <X size={13} /> {t(locale, 'remove')}
+                  </button>
+                  <BackgroundImageStudio />
+                </>
               )}
             </section>
 
@@ -775,7 +798,6 @@ export function Inspector({
               .then((asset) =>
                 updateCanvas({
                   backgroundAssetId: asset.id,
-                  gradient: undefined,
                 }),
               )
               .catch((error) => {

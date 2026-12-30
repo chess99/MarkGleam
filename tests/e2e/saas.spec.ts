@@ -66,13 +66,46 @@ test('邮箱验证、沙盒买断、账户账单与编辑器跨页共享会话',
   await expect(page.locator('.account-trigger')).toContainText(name)
   await page.getByRole('button', { name: 'Editorial' }).click()
   await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'editorial')
+  await page.locator('.inspector-tabs button').nth(1).click()
+  await page.getByRole('button', { name: 'Velvet' }).click()
+  await page.getByRole('checkbox', { name: 'Framed card' }).check()
+  await page.locator('.signature-mode button').filter({ hasText: 'Custom' }).click()
+  await page.getByLabel('Display name').fill('Cloud Studio')
+  await page.locator('.inspector-pane > input[accept="image/*"]').setInputFiles({
+    name: 'bg.png',
+    mimeType: 'image/png',
+    buffer: await page.locator('.brand-mark').screenshot(),
+  })
+  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-md2img-background-asset-id', /.+/)
+  await page.locator('.inspector-tabs button').first().click()
+  await page.getByRole('button', { name: 'My presets' }).click()
+  await page.getByLabel('Preset name').fill('Cross-device')
+  await page.getByRole('button', { name: 'Save to cloud' }).click()
+  await expect(page.locator('.preset-entry')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+
+  // Simulate a new browser/device by clearing localStorage and IndexedDB
+  await page.evaluate(async () => {
+    localStorage.clear()
+    await new Promise<void>((resolve) => {
+      const req = indexedDB.deleteDatabase('md2img-assets')
+      req.onsuccess = req.onerror = req.onblocked = () => resolve()
+    })
+  })
+  await page.reload()
+  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'paper')
+  await page.locator('.quick-presets button', { hasText: 'Cross-device' }).click()
+  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-theme', 'editorial')
+  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-framed', 'true')
+  await expect(page.getByTestId('export-surface').locator('[data-export-signature]')).toContainText('Cloud Studio')
+  await expect(page.getByTestId('export-surface')).toHaveAttribute('data-md2img-background-asset-id', /^cloud-/)
   await page.locator('.top-export').click()
   await page.locator('[data-format=webp]').click()
   const download = page.waitForEvent('download')
   await page.locator('.export-now').click()
   expect((await download).suggestedFilename()).toMatch(/\.webp$/)
   await page.keyboard.press('Escape')
-  expect(pages).toEqual(['/en/pricing/', '/en/'])
+  expect(pages).toEqual(['/en/pricing/', '/en/', '/en/'])
   const records = await context.newPage()
   await records.goto('/zh/settings/payments')
   await expect(records).toHaveURL(/\/zh\/settings\/payments$/)

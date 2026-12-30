@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { getTheme } from '../data/themes'
 import { defaultCanvas, defaultExport, defaultSignature } from '../store'
+import { defaultBackgroundEffect } from './backgroundFade'
 import { getConfiguredProFeatures, resolveEffectiveStyle } from './proFeatures'
 
 describe('proFeatures', () => {
@@ -17,13 +19,36 @@ describe('proFeatures', () => {
       getConfiguredProFeatures(
         {
           themeId: 'editorial',
-          canvas: { ...defaultCanvas, gradient: 2 },
+          canvas: {
+            ...defaultCanvas,
+            gradient: 2,
+            backgroundAssetId: 'bg-1',
+            backgroundEffect: { ...defaultBackgroundEffect, mode: 'feather' },
+          },
           signature: { style: 'minimal', tone: 'subtle', custom: true, name: 'Studio' },
           export: { ...defaultExport, format: 'png', pdfCover: true },
         },
         { format: 'png' },
       ),
-    ).toEqual(['theme', 'gradient', 'signature'])
+    ).toEqual(['theme', 'gradient', 'backgroundEffect', 'signature'])
+
+    expect(
+      getConfiguredProFeatures({
+        themeId: 'paper',
+        canvas: { ...defaultCanvas, backdropFrame: true },
+        signature: { ...defaultSignature },
+        export: { ...defaultExport },
+      }),
+    ).toEqual(['gradient'])
+
+    expect(
+      getConfiguredProFeatures({
+        themeId: 'paper',
+        canvas: { ...defaultCanvas, grain: 'film' },
+        signature: { ...defaultSignature },
+        export: { ...defaultExport },
+      }),
+    ).toEqual(['gradient'])
 
     expect(
       getConfiguredProFeatures(
@@ -39,6 +64,7 @@ describe('proFeatures', () => {
   })
 
   it('resolves non-destructive fallback when free preview is suppressed', () => {
+    const noirSurface = getTheme('noir').surface
     const state = {
       themeId: 'noir' as const,
       freeThemeId: 'forest' as const,
@@ -46,7 +72,7 @@ describe('proFeatures', () => {
       proPreviewSuppressed: true,
       canvas: {
         ...defaultCanvas,
-        backgroundColor: '#181715',
+        backgroundColor: noirSurface,
         gradient: 3,
       },
       signature: {
@@ -66,7 +92,7 @@ describe('proFeatures', () => {
       customSignature: false,
       hideSignature: true,
     })
-    expect(freeEffective.backgroundColor).not.toBe('#181715')
+    expect(freeEffective.backgroundColor).not.toBe(noirSurface)
 
     const previewEffective = resolveEffectiveStyle(
       { ...state, proPreviewSuppressed: false },

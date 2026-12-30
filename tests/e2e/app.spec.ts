@@ -166,17 +166,17 @@ test('switches language, theme and persists preferences', async ({ page }) => {
     page.getByRole('button', { name: 'Export', exact: true }),
   ).toBeVisible()
 
-  await page.getByRole('button', { name: 'Forest' }).click()
+  await page.getByRole('button', { name: 'Botanical sage' }).click()
   await expect(page.getByTestId('export-surface')).toHaveCSS(
     'color',
-    'rgb(35, 51, 41)',
+    'rgb(29, 42, 34)',
   )
 
   await page.reload()
   await expect(
     page.getByRole('button', { name: 'Export', exact: true }),
   ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Forest' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Botanical sage' })).toHaveAttribute(
     'aria-pressed',
     'true',
   )
@@ -184,9 +184,10 @@ test('switches language, theme and persists preferences', async ({ page }) => {
 
 test('uses the browser language before the user chooses one', async ({
   browser,
+  baseURL,
 }) => {
   const context = await browser.newContext({
-    baseURL: 'http://127.0.0.1:4327',
+    baseURL,
     locale: 'ja-JP',
   })
   const page = await context.newPage()
@@ -216,8 +217,8 @@ test('keeps interface appearance independent from the export theme', async ({
   await page.getByRole('tab', { name: '主题' }).click()
   await page.getByRole('button', { name: '终端', exact: true }).click()
   const surface = page.getByTestId('export-surface')
-  await expect(surface).toHaveCSS('background-color', 'rgb(16, 23, 19)')
-  await expect(surface).toHaveCSS('color', 'rgb(216, 243, 223)')
+  await expect(surface).toHaveCSS('background-color', 'rgb(17, 22, 19)')
+  await expect(surface).toHaveCSS('color', 'rgb(217, 232, 222)')
   const contentBefore = await surface.evaluate((element) => ({
     color: getComputedStyle(element).color,
     backgroundColor: getComputedStyle(element).backgroundColor,
@@ -301,8 +302,10 @@ test('applies presets, custom CSS, background images, transparency and fonts', a
   )
   await expect(page.getByTestId('export-surface')).toHaveCSS(
     'background-image',
-    /blob:/,
+    /(?:blob:|data:image\/png)/,
   )
+  await expect(page.getByText('背景图精修')).toBeVisible()
+  await expect(page.getByRole('button', { name: /方向渐隐/ })).toBeVisible()
   const backgroundSignature = page
     .getByTestId('export-surface')
     .locator('[data-export-signature]')

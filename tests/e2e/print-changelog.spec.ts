@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 const useEnglish = async (page: import('@playwright/test').Page) => {
-  await page.getByRole('combobox').click()
+  await page.getByRole('combobox', { name: '界面语言' }).click()
   await page.getByRole('option', { name: 'English' }).click()
   await page.waitForURL(/\/en\/$/)
 }
